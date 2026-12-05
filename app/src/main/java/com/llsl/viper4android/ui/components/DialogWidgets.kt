@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -63,7 +65,7 @@ fun MiuixBackButton(
     GlassIconButton(
         onClick = onClick,
         inheritTopBarMaterial = true,
-        modifier = modifier,
+        modifier = modifier.semantics { role = Role.Button },
     ) {
         Symbol(
             symbol = MiuixIcons.Symbol.Back,
@@ -296,7 +298,7 @@ fun IconActionItem(
     ) {
         Symbol(
             symbol = symbol,
-            contentDescription = label,
+            contentDescription = null,
             weight = SymbolWeights.Medium,
             tint = tint,
             modifier = Modifier.size(DialogSmallIconSize),

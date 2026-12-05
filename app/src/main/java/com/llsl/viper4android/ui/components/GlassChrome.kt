@@ -1,19 +1,35 @@
 package com.llsl.viper4android.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import top.yukonga.miuix.kmp.basic.FabPosition
@@ -41,8 +57,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
-/** Current screen backdrop for glass chrome and overlays; null falls back to opaque surfaces. */
+/** Full page + chrome backdrop sampled by dialogs, sheets, and dropdown popups. */
 val LocalViperBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/** Scrollable body-only backdrop sampled by top/bottom glass chrome without self-sampling. */
+val LocalViperContentBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /** Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null below API 33. */
 @Composable
@@ -53,28 +72,92 @@ fun rememberViperBackdrop(): LayerBackdrop? =
         null
     }
 
-/** Shared vertical overscroll + app-bar nested scroll modifier ordering. */
-fun Modifier.viperPageScroll(scrollBehavior: ScrollBehavior?): Modifier =
-    fillMaxSize()
-        .overScrollVertical(
-            onOffsetChanged = { offset ->
-                scrollBehavior?.state?.overscrollOffset = offset
-            },
-        ).let { base ->
-            if (scrollBehavior != null) {
-                base.nestedScroll(scrollBehavior.nestedScrollConnection)
+/** Shared vertical haptic + overscroll + app-bar nested scroll modifier matching Miuix ordering. */
+@Composable
+fun Modifier.viperPageScroll(scrollBehavior: ScrollBehavior?): Modifier {
+    val state = scrollBehavior?.state
+    val onOffsetChanged: ((Float) -> Unit)? =
+        remember(state) {
+            if (state != null) {
+                { offset -> state.overscrollOffset = offset }
             } else {
-                base
+                null
             }
-        }.scrollEndHaptic()
+        }
+    return this
+        .fillMaxSize()
+        .scrollEndHaptic()
+        .overScrollVertical(onOffsetChanged = onOffsetChanged)
+        .then(
+            if (scrollBehavior != null) {
+                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                Modifier
+            },
+        )
+}
 
-/** Shared screen scaffold recording body content into [LocalViperBackdrop] outside chrome and overlays. */
+/**
+ * Two-level scaffold keeping root [top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost]
+ * outside the page+chrome backdrop so overlays blur bars and body content cleanly.
+ */
+@Composable
+fun ViperLayeredScaffold(
+    modifier: Modifier = Modifier,
+    topBar: @Composable (contentBackdrop: Backdrop?) -> Unit = {},
+    bottomBar: @Composable (contentBackdrop: Backdrop?) -> Unit = {},
+    floatingActionButton: @Composable (contentBackdrop: Backdrop?) -> Unit = {},
+    floatingActionButtonPosition: FabPosition = FabPosition.End,
+    overlay: @Composable BoxScope.(overlayBackdrop: Backdrop?) -> Unit = {},
+    content: @Composable (paddingValues: PaddingValues) -> Unit,
+) {
+    val contentBackdrop = rememberViperBackdrop()
+    val overlayBackdrop = rememberViperBackdrop()
+
+    CompositionLocalProvider(
+        LocalViperBackdrop provides overlayBackdrop,
+        LocalViperContentBackdrop provides contentBackdrop,
+    ) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Scaffold(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(if (overlayBackdrop != null) Modifier.layerBackdrop(overlayBackdrop) else Modifier),
+                    topBar = { topBar(contentBackdrop) },
+                    bottomBar = { bottomBar(contentBackdrop) },
+                    floatingActionButton = { floatingActionButton(contentBackdrop) },
+                    floatingActionButtonPosition = floatingActionButtonPosition,
+                    popupHost = {},
+                ) { paddingValues ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .then(if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+                    ) {
+                        content(paddingValues)
+                    }
+                }
+                overlay(overlayBackdrop)
+            }
+        }
+    }
+}
+
+/** Shared screen scaffold recording chrome and body layers separately for overlays and bars. */
 @Composable
 fun ViperGlassScaffold(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String = "",
     expandable: Boolean = false,
+    isContentScrolled: Boolean? = null,
     scrollBehavior: ScrollBehavior? = MiuixScrollBehavior(rememberTopAppBarState()),
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -85,40 +168,37 @@ fun ViperGlassScaffold(
     overlay: @Composable BoxScope.(Backdrop?) -> Unit = {},
     content: @Composable (paddingValues: PaddingValues, scrollModifier: Modifier) -> Unit,
 ) {
-    val backdrop = rememberViperBackdrop()
     val scrollModifier = Modifier.viperPageScroll(scrollBehavior)
-
-    CompositionLocalProvider(LocalViperBackdrop provides backdrop) {
-        Box(modifier = modifier.fillMaxSize()) {
-            Scaffold(
-                topBar = {
-                    GlassTopAppBar(
-                        title = title,
-                        subtitle = subtitle,
-                        expandable = expandable,
-                        progressiveBlur = backdrop != null,
-                        backdrop = backdrop,
-                        scrollBehavior = scrollBehavior,
-                        navigationIcon = navigationIcon,
-                        actions = actions,
-                    )
-                },
-                bottomBar = bottomBar,
-                floatingActionButton = floatingActionButton,
-                floatingActionButtonPosition = floatingActionButtonPosition,
-            ) { paddingValues ->
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-                ) {
-                    content(paddingValues, scrollModifier)
-                }
-                dialogs()
-            }
-            overlay(backdrop)
+    val contentScrolled by remember(scrollBehavior, isContentScrolled) {
+        derivedStateOf {
+            isContentScrolled ?: (scrollBehavior?.state?.let { it.contentOffset < -1f || it.overscrollOffset < -1f } ?: true)
         }
+    }
+
+    ViperLayeredScaffold(
+        modifier = modifier,
+        topBar = { contentBackdrop ->
+            GlassTopAppBar(
+                title = title,
+                isContentScrolled = contentScrolled,
+                subtitle = subtitle,
+                expandable = expandable,
+                progressiveBlur = contentBackdrop != null,
+                backdrop = contentBackdrop,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = navigationIcon,
+                actions = actions,
+            )
+        },
+        bottomBar = { bottomBar() },
+        floatingActionButton = { floatingActionButton() },
+        floatingActionButtonPosition = floatingActionButtonPosition,
+        overlay = { overlayBackdrop ->
+            dialogs()
+            overlay(overlayBackdrop)
+        },
+    ) { paddingValues ->
+        content(paddingValues, scrollModifier)
     }
 }
 
@@ -128,8 +208,8 @@ fun ViperGlassBottomBar(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val backdrop = LocalViperBackdrop.current
-    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val backdrop = LocalViperContentBackdrop.current
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
     Box(
         modifier =
             modifier
@@ -142,6 +222,13 @@ fun ViperGlassBottomBar(
                     shadow = null,
                     shading = false,
                     fallback = Modifier.background(MiuixTheme.colorScheme.surface),
+                ).pointerInput(Unit) {
+                    // Swallow taps in gutters so items scrolled beneath the bar cannot receive clicks.
+                    detectTapGestures {}
+                }.windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 ),
     ) {
         content()
@@ -160,7 +247,7 @@ fun ViperTopBarIconButton(
     GlassIconButton(
         onClick = onClick,
         inheritTopBarMaterial = true,
-        modifier = modifier,
+        modifier = modifier.semantics { role = Role.Button },
     ) {
         Symbol(
             symbol = symbol,
