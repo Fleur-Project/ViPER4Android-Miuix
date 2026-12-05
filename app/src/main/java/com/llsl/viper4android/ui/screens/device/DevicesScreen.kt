@@ -47,71 +47,59 @@ import java.util.Date
 private val BUILTIN_DEVICE_IDS = setOf("speaker", "wired_headphone")
 
 @Composable
-fun DevicesScreen(
+fun DevicesTabContent(
     devices: List<DeviceSettings>,
     activeDeviceId: String,
+    contentPadding: PaddingValues,
     onSelectDevice: (String) -> Unit,
-    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    ViperGlassScaffold(
-        title = stringResource(R.string.device_dialog_title),
-        navigationIcon = { MiuixBackButton(onClick = onBack) },
-    ) { paddingValues, scrollModifier ->
-        val contentPadding =
-            PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
-                top = paddingValues.calculateTopPadding() + UiDimens.Large,
-                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-            )
-
-        if (devices.isEmpty()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                DialogEmptyState(text = stringResource(R.string.device_no_devices))
+    if (devices.isEmpty()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            DialogEmptyState(text = stringResource(R.string.device_no_devices))
+        }
+    } else {
+        val sorted =
+            remember(devices, activeDeviceId) {
+                devices.sortedWith(
+                    compareByDescending<DeviceSettings> { it.deviceId == activeDeviceId }
+                        .thenByDescending { it.lastConnected },
+                )
             }
-        } else {
-            val sorted =
-                remember(devices, activeDeviceId) {
-                    devices.sortedWith(
-                        compareByDescending<DeviceSettings> { it.deviceId == activeDeviceId }
-                            .thenByDescending { it.lastConnected },
-                    )
-                }
 
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier = scrollModifier,
-            ) {
-                item {
-                    DialogCard(modifier = Modifier.fillMaxWidth()) {
-                        sorted.forEachIndexed { index, device ->
-                            val isActive = device.deviceId == activeDeviceId
-                            NavRow(
-                                label = device.deviceName,
-                                subtitle =
-                                    if (isActive) {
-                                        stringResource(R.string.status_active)
-                                    } else {
-                                        DateUtils
-                                            .getRelativeTimeSpanString(
-                                                device.lastConnected,
-                                                System.currentTimeMillis(),
-                                                DateUtils.MINUTE_IN_MILLIS,
-                                            ).toString()
-                                    },
-                                onClick = { onSelectDevice(device.deviceId) },
-                                leadingSymbol = deviceSymbol(device),
-                                statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
-                            )
-                            if (index != sorted.lastIndex) {
-                                RowDivider()
-                            }
+        LazyColumn(
+            contentPadding = contentPadding,
+            modifier = modifier,
+        ) {
+            item {
+                DialogCard(modifier = Modifier.fillMaxWidth()) {
+                    sorted.forEachIndexed { index, device ->
+                        val isActive = device.deviceId == activeDeviceId
+                        NavRow(
+                            label = device.deviceName,
+                            subtitle =
+                                if (isActive) {
+                                    stringResource(R.string.status_active)
+                                } else {
+                                    DateUtils
+                                        .getRelativeTimeSpanString(
+                                            device.lastConnected,
+                                            System.currentTimeMillis(),
+                                            DateUtils.MINUTE_IN_MILLIS,
+                                        ).toString()
+                                },
+                            onClick = { onSelectDevice(device.deviceId) },
+                            leadingSymbol = deviceSymbol(device),
+                            statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
+                        )
+                        if (index != sorted.lastIndex) {
+                            RowDivider()
                         }
                     }
                 }

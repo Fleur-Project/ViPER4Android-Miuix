@@ -53,6 +53,21 @@ fun rememberViperBackdrop(): LayerBackdrop? =
         null
     }
 
+/** Shared vertical overscroll + app-bar nested scroll modifier ordering. */
+fun Modifier.viperPageScroll(scrollBehavior: ScrollBehavior?): Modifier =
+    fillMaxSize()
+        .overScrollVertical(
+            onOffsetChanged = { offset ->
+                scrollBehavior?.state?.overscrollOffset = offset
+            },
+        ).let { base ->
+            if (scrollBehavior != null) {
+                base.nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                base
+            }
+        }.scrollEndHaptic()
+
 /** Shared screen scaffold recording body content into [LocalViperBackdrop] outside chrome and overlays. */
 @Composable
 fun ViperGlassScaffold(
@@ -71,20 +86,7 @@ fun ViperGlassScaffold(
     content: @Composable (paddingValues: PaddingValues, scrollModifier: Modifier) -> Unit,
 ) {
     val backdrop = rememberViperBackdrop()
-    val scrollModifier =
-        Modifier
-            .fillMaxSize()
-            .overScrollVertical(
-                onOffsetChanged = { offset ->
-                    scrollBehavior?.state?.overscrollOffset = offset
-                },
-            ).let { base ->
-                if (scrollBehavior != null) {
-                    base.nestedScroll(scrollBehavior.nestedScrollConnection)
-                } else {
-                    base
-                }
-            }.scrollEndHaptic()
+    val scrollModifier = Modifier.viperPageScroll(scrollBehavior)
 
     CompositionLocalProvider(LocalViperBackdrop provides backdrop) {
         Box(modifier = modifier.fillMaxSize()) {

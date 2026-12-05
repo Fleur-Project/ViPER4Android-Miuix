@@ -3,10 +3,7 @@ package com.llsl.viper4android.ui.screens.preset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -29,11 +26,8 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
-import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -45,116 +39,80 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun PresetsScreen(
+fun PresetsTabContent(
     presets: List<Preset>,
-    onSave: (String) -> Unit,
-    onClearAll: () -> Unit,
+    contentPadding: PaddingValues,
     onSelectPreset: (Long) -> Unit,
-    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var showSaveInput by remember { mutableStateOf(false) }
-    var showClearAllConfirm by remember { mutableStateOf(false) }
-
-    ViperGlassScaffold(
-        title = stringResource(R.string.menu_presets),
-        navigationIcon = { MiuixBackButton(onClick = onBack) },
-        bottomBar = {
-            ViperGlassBottomBar {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
-                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.preset_clear_all),
-                        onClick = { showClearAllConfirm = true },
-                        enabled = presets.isNotEmpty(),
-                        modifier = Modifier.weight(1f),
-                        colors =
-                            ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                    )
-                    TextButton(
-                        text = stringResource(R.string.preset_save_current),
-                        onClick = { showSaveInput = true },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        },
-        dialogs = {
-            InputDialog(
-                title = stringResource(R.string.preset_save_title),
-                initialValue = "",
-                confirmLabel = stringResource(R.string.action_save),
-                onConfirm = { name ->
-                    onSave(name)
-                    showSaveInput = false
-                },
-                onDismiss = { showSaveInput = false },
-                placeholder = stringResource(R.string.preset_name_hint),
-                show = showSaveInput,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.preset_clear_all_title),
-                body = stringResource(R.string.preset_clear_all_confirm, presets.size),
-                confirmLabel = stringResource(R.string.preset_clear_all),
-                destructive = true,
-                onConfirm = {
-                    onClearAll()
-                    showClearAllConfirm = false
-                },
-                onDismiss = { showClearAllConfirm = false },
-                show = showClearAllConfirm,
-            )
-        },
-    ) { paddingValues, scrollModifier ->
-        val contentPadding =
-            PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
-                top = paddingValues.calculateTopPadding() + UiDimens.Large,
-                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-            )
-
-        if (presets.isEmpty()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                DialogEmptyState(text = stringResource(R.string.preset_empty))
-            }
-        } else {
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier = scrollModifier,
-            ) {
-                item {
-                    DialogCard {
-                        presets.forEachIndexed { index, preset ->
-                            NavRow(
-                                label = preset.name,
-                                subtitle = stringResource(R.string.preset_tap_for_details),
-                                onClick = { onSelectPreset(preset.id) },
-                            )
-                            if (index != presets.lastIndex) {
-                                RowDivider()
-                            }
+    if (presets.isEmpty()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            DialogEmptyState(text = stringResource(R.string.preset_empty))
+        }
+    } else {
+        LazyColumn(
+            contentPadding = contentPadding,
+            modifier = modifier,
+        ) {
+            item {
+                DialogCard {
+                    presets.forEachIndexed { index, preset ->
+                        NavRow(
+                            label = preset.name,
+                            subtitle = stringResource(R.string.preset_tap_for_details),
+                            onClick = { onSelectPreset(preset.id) },
+                        )
+                        if (index != presets.lastIndex) {
+                            RowDivider()
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun PresetsTabDialogs(
+    presetsCount: Int,
+    showSaveInput: Boolean,
+    showClearAllConfirm: Boolean,
+    onSave: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onDismissSave: () -> Unit,
+    onDismissClearAll: () -> Unit,
+) {
+    InputDialog(
+        title = stringResource(R.string.preset_save_title),
+        initialValue = "",
+        confirmLabel = stringResource(R.string.action_save),
+        onConfirm = { name ->
+            onSave(name)
+            onDismissSave()
+        },
+        onDismiss = onDismissSave,
+        placeholder = stringResource(R.string.preset_name_hint),
+        show = showSaveInput,
+    )
+
+    ConfirmDialog(
+        title = stringResource(R.string.preset_clear_all_title),
+        body = stringResource(R.string.preset_clear_all_confirm, presetsCount),
+        confirmLabel = stringResource(R.string.preset_clear_all),
+        destructive = true,
+        onConfirm = {
+            onClearAll()
+            onDismissClearAll()
+        },
+        onDismiss = onDismissClearAll,
+        show = showClearAllConfirm,
+    )
 }
 
 @Composable
