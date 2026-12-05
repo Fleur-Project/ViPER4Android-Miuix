@@ -2,7 +2,6 @@ package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -46,6 +44,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogEmptyState
+import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -53,7 +52,6 @@ import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -209,7 +207,6 @@ fun DebugLogScreen(
             }
         },
     ) { paddingValues, scrollModifier ->
-        val cardColor = CardDefaults.defaultColors().color
         LazyColumn(
             state = listState,
             contentPadding =
@@ -275,33 +272,28 @@ fun DebugLogScreen(
                 }
             } else {
                 itemsIndexed(filteredEntries, key = { _, entry -> entry.id }) { index, entry ->
-                    val isFirst = index == 0
                     val isLast = index == filteredEntries.lastIndex
-                    val shape =
-                        RoundedCornerShape(
-                            topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
-                            topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
-                            bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
-                            bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
-                        )
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .background(cardColor, shape)
-                                .padding(
-                                    start = UiDimens.Large,
-                                    end = UiDimens.Large,
-                                    top = if (isFirst) UiDimens.Large else UiDimens.Tiny,
-                                    bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
-                                ),
+                    GroupedCardRow(
+                        isFirst = index == 0,
+                        isLast = isLast,
                     ) {
-                        Text(
-                            text = entry.raw,
-                            style = MiuixTheme.textStyles.footnote2,
-                            fontFamily = FontFamily.Monospace,
-                            color = colorForEntry(entry, semanticColors),
-                        )
+                        Box(
+                            modifier =
+                                Modifier
+                                    .padding(
+                                        start = UiDimens.Large,
+                                        end = UiDimens.Large,
+                                        top = if (index == 0) UiDimens.Large else UiDimens.Tiny,
+                                        bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
+                                    ),
+                        ) {
+                            Text(
+                                text = entry.raw,
+                                style = MiuixTheme.textStyles.footnote2,
+                                fontFamily = FontFamily.Monospace,
+                                color = colorForEntry(entry, semanticColors),
+                            )
+                        }
                     }
                 }
             }

@@ -3,7 +3,6 @@ package com.llsl.viper4android.ui.screens.settings
 import android.content.Context
 import android.util.LruCache
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -41,6 +39,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_M
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
+import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.ToggleRow
@@ -50,7 +49,6 @@ import com.llsl.viper4android.ui.screens.main.InstalledAppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -134,7 +132,6 @@ fun AppFilterScreen(
         navigationIcon = { MiuixBackButton(onClick = onBack) },
     ) { paddingValues, scrollModifier ->
         val backdrop = LocalViperBackdrop.current
-        val cardColor = CardDefaults.defaultColors().color
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -299,20 +296,10 @@ fun AppFilterScreen(
                     }
                 } else {
                     itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
-                        val isFirst = index == 0
                         val isLast = index == filtered.lastIndex
-                        val shape =
-                            RoundedCornerShape(
-                                topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
-                                topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
-                                bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
-                                bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
-                            )
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(cardColor, shape),
+                        GroupedCardRow(
+                            isFirst = index == 0,
+                            isLast = isLast,
                         ) {
                             AppRow(
                                 app = app,

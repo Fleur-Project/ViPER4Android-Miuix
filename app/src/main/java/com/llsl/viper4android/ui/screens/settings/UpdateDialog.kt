@@ -1,7 +1,6 @@
 package com.llsl.viper4android.ui.screens.settings
 
 import androidx.compose.foundation.LocalOverscrollFactory
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,13 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -39,6 +36,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -230,8 +228,10 @@ private fun BlockView(
                     Modifier
                         .padding(vertical = UiDimens.XSmall)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(UiDimens.Compact))
-                        .background(accent.copy(alpha = 0.14f))
+                        .squircleSurface(
+                            color = accent.copy(alpha = 0.14f),
+                            cornerRadius = UiDimens.Compact,
+                        )
                         .padding(vertical = UiDimens.Compact, horizontal = UiDimens.ListItemGap),
             ) {
                 block.alert?.let {
