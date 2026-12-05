@@ -336,6 +336,8 @@
     <string name="debug_export_done">日志已导出到 %1$s</string>z
     <string name="debug_export_failed">导出失败</string>
     <string name="debug_jump_to_latest">跳到最新</string>
+    <string name="debug_stream_error_app">应用日志：%1$s</string>
+    <string name="debug_stream_error_driver">驱动日志：%1$s</string>
 
     <!-- Debug filters -->
     <string name="debug_filter_all">全部</string>

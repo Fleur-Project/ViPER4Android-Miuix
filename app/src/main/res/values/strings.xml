@@ -336,6 +336,8 @@
     <string name="debug_export_done">Logs exported to %1$s</string>
     <string name="debug_export_failed">Export failed</string>
     <string name="debug_jump_to_latest">Jump to latest</string>
+    <string name="debug_stream_error_app">App log: %1$s</string>
+    <string name="debug_stream_error_driver">Driver log: %1$s</string>
 
     <!-- Debug filters -->
     <string name="debug_filter_all">All</string>

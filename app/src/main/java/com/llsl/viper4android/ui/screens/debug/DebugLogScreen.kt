@@ -397,14 +397,14 @@ private fun StreamErrorBanner(
     Column(modifier = Modifier.padding(bottom = UiDimens.XSmall)) {
         appError?.let {
             Text(
-                text = "App log: $it",
+                text = stringResource(R.string.debug_stream_error_app, it),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.error,
             )
         }
         driverError?.let {
             Text(
-                text = "Driver log: $it",
+                text = stringResource(R.string.debug_stream_error_driver, it),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.error,
             )

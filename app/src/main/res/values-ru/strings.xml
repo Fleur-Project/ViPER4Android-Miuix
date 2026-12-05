@@ -336,6 +336,8 @@
     <string name="debug_export_done">Логи экспортированы в %1$s</string>
     <string name="debug_export_failed">Сбой экспорта</string>
     <string name="debug_jump_to_latest">Перейти к последним</string>
+    <string name="debug_stream_error_app">Журнал приложения: %1$s</string>
+    <string name="debug_stream_error_driver">Журнал драйвера: %1$s</string>
 
 
     <!-- Debug filters -->
