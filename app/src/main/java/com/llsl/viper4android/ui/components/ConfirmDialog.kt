@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 @Composable
 fun ConfirmDialog(
@@ -22,33 +20,31 @@ fun ConfirmDialog(
     destructive: Boolean = false,
     show: Boolean = true,
 ) {
-    OverlayDialog(
+    GlassDialog(
+        onDismissRequest = onDismiss,
         show = show,
+        backdrop = LocalViperBackdrop.current,
         title = title,
         summary = body,
-        onDismissRequest = onDismiss,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
         ) {
-            TextButton(
+            ViperGlassDialogButton(
                 text = dismissLabel,
                 onClick = onDismiss,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(
+            ViperGlassDialogButton(
                 text = confirmLabel,
                 onClick = onConfirm,
                 modifier = Modifier.weight(1f),
-                colors =
+                role =
                     if (destructive) {
-                        ButtonDefaults.textButtonColors(
-                            color = MiuixTheme.colorScheme.error,
-                            textColor = MiuixTheme.colorScheme.onError,
-                        )
+                        GlassDialogButtonRole.Destructive
                     } else {
-                        ButtonDefaults.textButtonColorsPrimary()
+                        GlassDialogButtonRole.Primary
                     },
             )
         }

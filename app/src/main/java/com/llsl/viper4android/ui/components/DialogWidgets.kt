@@ -28,9 +28,9 @@ import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -57,8 +57,9 @@ fun MiuixBackButton(
     contentDescription: String = stringResource(R.string.action_close),
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    IconButton(
+    GlassIconButton(
         onClick = onClick,
+        inheritTopBarMaterial = true,
         modifier = modifier,
     ) {
         Symbol(

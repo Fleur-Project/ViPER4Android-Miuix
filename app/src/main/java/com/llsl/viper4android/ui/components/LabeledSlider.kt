@@ -26,12 +26,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.llsl.viper4android.R
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -169,10 +168,11 @@ fun NumberInputDialog(
             stringResource(R.string.dialog_value_range, fmt(min), fmt(max))
         }
 
-    OverlayDialog(
-        show = show,
-        title = label,
+    GlassDialog(
         onDismissRequest = onDismiss,
+        show = show,
+        backdrop = LocalViperBackdrop.current,
+        title = label,
     ) {
         Column {
             TextField(
@@ -199,12 +199,12 @@ fun NumberInputDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
             ) {
-                TextButton(
+                ViperGlassDialogButton(
                     text = stringResource(android.R.string.cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                ViperGlassDialogButton(
                     text = stringResource(android.R.string.ok),
                     onClick = {
                         val clamped = parsed!!.coerceIn(min, max)
@@ -213,7 +213,7 @@ fun NumberInputDialog(
                     },
                     enabled = isValid,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         }

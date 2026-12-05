@@ -34,11 +34,11 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -60,11 +60,14 @@ fun LabeledDropdown(
     var deleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val selectedIndex = options.indexOf(selectedValue)
 
+    val backdrop = LocalViperBackdrop.current
+
     if (onDeleteOption == null && options.isNotEmpty()) {
-        OverlayDropdownPreference(
+        GlassDropdownPreference(
             items = options,
             selectedIndex = selectedIndex,
             title = label,
+            backdrop = backdrop,
             summary = if (selectedIndex < 0 && selectedValue.isNotEmpty()) selectedValue else null,
             showValue = selectedIndex >= 0,
             enabled = enabled,
@@ -106,11 +109,12 @@ fun LabeledDropdown(
             modifier = modifier,
         )
 
-        OverlayBottomSheet(
-            show = showSheet,
-            title = label,
+        GlassBottomSheet(
             onDismissRequest = { showSheet = false },
-        ) {
+            show = showSheet,
+            backdrop = backdrop,
+            title = label,
+        ) { sheetPadding ->
             if (options.isEmpty()) {
                 DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
             } else {
@@ -118,7 +122,7 @@ fun LabeledDropdown(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = UiDimens.Standard),
+                            .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
                 ) {
                     LazyColumn(
                         modifier =

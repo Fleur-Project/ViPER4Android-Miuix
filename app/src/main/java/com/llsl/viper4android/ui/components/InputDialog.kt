@@ -14,10 +14,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 @Composable
 fun InputDialog(
@@ -41,11 +40,12 @@ fun InputDialog(
 
     val text = state.text.toString()
 
-    OverlayDialog(
+    GlassDialog(
+        onDismissRequest = onDismiss,
         show = show,
+        backdrop = LocalViperBackdrop.current,
         title = title,
         summary = body,
-        onDismissRequest = onDismiss,
     ) {
         Column {
             TextField(
@@ -60,17 +60,17 @@ fun InputDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
             ) {
-                TextButton(
+                ViperGlassDialogButton(
                     text = dismissLabel,
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                ViperGlassDialogButton(
                     text = confirmLabel,
                     onClick = { if (text.isNotBlank()) onConfirm(text.trim()) },
                     enabled = text.isNotBlank(),
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         }
