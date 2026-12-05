@@ -2,6 +2,7 @@ package com.llsl.viper4android.ui.screens.eq
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
@@ -24,11 +25,15 @@ fun EqEditorScreen(
     onBack: () -> Unit,
     bandCount: Int = 10,
 ) {
+    val listState = rememberLazyListState()
+
     ViperGlassScaffold(
         title = stringResource(R.string.section_equalizer),
+        isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
     ) { paddingValues, scrollModifier ->
         LazyColumn(
+            state = listState,
             contentPadding =
                 PaddingValues(
                     start = UiDimens.Standard,
@@ -36,6 +41,7 @@ fun EqEditorScreen(
                     top = paddingValues.calculateTopPadding() + UiDimens.Large,
                     bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
                 ),
+            overscrollEffect = null,
             modifier = scrollModifier,
         ) {
             item {

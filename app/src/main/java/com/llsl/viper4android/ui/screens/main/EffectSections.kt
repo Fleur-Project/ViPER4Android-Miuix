@@ -4,16 +4,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,8 +37,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
@@ -67,6 +65,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
@@ -77,6 +76,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Audio
 import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.icon.symbol.File
@@ -95,12 +95,10 @@ import top.yukonga.miuix.kmp.icon.symbol.TvSoundbar
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 import top.yukonga.miuix.kmp.icon.symbol.WholeHouseAudio
 import top.yukonga.miuix.kmp.icon.symbol.XiaomiListen
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.util.Locale
 import kotlin.math.log10
@@ -108,15 +106,18 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val EffectHorizontalPadding = UiDimens.Standard
-private val DynamicEqTabHorizontalPadding = UiDimens.Large
-private val DynamicEqTabVerticalPadding = UiDimens.Medium
-private val DynamicEqTabIconSize = UiDimens.IconSmall
 private val EffectCardHorizontalPadding = EffectHorizontalPadding
 private val EffectCardVerticalPadding = UiDimens.XSmall
 private val EffectContentPadding = EffectHorizontalPadding
 private val EffectHeaderIconSize = UiDimens.IconMedium
 private val EffectHeaderHorizontalPadding = EffectHorizontalPadding
 private val EffectHeaderVerticalPadding = UiDimens.Large
+
+private fun snapStep5(
+    value: Float,
+    min: Int,
+    max: Int,
+): Int = ((value / 5f).roundToInt() * 5).coerceIn(min, max)
 
 private fun scaleToDb(scale: Number): Double = 20.0 * log10(scale.toDouble())
 
@@ -137,11 +138,13 @@ fun EffectSection(
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    var mountHelpDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        label = "effect_chevron",
-    )
+    val chevronRotationState =
+        animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            label = "effect_chevron",
+        )
 
     Card(
         modifier =
@@ -152,69 +155,79 @@ fun EffectSection(
                     vertical = EffectCardVerticalPadding,
                 ),
         colors = CardDefaults.defaultColors(),
-        pressFeedbackType = PressFeedbackType.Sink,
-        onClick =
-            if (toggleOnly) {
-                { onEnabledChange(!enabled) }
-            } else {
-                { expanded = !expanded }
-            },
-        onLongPress = {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            showHelpDialog = true
-        },
     ) {
         Column {
-            BasicComponent(
-                title = title,
-                startAction =
-                    if (icon != null) {
-                        {
-                            Symbol(
-                                symbol = icon,
-                                contentDescription = null,
-                                weight = SymbolWeights.Medium,
-                                tint =
-                                    if (enabled) {
-                                        MiuixTheme.colorScheme.primary
-                                    } else {
-                                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                    },
-                                modifier = Modifier.size(EffectHeaderIconSize),
+            // Keep click and long-press scoped to the header so expanded sliders do not toggle collapse.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            role = if (toggleOnly) Role.Switch else Role.Button,
+                            onClick =
+                                if (toggleOnly) {
+                                    { onEnabledChange(!enabled) }
+                                } else {
+                                    { expanded = !expanded }
+                                },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                mountHelpDialog = true
+                                showHelpDialog = true
+                            },
+                        ),
+            ) {
+                BasicComponent(
+                    title = title,
+                    startAction =
+                        if (icon != null) {
+                            {
+                                Symbol(
+                                    symbol = icon,
+                                    contentDescription = null,
+                                    weight = SymbolWeights.Medium,
+                                    tint =
+                                        if (enabled) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        },
+                                    modifier = Modifier.size(EffectHeaderIconSize),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    endActions = {
+                        if (hasEnableSwitch) {
+                            Switch(
+                                checked = enabled,
+                                onCheckedChange = onEnabledChange,
                             )
                         }
-                    } else {
-                        null
-                    },
-                endActions = {
-                    if (hasEnableSwitch) {
-                        Switch(
-                            checked = enabled,
-                            onCheckedChange = onEnabledChange,
-                        )
-                    }
-                    if (!toggleOnly) {
-                        if (hasEnableSwitch) {
-                            Spacer(modifier = Modifier.width(UiDimens.Small))
+                        if (!toggleOnly) {
+                            if (hasEnableSwitch) {
+                                Spacer(modifier = Modifier.width(UiDimens.Small))
+                            }
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.ExpandMore1,
+                                contentDescription = null,
+                                weight = SymbolWeights.Medium,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                modifier =
+                                    Modifier
+                                        .size(UiDimens.IconSmall)
+                                        .graphicsLayer { rotationZ = chevronRotationState.value },
+                            )
                         }
-                        Symbol(
-                            symbol = MiuixIcons.Symbol.ExpandMore1,
-                            contentDescription = null,
-                            weight = SymbolWeights.Medium,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            modifier =
-                                Modifier
-                                    .size(UiDimens.IconSmall)
-                                    .graphicsLayer { rotationZ = chevronRotation },
-                        )
-                    }
-                },
-                insideMargin =
-                    PaddingValues(
-                        horizontal = EffectHeaderHorizontalPadding,
-                        vertical = EffectHeaderVerticalPadding,
-                    ),
-            )
+                    },
+                    insideMargin =
+                        PaddingValues(
+                            horizontal = EffectHeaderHorizontalPadding,
+                            vertical = EffectHeaderVerticalPadding,
+                        ),
+                )
+            }
 
             if (!toggleOnly) {
                 AnimatedVisibility(
@@ -239,34 +252,41 @@ fun EffectSection(
         }
     }
 
-    GlassDialog(
-        onDismissRequest = { showHelpDialog = false },
-        show = showHelpDialog,
-        backdrop = LocalViperBackdrop.current,
-        title = title,
-    ) {
-        val maxHeight =
-            with(LocalDensity.current) {
-                LocalWindowInfo.current.containerSize.height
-                    .toDp() / 2
+    if (mountHelpDialog || showHelpDialog) {
+        GlassDialog(
+            onDismissRequest = { showHelpDialog = false },
+            show = showHelpDialog,
+            backdrop = LocalViperBackdrop.current,
+            title = title,
+            onDismissFinished = {
+                if (!showHelpDialog) mountHelpDialog = false
+            },
+        ) {
+            val maxHeight =
+                with(LocalDensity.current) {
+                    LocalWindowInfo.current.containerSize.height
+                        .toDp() / 2
+                }
+            Column {
+                CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .heightIn(max = maxHeight)
+                                .overScrollVertical()
+                                .verticalScroll(rememberScrollState()),
+                    ) {
+                        RichText(text = stringResource(descriptionRes))
+                    }
+                }
+                Spacer(modifier = Modifier.height(UiDimens.Standard))
+                ViperGlassDialogButton(
+                    text = stringResource(android.R.string.ok),
+                    onClick = { showHelpDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    role = GlassDialogButtonRole.Primary,
+                )
             }
-        Column {
-            Column(
-                modifier =
-                    Modifier
-                        .heightIn(max = maxHeight)
-                        .overScrollVertical()
-                        .verticalScroll(rememberScrollState()),
-            ) {
-                RichText(text = stringResource(descriptionRes))
-            }
-            Spacer(modifier = Modifier.height(UiDimens.Standard))
-            ViperGlassDialogButton(
-                text = stringResource(android.R.string.ok),
-                onClick = { showHelpDialog = false },
-                modifier = Modifier.fillMaxWidth(),
-                role = GlassDialogButtonRole.Primary,
-            )
         }
     }
 }
@@ -868,9 +888,9 @@ fun MultibandCompressorSection(
                         .getOrElse(b) { crossoverDefaults[b] }
                         .toFloat()
                         .coerceIn(minCrossover.toFloat(), maxCrossover.toFloat()),
-                onValueChange = { onCrossoverChange(it.roundToInt()) },
+                onValueChange = { onCrossoverChange(snapStep5(it, minCrossover, maxCrossover)) },
                 valueRange = minCrossover.toFloat()..maxCrossover.toFloat(),
-                steps = ((maxCrossover - minCrossover) / 5).coerceAtLeast(1) - 1,
+                steps = 0,
                 valueLabel = "${crossovers.getOrElse(b) { crossoverDefaults[b] }} Hz",
                 edit =
                     SliderEdit(
@@ -1132,9 +1152,9 @@ fun SpectrumExtensionSection(
         LabeledSlider(
             label = stringResource(R.string.label_strength),
             value = strength.toFloat(),
-            onValueChange = { viewModel.applyPref(Effects.spectrumExtension.strength, it.roundToInt()) },
+            onValueChange = { viewModel.applyPref(Effects.spectrumExtension.strength, snapStep5(it, 2200, 8200)) },
             valueRange = 2200f..8200f,
-            steps = 1199,
+            steps = 0,
             valueLabel = "$strength Hz",
             edit =
                 SliderEdit(
@@ -1238,6 +1258,10 @@ fun DynamicEqSection(
     if (deleteBandIndex >= 0) {
         lastDeleteBandIndex = deleteBandIndex
     }
+    var mountDeleteBandDialog by remember { mutableStateOf(false) }
+    if (deleteBandIndex >= 0) {
+        mountDeleteBandDialog = true
+    }
 
     fun formatFreq(hz: Int): String =
         when {
@@ -1245,26 +1269,31 @@ fun DynamicEqSection(
             else -> "${hz}Hz"
         }
 
-    ConfirmDialog(
-        title = stringResource(R.string.dialog_delete_band),
-        body =
-            stringResource(
-                R.string.dialog_delete_band_confirm,
-                formatFreq(freqs.getOrElse(lastDeleteBandIndex) { 1000 }),
-            ),
-        confirmLabel = stringResource(R.string.action_delete),
-        destructive = true,
-        onConfirm = {
-            val i = deleteBandIndex
-            deleteBandIndex = -1
-            if (i >= 0) {
-                viewModel.removeDynamicEqBand(i)
-                if (selectedTab >= bandCount - 1) selectedTab = maxOf(0, bandCount - 2)
-            }
-        },
-        onDismiss = { deleteBandIndex = -1 },
-        show = deleteBandIndex >= 0,
-    )
+    if (mountDeleteBandDialog) {
+        ConfirmDialog(
+            title = stringResource(R.string.dialog_delete_band),
+            body =
+                stringResource(
+                    R.string.dialog_delete_band_confirm,
+                    formatFreq(freqs.getOrElse(lastDeleteBandIndex) { 1000 }),
+                ),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                val i = deleteBandIndex
+                deleteBandIndex = -1
+                if (i >= 0) {
+                    viewModel.removeDynamicEqBand(i)
+                    if (selectedTab >= bandCount - 1) selectedTab = maxOf(0, bandCount - 2)
+                }
+            },
+            onDismiss = { deleteBandIndex = -1 },
+            show = deleteBandIndex >= 0,
+            onDismissFinished = {
+                if (deleteBandIndex < 0) mountDeleteBandDialog = false
+            },
+        )
+    }
 
     EffectSection(
         title = stringResource(R.string.section_dynamic_eq),
@@ -1273,75 +1302,57 @@ fun DynamicEqSection(
         descriptionRes = R.string.effect_desc_dynamic_eq,
         icon = MiuixIcons.Symbol.SoundWave,
     ) {
+        val bandTabLabels =
+            remember(freqs, bandCount) {
+                List(bandCount) { i -> formatFreq(freqs.getOrElse(i) { 1000 }) }
+            }
+        val lastFreq = if (bandCount > 0) freqs.getOrElse(bandCount - 1) { 0 } else 0
+
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(bottom = UiDimens.Medium),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
         ) {
-            for (i in 0 until bandCount) {
-                val isSelected = safeTab == i
-                val bgColor =
-                    if (isSelected) {
-                        MiuixTheme.colorScheme.tertiaryContainer
-                    } else {
-                        MiuixTheme.colorScheme.surfaceContainerHighest
-                    }
-                val textColor =
-                    if (isSelected) {
-                        MiuixTheme.colorScheme.onTertiaryContainer
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
-                            .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                            .combinedClickable(
-                                role = Role.Tab,
-                                onClick = { selectedTab = i },
-                                onLongClick = { if (bandCount > 1) deleteBandIndex = i },
-                            ).semantics { selected = isSelected }
-                            .padding(
-                                horizontal = DynamicEqTabHorizontalPadding,
-                                vertical = DynamicEqTabVerticalPadding,
-                            ),
-                ) {
-                    Text(
-                        text = formatFreq(freqs.getOrElse(i) { 1000 }),
-                        color = textColor,
-                        style = MiuixTheme.textStyles.footnote1,
-                    )
-                }
+            if (bandTabLabels.isNotEmpty()) {
+                TabRow(
+                    tabs = bandTabLabels,
+                    selectedTabIndex = safeTab,
+                    onTabSelected = { selectedTab = it },
+                    minWidth = 60.dp,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
-            val lastFreq = if (bandCount > 0) freqs.getOrElse(bandCount - 1) { 0 } else 0
             if (bandCount < 10 && lastFreq < 20000) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
-                            .squircleSurface(
-                                color = MiuixTheme.colorScheme.surfaceContainerHighest,
-                                cornerRadius = UiDimens.Large,
-                            ).clickable(role = Role.Button) {
-                                viewModel.addDynamicEqBand()
-                                selectedTab = bandCount
-                            }.padding(
-                                horizontal = DynamicEqTabHorizontalPadding,
-                                vertical = DynamicEqTabVerticalPadding,
-                            ),
+                IconButton(
+                    onClick = {
+                        viewModel.addDynamicEqBand()
+                        selectedTab = bandCount
+                    },
                 ) {
                     Symbol(
                         symbol = MiuixIcons.Symbol.Add,
-                        contentDescription = stringResource(R.string.section_dynamic_eq),
+                        contentDescription = stringResource(R.string.action_add_band),
                         weight = SymbolWeights.Medium,
                         tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(DynamicEqTabIconSize),
+                        modifier = Modifier.size(UiDimens.IconMedium),
+                    )
+                }
+            }
+            if (bandCount > 1) {
+                IconButton(
+                    onClick = { deleteBandIndex = safeTab },
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Delete,
+                        contentDescription = stringResource(R.string.action_delete_band),
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.error,
+                        modifier = Modifier.size(UiDimens.IconMedium),
                     )
                 }
             }
@@ -1356,10 +1367,12 @@ fun DynamicEqSection(
             val release = releases.getOrElse(safeTab) { 100.0f }
             val filterType = filterTypes.getOrElse(safeTab) { 0 }.coerceIn(0, 2)
 
-            val minFreq =
-                if (safeTab > 0) (freqs.getOrElse(safeTab - 1) { 20 } + 5).toFloat() else 20f
-            val maxFreq =
-                if (safeTab < bandCount - 1) (freqs.getOrElse(safeTab + 1) { 20000 } - 5).toFloat() else 20000f
+            val minFreqInt =
+                if (safeTab > 0) freqs.getOrElse(safeTab - 1) { 20 } + 5 else 20
+            val maxFreqInt =
+                if (safeTab < bandCount - 1) freqs.getOrElse(safeTab + 1) { 20000 } - 5 else 20000
+            val minFreq = minFreqInt.toFloat()
+            val maxFreq = maxFreqInt.toFloat()
 
             val onFreqChange: (Int) -> Unit = { viewModel.applyBandPref(Effects.dynamicEq.freqs, safeTab, it, bandCount) }
             val onQChange: (Float) -> Unit = { viewModel.applyBandPref(Effects.dynamicEq.qs, safeTab, it, bandCount) }
@@ -1374,9 +1387,9 @@ fun DynamicEqSection(
             LabeledSlider(
                 label = stringResource(R.string.label_frequency),
                 value = freq.toFloat(),
-                onValueChange = { onFreqChange(it.roundToInt()) },
+                onValueChange = { onFreqChange(snapStep5(it, minFreqInt, maxFreqInt)) },
                 valueRange = minFreq..maxFreq,
-                steps = ((maxFreq - minFreq) / 5f).toInt().coerceAtLeast(1) - 1,
+                steps = 0,
                 valueLabel = "$freq Hz",
                 edit =
                     SliderEdit(
@@ -1653,9 +1666,9 @@ fun DiffSurroundSection(
         LabeledSlider(
             label = stringResource(R.string.label_diff_surround_lp_cutoff),
             value = lpCutoff.toFloat(),
-            onValueChange = { viewModel.applyPref(Effects.diffSurround.lpCutoff, it.roundToInt()) },
+            onValueChange = { viewModel.applyPref(Effects.diffSurround.lpCutoff, snapStep5(it, 0, 20000)) },
             valueRange = 0f..20000f,
-            steps = 3999,
+            steps = 0,
             valueLabel = if (lpCutoff == 0) stringResource(R.string.label_off) else "$lpCutoff Hz",
             edit =
                 SliderEdit(
@@ -1753,9 +1766,9 @@ fun StereoImagerSection(
         LabeledSlider(
             label = stringResource(R.string.label_stereo_imager_high_crossover),
             value = highCrossover.toFloat(),
-            onValueChange = { viewModel.applyPref(Effects.stereoImager.highCrossover, it.roundToInt()) },
+            onValueChange = { viewModel.applyPref(Effects.stereoImager.highCrossover, snapStep5(it, 2000, 8000)) },
             valueRange = 2000f..8000f,
-            steps = 1199,
+            steps = 0,
             valueLabel = "$highCrossover Hz",
             edit =
                 SliderEdit(
@@ -1915,6 +1928,7 @@ fun DynamicSystemSection(
     val sideGainHigh = vals.sideGainHigh
 
     var showSaveDialog by remember { mutableStateOf(false) }
+    var mountSaveDialog by remember { mutableStateOf(false) }
     var deletePresetId by remember { mutableStateOf<Long?>(null) }
 
     val onPresetSelect = viewModel::setDynamicSystemPreset
@@ -1954,7 +1968,10 @@ fun DynamicSystemSection(
         ) {
             TextButton(
                 text = stringResource(R.string.action_save),
-                onClick = { showSaveDialog = true },
+                onClick = {
+                    mountSaveDialog = true
+                    showSaveDialog = true
+                },
                 modifier = Modifier.weight(1f),
                 colors = ButtonDefaults.textButtonColorsPrimary(),
             )
@@ -1990,9 +2007,9 @@ fun DynamicSystemSection(
         LabeledSlider(
             label = stringResource(R.string.label_dynamic_system_x_low_freq),
             value = xLow.toFloat(),
-            onValueChange = { onXLowChange(it.roundToInt()) },
+            onValueChange = { onXLowChange(snapStep5(it, 0, 2400)) },
             valueRange = 0f..2400f,
-            steps = (2400 / 5) - 1,
+            steps = 0,
             valueLabel = "$xLow Hz",
             edit =
                 SliderEdit(
@@ -2007,9 +2024,9 @@ fun DynamicSystemSection(
         LabeledSlider(
             label = stringResource(R.string.label_dynamic_system_x_high_freq),
             value = xHigh.toFloat(),
-            onValueChange = { onXHighChange(it.roundToInt()) },
+            onValueChange = { onXHighChange(snapStep5(it, 0, 12000)) },
             valueRange = 0f..12000f,
-            steps = (12000 / 5) - 1,
+            steps = 0,
             valueLabel = "$xHigh Hz",
             edit =
                 SliderEdit(
@@ -2026,7 +2043,7 @@ fun DynamicSystemSection(
             value = yLow.toFloat(),
             onValueChange = { onYLowChange(it.roundToInt()) },
             valueRange = 0f..200f,
-            steps = 199,
+            steps = 0,
             valueLabel = "$yLow Hz",
             edit =
                 SliderEdit(
@@ -2088,18 +2105,23 @@ fun DynamicSystemSection(
         )
     }
 
-    InputDialog(
-        title = stringResource(R.string.preset_save_title),
-        initialValue = "",
-        confirmLabel = stringResource(android.R.string.ok),
-        onConfirm = { name ->
-            onPresetAdd(name)
-            showSaveDialog = false
-        },
-        onDismiss = { showSaveDialog = false },
-        placeholder = stringResource(R.string.preset_name_hint),
-        show = showSaveDialog,
-    )
+    if (mountSaveDialog) {
+        InputDialog(
+            title = stringResource(R.string.preset_save_title),
+            initialValue = "",
+            confirmLabel = stringResource(android.R.string.ok),
+            onConfirm = { name ->
+                onPresetAdd(name)
+                showSaveDialog = false
+            },
+            onDismiss = { showSaveDialog = false },
+            placeholder = stringResource(R.string.preset_name_hint),
+            show = showSaveDialog,
+            onDismissFinished = {
+                if (!showSaveDialog) mountSaveDialog = false
+            },
+        )
+    }
 
     var lastDeletePresetId by remember { mutableStateOf<Long?>(null) }
     if (deletePresetId != null) {
@@ -2121,6 +2143,9 @@ fun DynamicSystemSection(
             },
             onDismiss = { deletePresetId = null },
             show = deletePresetId != null,
+            onDismissFinished = {
+                if (deletePresetId == null) lastDeletePresetId = null
+            },
         )
     }
 }
