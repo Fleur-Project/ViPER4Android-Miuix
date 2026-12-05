@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -40,6 +41,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -97,6 +99,30 @@ fun DialogCard(
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column { content() }
+    }
+}
+
+@Composable
+fun GroupedCardRow(
+    isFirst: Boolean,
+    isLast: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val color = CardDefaults.defaultColors().color
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .squircleSurface(
+                    color = color,
+                    topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                    topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                    bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                    bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+                ),
+    ) {
+        content()
     }
 }
 
