@@ -17,9 +17,10 @@ val localProps =
 android {
     namespace = "com.llsl.viper4android"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
     }
 
     defaultConfig {

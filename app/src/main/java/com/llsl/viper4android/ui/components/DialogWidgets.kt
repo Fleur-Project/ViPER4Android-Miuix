@@ -177,7 +177,9 @@ fun NavRow(
                     }
                 }
 
-                else -> null
+                else -> {
+                    null
+                }
             },
         onClick = onClick,
     )
