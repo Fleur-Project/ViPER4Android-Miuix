@@ -27,15 +27,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -57,13 +58,14 @@ fun UpdateDialog(
     val semanticColors = ViperThemeTokens.semanticColors
     val blocks = remember(release.body) { parseBlocks(release.body) }
 
-    OverlayDialog(
+    GlassDialog(
+        onDismissRequest = { if (!downloading) onDismiss() },
         show = show,
+        backdrop = LocalViperBackdrop.current,
         title =
             stringResource(
                 if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title,
             ),
-        onDismissRequest = { if (!downloading) onDismiss() },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -118,26 +120,26 @@ fun UpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
             ) {
-                TextButton(
+                ViperGlassDialogButton(
                     text = stringResource(R.string.update_view_on_github),
                     onClick = onViewOnGithub,
                     enabled = !downloading,
                     modifier = Modifier.weight(1f),
                 )
                 if (!upToDate) {
-                    TextButton(
+                    ViperGlassDialogButton(
                         text = stringResource(R.string.update_download_install),
                         onClick = onDownloadInstall,
                         enabled = !downloading,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 } else {
-                    TextButton(
+                    ViperGlassDialogButton(
                         text = stringResource(R.string.action_close),
                         onClick = onDismiss,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 }
             }

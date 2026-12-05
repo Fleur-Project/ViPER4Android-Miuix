@@ -10,13 +10,14 @@ import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.screens.main.DriverStatus
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -25,10 +26,11 @@ fun DriverStatusDialog(
     onDismiss: () -> Unit,
     show: Boolean = true,
 ) {
-    OverlayDialog(
-        show = show,
-        title = stringResource(R.string.menu_driver_status),
+    GlassDialog(
         onDismissRequest = onDismiss,
+        show = show,
+        backdrop = LocalViperBackdrop.current,
+        title = stringResource(R.string.menu_driver_status),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (!driverStatus.installed) {
@@ -76,11 +78,11 @@ fun DriverStatusDialog(
                 }
             }
             Spacer(modifier = Modifier.height(UiDimens.Standard))
-            TextButton(
+            ViperGlassDialogButton(
                 text = stringResource(android.R.string.ok),
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                role = GlassDialogButtonRole.Primary,
             )
         }
     }

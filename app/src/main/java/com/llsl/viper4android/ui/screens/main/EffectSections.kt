@@ -57,9 +57,11 @@ import com.llsl.viper4android.ui.components.InputDialog
 import com.llsl.viper4android.ui.components.LabeledDropdown
 import com.llsl.viper4android.ui.components.LabeledSlider
 import com.llsl.viper4android.ui.components.LabeledSwitch
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RichText
 import com.llsl.viper4android.ui.components.SliderEdit
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.resolvePresetName
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -69,6 +71,8 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Audio
@@ -91,7 +95,6 @@ import top.yukonga.miuix.kmp.icon.symbol.TvSoundbar
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
 import top.yukonga.miuix.kmp.icon.symbol.WholeHouseAudio
 import top.yukonga.miuix.kmp.icon.symbol.XiaomiListen
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -236,10 +239,11 @@ fun EffectSection(
         }
     }
 
-    OverlayDialog(
-        show = showHelpDialog,
-        title = title,
+    GlassDialog(
         onDismissRequest = { showHelpDialog = false },
+        show = showHelpDialog,
+        backdrop = LocalViperBackdrop.current,
+        title = title,
     ) {
         val maxHeight =
             with(LocalDensity.current) {
@@ -257,11 +261,11 @@ fun EffectSection(
                 RichText(text = stringResource(descriptionRes))
             }
             Spacer(modifier = Modifier.height(UiDimens.Standard))
-            TextButton(
+            ViperGlassDialogButton(
                 text = stringResource(android.R.string.ok),
                 onClick = { showHelpDialog = false },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                role = GlassDialogButtonRole.Primary,
             )
         }
     }
