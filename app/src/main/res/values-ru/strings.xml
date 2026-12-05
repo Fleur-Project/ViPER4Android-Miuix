@@ -314,6 +314,7 @@
     <!-- Actions -->
     <string name="action_save">Сохранить</string>
     <string name="action_close">Закрыть</string>
+    <string name="action_back">Назад</string>
     <string name="action_rename">Переименовать</string>
     <string name="action_edit_value">Изменить %1$s</string>
     <string name="action_reset">Сброс</string>

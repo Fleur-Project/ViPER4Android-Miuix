@@ -314,6 +314,7 @@
     <!-- Actions -->
     <string name="action_save">Save</string>
     <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
     <string name="action_rename">Rename</string>
     <string name="action_edit_value">Edit %1$s</string>
     <string name="action_reset">Reset</string>

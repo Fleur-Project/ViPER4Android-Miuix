@@ -61,7 +61,7 @@ private val DialogSmallIconSize = UiDimens.IconMedium
 fun MiuixBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = stringResource(R.string.action_close),
+    contentDescription: String = stringResource(R.string.action_back),
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     GlassIconButton(
