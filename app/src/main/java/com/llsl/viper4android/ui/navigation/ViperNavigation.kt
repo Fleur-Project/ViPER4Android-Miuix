@@ -1,11 +1,13 @@
 package com.llsl.viper4android.ui.navigation
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
@@ -18,10 +20,13 @@ import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Serializable
 sealed interface ViperRoute : NavKey {
@@ -80,10 +85,22 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         }
     }
 
+    val isMultiWindow = LocalActivity.current?.isInMultiWindowMode == true
+    val navCornerRadius = if (isMultiWindow) 0.dp else rememberNavSystemCornerRadius()
+    val backdropColor = MiuixTheme.colorScheme.surface
+    val navEffects =
+        remember(navCornerRadius, backdropColor) {
+            NavDisplayEffects(
+                cornerClipRadius = navCornerRadius,
+                backdropColor = backdropColor,
+            )
+        }
+
     NavDisplay(
         backStack = backStack,
         onBack = ::popRoute,
         transition = NavTransitions.MiuixDefault,
+        effects = navEffects,
     ) {
         entry<ViperRoute.Home> {
             ViperHomeScreen(

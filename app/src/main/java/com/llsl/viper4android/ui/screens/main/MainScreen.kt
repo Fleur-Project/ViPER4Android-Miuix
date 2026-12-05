@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -16,17 +18,20 @@ fun EffectList(
     contentPadding: PaddingValues,
     onOpenEqEditor: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val targetAlpha = if (state.masterEnable) 1f else 0.38f
-    val alpha =
+    val alphaState =
         animateFloatAsState(
             targetValue = targetAlpha,
             animationSpec = tween(durationMillis = 200),
             label = "effectListAlpha",
-        ).value
+        )
     LazyColumn(
+        state = listState,
         contentPadding = contentPadding,
-        modifier = modifier.graphicsLayer { this.alpha = alpha },
+        overscrollEffect = null,
+        modifier = modifier.graphicsLayer { alpha = alphaState.value },
     ) {
         item { MasterLimiterRows(state, viewModel) }
         item { PlaybackGainSection(state, viewModel) }

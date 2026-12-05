@@ -4,6 +4,8 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,7 @@ fun DevicesTabContent(
     contentPadding: PaddingValues,
     onSelectDevice: (String) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val sorted =
         remember(devices, activeDeviceId) {
@@ -63,7 +66,9 @@ fun DevicesTabContent(
         }
 
     LazyColumn(
+        state = listState,
         contentPadding = contentPadding,
+        overscrollEffect = null,
         modifier = modifier,
     ) {
         if (sorted.isEmpty()) {

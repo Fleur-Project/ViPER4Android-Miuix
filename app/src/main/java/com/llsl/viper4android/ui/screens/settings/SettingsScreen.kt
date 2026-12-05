@@ -4,6 +4,8 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +106,7 @@ fun SettingsTabContent(
     onImportVdc: () -> Unit,
     onCheckUpdate: () -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val context = LocalContext.current
     val tapCount = remember { mutableIntStateOf(0) }
@@ -111,7 +114,9 @@ fun SettingsTabContent(
     val debugAlreadyEnabledStr = stringResource(R.string.debug_already_enabled)
 
     LazyColumn(
+        state = listState,
         contentPadding = contentPadding,
+        overscrollEffect = null,
         modifier = modifier,
     ) {
         item {
