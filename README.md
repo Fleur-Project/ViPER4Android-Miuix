@@ -1,6 +1,6 @@
 # ViPER4Android
 
-Material Design 3 UI for ViPER4Android FX. Full feature set of the ViPER4Android DSP engine with a modern interface.
+Miuix UI for ViPER4Android FX. Full feature set of the ViPER4Android DSP engine with a modern interface.
 
 ## Features
 
@@ -39,23 +39,27 @@ Material Design 3 UI for ViPER4Android FX. Full feature set of the ViPER4Android
 
 ### App Features
 
-- Material Design 3 with dynamic theming
+- Miuix UI with adaptive semantic colors
 - AIDL and legacy (non-AIDL) HAL support
 - Per-device profile management and auto switching
 - Preset import / export
-- Global mode and per-app mode
+- Global mode and per-app mode (include or exclude filtering)
 - In-app log viewer (tap `Driver Version` 7 times in Settings)
 - Audio effects documentation (long press each effect)
-- In-app update checker (press app version in Settings)
+- In-app update checker for this fork's releases (press app version in Settings; optional RC updates)
 
 ## Installation
 
-1. Download the latest APK from the [Releases](https://github.com/likelikeslike/ViPER4Android/releases)
+1. Download the latest APK from the [Releases](https://github.com/Fleur-Project/ViPER4Android-Miuix/releases)
 2. Install the APK
 3. Flash the Magisk module from [ViPERFX_RE](https://github.com/likelikeslike/ViPERFX_RE) (or the AIDL variant)
 4. Reboot
 5. Open the app and tune the settings.
 6. Enjoy
+
+> [!NOTE]
+> This fork is signed with its own key. If you are switching from an APK signed by upstream,
+> uninstall the existing app first. Android rejects an update signed with a different key.
 
 ## Q&A
 
