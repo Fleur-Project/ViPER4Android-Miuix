@@ -20,6 +20,10 @@ object ViperThemeTokens {
         get() = LocalViperSemanticColors.current
 }
 
+/**
+ * @param darkTheme Resolves the dark palette. Defaults to the system setting.
+ * @param dynamicColor Derives colors from the wallpaper instead of the static Miuix palettes.
+ */
 @Composable
 fun ViperTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -28,7 +32,8 @@ fun ViperTheme(
 ) {
     val mode =
         when {
-            dynamicColor -> ColorSchemeMode.MonetSystem
+            dynamicColor && darkTheme -> ColorSchemeMode.MonetDark
+            dynamicColor -> ColorSchemeMode.MonetLight
             darkTheme -> ColorSchemeMode.Dark
             else -> ColorSchemeMode.Light
         }
