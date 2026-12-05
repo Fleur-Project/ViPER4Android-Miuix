@@ -21,23 +21,23 @@ data class ViperSemanticColors(
     val mdAlertCaution: Color,
 )
 
-// All semantic foregrounds meet WCAG AA (>= 4.5:1) against Miuix light (#F7F7F7 / #FFFFFF) and dark (#242424 / #000000) surfaces.
+// Light tokens meet WCAG AA (>= 4.5:1) against Miuix light surfaces and 12% tinted filter chips.
 val LightViperSemanticColors =
     ViperSemanticColors(
-        statusActiveGreen = Color(0xFF1B7F37),
+        statusActiveGreen = Color(0xFF146B2E),
         masterOnContainer = Color(0xFFB8E6C0),
         masterOnContent = Color(0xFF0A3818),
-        logSourceApp = Color(0xFF1B7F37),
-        logSourceDriver = Color(0xFF8250DF),
-        logLevelInfo = Color(0xFF0969DA),
-        logLevelWarn = Color(0xFF9A6700),
-        logLevelDebug = Color(0xFF57606A),
-        logLevelError = Color(0xFFCF222E),
-        mdAlertNote = Color(0xFF0969DA),
-        mdAlertTip = Color(0xFF1B7F37),
-        mdAlertImportant = Color(0xFF8250DF),
-        mdAlertWarning = Color(0xFF9A6700),
-        mdAlertCaution = Color(0xFFCF222E),
+        logSourceApp = Color(0xFF146B2E),
+        logSourceDriver = Color(0xFF6F3BC9),
+        logLevelInfo = Color(0xFF0554B5),
+        logLevelWarn = Color(0xFF825400),
+        logLevelDebug = Color(0xFF4A525C),
+        logLevelError = Color(0xFFB61B27),
+        mdAlertNote = Color(0xFF0554B5),
+        mdAlertTip = Color(0xFF146B2E),
+        mdAlertImportant = Color(0xFF6F3BC9),
+        mdAlertWarning = Color(0xFF825400),
+        mdAlertCaution = Color(0xFFB61B27),
     )
 
 val DarkViperSemanticColors =

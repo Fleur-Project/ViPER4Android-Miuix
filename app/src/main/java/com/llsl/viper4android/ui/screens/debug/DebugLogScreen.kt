@@ -12,16 +12,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
+import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -88,6 +88,7 @@ fun DebugLogScreen(
     val searchState = rememberTextFieldState()
     val searchQuery = searchState.text.toString()
     var showExportConfirm by remember { mutableStateOf(false) }
+    var mountExportConfirm by remember { mutableStateOf(false) }
     var exportTimestamp by remember { mutableStateOf("") }
     val semanticColors = ViperThemeTokens.semanticColors
 
@@ -107,7 +108,8 @@ fun DebugLogScreen(
         }
     }
 
-    LaunchedEffect(filteredEntries.size) {
+    val lastEntryId = filteredEntries.lastOrNull()?.id
+    LaunchedEffect(lastEntryId) {
         if (filteredEntries.isNotEmpty()) {
             listState.animateScrollToItem(filteredEntries.size)
         }
@@ -115,6 +117,7 @@ fun DebugLogScreen(
 
     ViperGlassScaffold(
         title = stringResource(R.string.debug_log_title),
+        isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         bottomBar = {
             ViperGlassBottomBar {
@@ -122,7 +125,6 @@ fun DebugLogScreen(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                             .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
                 ) {
                     IconActionItem(
@@ -136,6 +138,7 @@ fun DebugLogScreen(
                         label = stringResource(R.string.debug_export_action),
                         onClick = {
                             exportTimestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            mountExportConfirm = true
                             showExportConfirm = true
                         },
                         modifier = Modifier.weight(1f),
@@ -151,22 +154,27 @@ fun DebugLogScreen(
             }
         },
         dialogs = {
-            ConfirmDialog(
-                title = stringResource(R.string.debug_export_title),
-                body =
-                    stringResource(
-                        R.string.debug_export_confirm,
-                        "$exportTimestamp.app.log",
-                        "$exportTimestamp.driver.log",
-                    ),
-                confirmLabel = stringResource(R.string.debug_export_action),
-                onConfirm = {
-                    exportLogs(context, state, exportTimestamp)
-                    showExportConfirm = false
-                },
-                onDismiss = { showExportConfirm = false },
-                show = showExportConfirm,
-            )
+            if (mountExportConfirm) {
+                ConfirmDialog(
+                    title = stringResource(R.string.debug_export_title),
+                    body =
+                        stringResource(
+                            R.string.debug_export_confirm,
+                            "$exportTimestamp.app.log",
+                            "$exportTimestamp.driver.log",
+                        ),
+                    confirmLabel = stringResource(R.string.debug_export_action),
+                    onConfirm = {
+                        exportLogs(context, state, exportTimestamp)
+                        showExportConfirm = false
+                    },
+                    onDismiss = { showExportConfirm = false },
+                    show = showExportConfirm,
+                    onDismissFinished = {
+                        if (!showExportConfirm) mountExportConfirm = false
+                    },
+                )
+            }
         },
     ) { paddingValues, scrollModifier ->
         val cardColor = CardDefaults.defaultColors().color
@@ -179,9 +187,10 @@ fun DebugLogScreen(
                     top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                     bottom = paddingValues.calculateBottomPadding() + UiDimens.Medium,
                 ),
+            overscrollEffect = null,
             modifier = scrollModifier,
         ) {
-            item {
+            item(key = "debug_log_controls") {
                 TextField(
                     state = searchState,
                     label = stringResource(R.string.debug_search_hint),
@@ -228,34 +237,40 @@ fun DebugLogScreen(
                 )
             }
 
-            itemsIndexed(filteredEntries) { index, entry ->
-                val isFirst = index == 0
-                val isLast = index == filteredEntries.lastIndex
-                val shape =
-                    RoundedCornerShape(
-                        topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
-                        topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
-                        bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
-                        bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
-                    )
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .background(cardColor, shape)
-                            .padding(
-                                start = UiDimens.Large,
-                                end = UiDimens.Large,
-                                top = if (isFirst) UiDimens.Large else UiDimens.Tiny,
-                                bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
-                            ),
-                ) {
-                    Text(
-                        text = entry.raw,
-                        style = MiuixTheme.textStyles.footnote2,
-                        fontFamily = FontFamily.Monospace,
-                        color = colorForEntry(entry, semanticColors),
-                    )
+            if (filteredEntries.isEmpty()) {
+                item(key = "debug_log_empty") {
+                    DialogEmptyState(text = stringResource(R.string.debug_log_empty))
+                }
+            } else {
+                itemsIndexed(filteredEntries, key = { _, entry -> entry.id }) { index, entry ->
+                    val isFirst = index == 0
+                    val isLast = index == filteredEntries.lastIndex
+                    val shape =
+                        RoundedCornerShape(
+                            topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                            topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                            bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+                            bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                        )
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .background(cardColor, shape)
+                                .padding(
+                                    start = UiDimens.Large,
+                                    end = UiDimens.Large,
+                                    top = if (isFirst) UiDimens.Large else UiDimens.Tiny,
+                                    bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
+                                ),
+                    ) {
+                        Text(
+                            text = entry.raw,
+                            style = MiuixTheme.textStyles.footnote2,
+                            fontFamily = FontFamily.Monospace,
+                            color = colorForEntry(entry, semanticColors),
+                        )
+                    }
                 }
             }
         }
@@ -305,18 +320,17 @@ private fun FilterChipButton(
     accentColor: Color,
     onClick: () -> Unit,
 ) {
-    val activeAccent = if (accentColor == Color.Unspecified) MiuixTheme.colorScheme.primary else accentColor
     val bgColor =
-        if (isSelected) {
-            activeAccent.copy(alpha = 0.16f)
-        } else {
-            MiuixTheme.colorScheme.surfaceContainer
+        when {
+            !isSelected -> MiuixTheme.colorScheme.surfaceContainer
+            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.secondaryContainer
+            else -> accentColor.copy(alpha = 0.12f)
         }
     val textColor =
-        if (isSelected) {
-            activeAccent
-        } else {
-            MiuixTheme.colorScheme.onSurfaceVariantSummary
+        when {
+            !isSelected -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.onSecondaryContainer
+            else -> accentColor
         }
 
     Box(
@@ -325,7 +339,7 @@ private fun FilterChipButton(
             Modifier
                 .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
                 .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(role = Role.Tab, onClick = onClick)
                 .semantics { selected = isSelected }
                 .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
     ) {
@@ -344,6 +358,7 @@ private fun FilterRow(content: @Composable () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
+                .selectableGroup()
                 .padding(bottom = UiDimens.XSmall),
         horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
     ) { content() }

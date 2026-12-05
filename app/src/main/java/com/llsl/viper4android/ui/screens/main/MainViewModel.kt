@@ -1608,21 +1608,28 @@ class MainViewModel
             viewModelScope.launch { repository.setAppFilterMode(mode) }
         }
 
-        fun loadInstalledApps(onLoaded: (List<InstalledAppInfo>) -> Unit) {
+        fun loadInstalledApps(
+            onLoaded: (List<InstalledAppInfo>) -> Unit,
+            onError: () -> Unit = {},
+        ) {
             viewModelScope.launch(Dispatchers.IO) {
-                val pm = getApplication<Application>().packageManager
-                val apps =
-                    pm
-                        .getInstalledApplications(PackageManager.GET_META_DATA)
-                        .filter { it.enabled }
-                        .map {
-                            InstalledAppInfo(
-                                packageName = it.packageName,
-                                label = pm.getApplicationLabel(it).toString(),
-                                isSystemApp = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                            )
-                        }.sortedBy { it.label.lowercase() }
-                withContext(Dispatchers.Main) { onLoaded(apps) }
+                try {
+                    val pm = getApplication<Application>().packageManager
+                    val apps =
+                        pm
+                            .getInstalledApplications(PackageManager.GET_META_DATA)
+                            .filter { it.enabled }
+                            .map {
+                                InstalledAppInfo(
+                                    packageName = it.packageName,
+                                    label = pm.getApplicationLabel(it).toString(),
+                                    isSystemApp = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                                )
+                            }.sortedBy { it.label.lowercase() }
+                    withContext(Dispatchers.Main) { onLoaded(apps) }
+                } catch (_: Exception) {
+                    withContext(Dispatchers.Main) { onError() }
+                }
             }
         }
     }

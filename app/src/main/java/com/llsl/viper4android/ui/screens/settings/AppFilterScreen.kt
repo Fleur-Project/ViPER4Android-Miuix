@@ -1,29 +1,32 @@
 package com.llsl.viper4android.ui.screens.settings
 
-import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -35,15 +38,17 @@ import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
-import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.screens.main.InstalledAppInfo
-import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -62,10 +67,12 @@ fun AppFilterScreen(
     includedApps: Set<String>,
     onToggleExcluded: (String, Boolean) -> Unit,
     onToggleIncluded: (String, Boolean) -> Unit,
-    loadInstalledApps: ((List<InstalledAppInfo>) -> Unit) -> Unit,
+    loadInstalledApps: ((List<InstalledAppInfo>) -> Unit, () -> Unit) -> Unit,
     onBack: () -> Unit,
 ) {
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
+    var loadAttempt by remember { mutableIntStateOf(0) }
     val queryState = rememberTextFieldState()
     val query = queryState.text.toString()
     var showSystemApps by remember { mutableStateOf(false) }
@@ -74,15 +81,30 @@ fun AppFilterScreen(
     val activeSet = if (isIncludeMode) includedApps else excludedApps
     val onToggle = if (isIncludeMode) onToggleIncluded else onToggleExcluded
 
-    LaunchedEffect(Unit) {
-        loadInstalledApps { installedApps = it }
+    LaunchedEffect(loadAttempt) {
+        loadFailed = false
+        installedApps = null
+        loadInstalledApps(
+            { apps ->
+                installedApps = apps
+                loadFailed = false
+            },
+            {
+                installedApps = null
+                loadFailed = true
+            },
+        )
     }
+
+    val listState = rememberLazyListState()
 
     ViperGlassScaffold(
         title = stringResource(R.string.per_app_filter_title),
+        isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
     ) { paddingValues, scrollModifier ->
         val backdrop = LocalViperBackdrop.current
+        val cardColor = CardDefaults.defaultColors().color
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -93,10 +115,30 @@ fun AppFilterScreen(
 
         val excludeLabel = stringResource(R.string.filter_mode_exclude)
         val includeLabel = stringResource(R.string.filter_mode_include)
-        val modeOptions = listOf(excludeLabel, includeLabel)
+        val modeOptions = remember(excludeLabel, includeLabel) { listOf(excludeLabel, includeLabel) }
+
+        val filtered =
+            remember(installedApps, activeSet, showSystemApps, query) {
+                val apps = installedApps ?: return@remember null
+                val missing =
+                    activeSet
+                        .filter { pkg -> apps.none { it.packageName == pkg } }
+                        .map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
+                (apps + missing)
+                    .filter { app ->
+                        (showSystemApps || !app.isSystemApp) &&
+                            (
+                                query.isBlank() ||
+                                    app.label.contains(query, ignoreCase = true) ||
+                                    app.packageName.contains(query, ignoreCase = true)
+                            )
+                    }.sortedBy { it.label.lowercase() }
+            }
 
         LazyColumn(
+            state = listState,
             contentPadding = contentPadding,
+            overscrollEffect = null,
             modifier = scrollModifier,
         ) {
             item {
@@ -169,8 +211,29 @@ fun AppFilterScreen(
                 Spacer(modifier = Modifier.height(UiDimens.Large))
             }
 
-            val apps = installedApps
-            if (apps == null) {
+            if (loadFailed) {
+                item {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = UiDimens.IconLarge * 2),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.per_app_filter_error),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                        TextButton(
+                            text = stringResource(R.string.action_retry),
+                            onClick = { loadAttempt++ },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                }
+            } else if (filtered == null) {
                 item {
                     Column(
                         modifier =
@@ -189,21 +252,6 @@ fun AppFilterScreen(
                     }
                 }
             } else {
-                val missing =
-                    activeSet
-                        .filter { pkg -> apps.none { it.packageName == pkg } }
-                        .map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
-                val all = (apps + missing).sortedBy { it.label.lowercase() }
-                val filtered =
-                    all.filter { app ->
-                        (showSystemApps || !app.isSystemApp) &&
-                            (
-                                query.isBlank() ||
-                                    app.label.contains(query, ignoreCase = true) ||
-                                    app.packageName.contains(query, ignoreCase = true)
-                            )
-                    }
-
                 item {
                     DialogCard {
                         ToggleRow(
@@ -220,18 +268,32 @@ fun AppFilterScreen(
                         DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
                     }
                 } else {
-                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { _, app ->
-                        Card(
+                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
+                        val isFirst = index == 0
+                        val isLast = index == filtered.lastIndex
+                        val shape =
+                            RoundedCornerShape(
+                                topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                                topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                                bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+                                bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                            )
+                        Column(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = UiDimens.Medium),
+                                    .background(cardColor, shape),
                         ) {
                             AppRow(
                                 app = app,
                                 checked = app.packageName in activeSet,
                                 onToggle = { checked -> onToggle(app.packageName, checked) },
                             )
+                            if (!isLast) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = UiDimens.Standard),
+                                )
+                            }
                         }
                     }
                 }
@@ -247,10 +309,13 @@ private fun AppRow(
     onToggle: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val icon: Drawable? =
+    val iconBitmap: ImageBitmap? =
         remember(app.packageName) {
             try {
-                context.packageManager.getApplicationIcon(app.packageName)
+                context.packageManager
+                    .getApplicationIcon(app.packageName)
+                    .toBitmap()
+                    .asImageBitmap()
             } catch (_: Exception) {
                 null
             }
@@ -262,10 +327,10 @@ private fun AppRow(
         checked = checked,
         onCheckedChange = onToggle,
         startAction =
-            if (icon != null) {
+            if (iconBitmap != null) {
                 {
                     Image(
-                        bitmap = icon.toBitmap().asImageBitmap(),
+                        bitmap = iconBitmap,
                         contentDescription = null,
                         modifier = Modifier.size(UiDimens.AppIcon),
                     )

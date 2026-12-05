@@ -40,6 +40,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">Диапазон: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">Диапазон: %1$s \u2013 %2$s %3$s</string>
+    <string name="dialog_invalid_number">Некорректное число</string>
 
     <!-- Output / Master limiter -->
     <string name="section_master_limiter">Мастер-лимитер</string>
@@ -99,6 +100,8 @@
     <string name="label_dynamic_eq_filter_type">Тип фильтра</string>
     <string name="dialog_delete_band">Удалить полосу</string>
     <string name="dialog_delete_band_confirm">Удалить полосу %1$s?</string>
+    <string name="action_add_band">Добавить полосу</string>
+    <string name="action_delete_band">Удалить полосу</string>
 
     <!-- Convolver -->
     <string name="section_convolver">Конвольвер</string>
@@ -267,6 +270,8 @@
     <string name="per_app_filter_search">Поиск приложений</string>
     <string name="excluded_apps_empty">Подходящие приложения не найдены</string>
     <string name="per_app_filter_loading">Загрузка приложений\u2026</string>
+    <string name="per_app_filter_error">Не удалось загрузить список приложений</string>
+    <string name="action_retry">Повторить</string>
     <string name="per_app_filter_show_system">Показывать системные приложения</string>
 
     <!-- Update -->
@@ -305,6 +310,7 @@
     <string name="action_save">Сохранить</string>
     <string name="action_close">Закрыть</string>
     <string name="action_rename">Переименовать</string>
+    <string name="action_edit_value">Изменить %1$s</string>
     <string name="action_reset">Сброс</string>
     <string name="action_load">Загрузить</string>
     <string name="action_update">Обновить</string>
@@ -316,6 +322,7 @@
     <string name="debug_mode_enabled">Режим отладки включен</string>
     <string name="debug_already_enabled">Режим отладки уже включен</string>
     <string name="debug_search_hint">Фильтр логов…</string>
+    <string name="debug_log_empty">Нет записей лога</string>
     <string name="debug_disable_debug">Выключить отладку</string>
     <string name="debug_export_title">Экспорт логов</string>
     <string name="debug_export_confirm">Сохранить логи приложения и драйвера во внешнее хранилище?\n\n%1$s\n%2$s</string>

@@ -270,6 +270,8 @@
     <string name="per_app_filter_search">Search apps</string>
     <string name="excluded_apps_empty">No matching apps found</string>
     <string name="per_app_filter_loading">Loading apps\u2026</string>
+    <string name="per_app_filter_error">Could not load installed apps</string>
+    <string name="action_retry">Retry</string>
     <string name="per_app_filter_show_system">Show system apps</string>
 
     <!-- Update -->
@@ -320,6 +322,7 @@
     <string name="debug_mode_enabled">Debug mode enabled</string>
     <string name="debug_already_enabled">Debug mode already enabled</string>
     <string name="debug_search_hint">Filter logs\u2026</string>
+    <string name="debug_log_empty">No log entries</string>
     <string name="debug_disable_debug">Disable Debug</string>
     <string name="debug_export_title">Export logs</string>
     <string name="debug_export_confirm">Save app and driver logs to external storage?\n\n%1$s\n%2$s</string>

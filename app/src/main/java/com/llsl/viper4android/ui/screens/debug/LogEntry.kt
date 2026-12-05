@@ -1,5 +1,9 @@
 package com.llsl.viper4android.ui.screens.debug
 
+import java.util.concurrent.atomic.AtomicLong
+
+private val nextLogId = AtomicLong(1L)
+
 internal enum class LogSource {
     APP,
     DRIVER,
@@ -20,6 +24,7 @@ internal data class LogEntry(
     val tag: String?,
     val message: String,
     val raw: String,
+    val id: Long = nextLogId.getAndIncrement(),
 )
 
 private val APP_HEADER = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \[([^]]+)]\[([^]]+)] (.*)$""")

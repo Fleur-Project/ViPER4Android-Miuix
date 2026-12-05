@@ -40,6 +40,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">范围: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">范围: %1$s \u2013 %2$s %3$s</string>
+    <string name="dialog_invalid_number">无效数字</string>
 
     <!-- Output / Master limiter -->
     <string name="section_master_limiter">主控制器</string>
@@ -99,6 +100,8 @@
     <string name="label_dynamic_eq_filter_type">滤波类型</string>
     <string name="dialog_delete_band">删除频段</string>
     <string name="dialog_delete_band_confirm">Remove %1$s Band?</string>
+    <string name="action_add_band">添加频段</string>
+    <string name="action_delete_band">删除频段</string>
 
     <!-- Convolver -->
     <string name="section_convolver">脉冲卷积器</string>
@@ -267,6 +270,8 @@
     <string name="per_app_filter_search">搜索应用</string>
     <string name="excluded_apps_empty">未找到匹配的应用</string>
     <string name="per_app_filter_loading">正在加载应用\u2026</string>
+    <string name="per_app_filter_error">无法加载已安装应用</string>
+    <string name="action_retry">重试</string>
     <string name="per_app_filter_show_system">显示系统应用</string>
 
     <!-- Update -->
@@ -305,6 +310,7 @@
     <string name="action_save">保存</string>
     <string name="action_close">关闭</string>
     <string name="action_rename">重命名</string>
+    <string name="action_edit_value">编辑 %1$s</string>
     <string name="action_reset">重置</string>
     <string name="action_load">加载</string>
     <string name="action_update">更新</string>
@@ -316,6 +322,7 @@
     <string name="debug_mode_enabled">调试模式已启用</string>
     <string name="debug_already_enabled">调试模式已处于启用状态</string>
     <string name="debug_search_hint">筛选日志\u2026</string>
+    <string name="debug_log_empty">暂无日志记录</string>
     <string name="debug_disable_debug">禁用调试</string>
     <string name="debug_export_title">导出日志</string>
     <string name="debug_export_confirm">将应用和驱动日志保存到外部存储?\n\n%1$s\n%2$s</string>
