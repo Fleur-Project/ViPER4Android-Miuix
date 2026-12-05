@@ -63,7 +63,7 @@ private val DB_GRID_LINES = listOf(-12f, -6f, 0f, 6f, 12f)
 fun EqCurveGraph(
     bands: List<Float>,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier.height(UiDimens.EqGraphHeight),
+    modifier: Modifier = Modifier,
     bandCount: Int = 10,
     clickable: Boolean = true,
 ) {
@@ -112,6 +112,7 @@ fun EqCurveGraph(
         modifier =
             modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = UiDimens.EqGraphHeight)
                 .squircleSurface(
                     color = surfaceDark,
                     cornerRadius = UiDimens.Large,

@@ -1228,6 +1228,7 @@ fun EqualizerSection(
             EqCurveGraph(
                 bands = bands,
                 onClick = { onOpenEqEditor(bandCount) },
+                modifier = Modifier.height(UiDimens.EqGraphHeight),
                 bandCount = bandCount,
             )
         }
