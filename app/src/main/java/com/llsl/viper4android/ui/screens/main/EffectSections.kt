@@ -1,6 +1,7 @@
 package com.llsl.viper4android.ui.screens.main
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Audio
 import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
+import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.HealthyPhoneUsage
 import top.yukonga.miuix.kmp.icon.symbol.HearingAid
@@ -132,6 +135,10 @@ fun EffectSection(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "effect_chevron",
+    )
 
     Card(
         modifier =
@@ -142,10 +149,10 @@ fun EffectSection(
                     vertical = EffectCardVerticalPadding,
                 ),
         colors = CardDefaults.defaultColors(),
-        pressFeedbackType = if (toggleOnly) PressFeedbackType.None else PressFeedbackType.Sink,
+        pressFeedbackType = PressFeedbackType.Sink,
         onClick =
             if (toggleOnly) {
-                null
+                { onEnabledChange(!enabled) }
             } else {
                 { expanded = !expanded }
             },
@@ -181,6 +188,21 @@ fun EffectSection(
                         Switch(
                             checked = enabled,
                             onCheckedChange = onEnabledChange,
+                        )
+                    }
+                    if (!toggleOnly) {
+                        if (hasEnableSwitch) {
+                            Spacer(modifier = Modifier.width(UiDimens.Small))
+                        }
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.ExpandMore1,
+                            contentDescription = null,
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            modifier =
+                                Modifier
+                                    .size(UiDimens.IconSmall)
+                                    .graphicsLayer { rotationZ = chevronRotation },
                         )
                     }
                 },
@@ -746,7 +768,7 @@ fun MultibandCompressorSection(
     val releaseAutos = multibandCompressorVals.releaseAutos
     val noClips = multibandCompressorVals.noClips
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabNames = listOf("Sub", "Low", "Mid", "Pres", "Air")
     val b = selectedTab
 
@@ -1205,7 +1227,7 @@ fun DynamicEqSection(
     val releases = dynVals.releases.take(bandCount)
     val filterTypes = dynVals.filterTypes.take(bandCount)
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val safeTab = if (bandCount > 0) selectedTab.coerceIn(0, bandCount - 1) else 0
     var deleteBandIndex by remember { mutableIntStateOf(-1) }
 

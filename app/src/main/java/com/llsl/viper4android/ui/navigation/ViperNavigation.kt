@@ -111,9 +111,10 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         entry<ViperRoute.DeviceDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
-            val device = remember(deviceSettings, route.deviceId) {
-                deviceSettings.find { it.deviceId == route.deviceId }
-            }
+            val device =
+                remember(deviceSettings, route.deviceId) {
+                    deviceSettings.find { it.deviceId == route.deviceId }
+                }
             DeviceDetailScreen(
                 device = device,
                 activeDeviceId = state.activeDeviceId,
@@ -157,9 +158,10 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
 
         entry<ViperRoute.PresetDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
             val presets by viewModel.presetList.collectAsStateWithLifecycle()
-            val preset = remember(presets, route.presetId) {
-                presets.find { it.id == route.presetId }
-            }
+            val preset =
+                remember(presets, route.presetId) {
+                    presets.find { it.id == route.presetId }
+                }
             PresetDetailScreen(
                 preset = preset,
                 onRename = viewModel::renamePreset,

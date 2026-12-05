@@ -20,12 +20,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.UiDimens
@@ -182,21 +181,20 @@ private fun BlockView(
                 bodyColor = bodyColor,
                 codeColor = codeColor,
                 color = headingColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = headingSize(block.level),
+                style = headingStyle(block.level).copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(top = UiDimens.Medium, bottom = UiDimens.Tiny),
             )
         }
 
         is MdBlock.Bullet -> {
             Row(modifier = Modifier.padding(start = UiDimens.XSmall, top = UiDimens.Hairline)) {
-                Text(text = block.marker, color = bodyColor, fontSize = 14.sp)
+                Text(text = block.marker, color = bodyColor, style = MiuixTheme.textStyles.body2)
                 MdText(
                     text = block.text,
                     bodyColor = bodyColor,
                     codeColor = codeColor,
                     color = bodyColor,
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.body2,
                 )
             }
         }
@@ -208,7 +206,7 @@ private fun BlockView(
                     bodyColor = bodyColor,
                     codeColor = codeColor,
                     color = bodyColor,
-                    fontSize = 14.sp,
+                    style = MiuixTheme.textStyles.body2,
                     modifier = Modifier.padding(top = UiDimens.Tiny),
                 )
             }
@@ -229,8 +227,7 @@ private fun BlockView(
                     Text(
                         text = it,
                         color = accent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        style = MiuixTheme.textStyles.subtitle,
                     )
                 }
                 block.children.forEach { child ->
@@ -245,12 +242,13 @@ private val TASK_MARKER = Regex("""^\[([ xX])] +""")
 private val ALERT_MARKER = Regex("""^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\s*$""", RegexOption.IGNORE_CASE)
 private val INLINE_TOKEN = Regex("""\*\*(.+?)\*\*|`([^`]+?)`|\[([^]]+?)]\(([^)]+?)\)""")
 
-private fun headingSize(level: Int) =
+@Composable
+private fun headingStyle(level: Int): TextStyle =
     when (level) {
-        1 -> 20.sp
-        2 -> 17.sp
-        3 -> 15.sp
-        else -> 14.sp
+        1 -> MiuixTheme.textStyles.title3
+        2 -> MiuixTheme.textStyles.headline1
+        3 -> MiuixTheme.textStyles.headline2
+        else -> MiuixTheme.textStyles.body2
     }
 
 private fun alertColor(
@@ -327,15 +325,13 @@ private fun MdText(
     bodyColor: Color,
     codeColor: Color,
     color: Color,
-    fontSize: TextUnit,
+    style: TextStyle,
     modifier: Modifier = Modifier,
-    fontWeight: FontWeight? = null,
 ) {
     Text(
         text = buildInline(text, bodyColor, codeColor),
         color = color,
-        fontSize = fontSize,
-        fontWeight = fontWeight,
+        style = style,
         modifier = modifier,
     )
 }

@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
@@ -220,8 +219,8 @@ fun DebugLogScreen(
                     items(filteredEntries) { entry ->
                         Text(
                             text = entry.raw,
+                            style = MiuixTheme.textStyles.footnote2,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
                             color = colorForEntry(entry, semanticColors),
                             modifier = Modifier.padding(vertical = UiDimens.Tiny),
                         )

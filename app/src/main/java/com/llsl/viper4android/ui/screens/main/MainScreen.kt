@@ -16,6 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -26,6 +30,8 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -38,9 +44,11 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -92,30 +100,10 @@ fun MainScreen(
                     },
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    if (debugMode) {
-                        IconButton(onClick = onOpenDebugLog) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Log1,
-                                contentDescription = stringResource(R.string.debug_log_title),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(UiDimens.IconLarge),
-                            )
-                        }
-                    }
                     IconButton(onClick = onOpenDevices) {
                         Symbol(
                             symbol = MiuixIcons.Symbol.Device,
                             contentDescription = stringResource(R.string.menu_devices),
-                            weight = SymbolWeights.Medium,
-                            tint = MiuixTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(UiDimens.IconLarge),
-                        )
-                    }
-                    IconButton(onClick = { showDriverStatusDialog = true }) {
-                        Symbol(
-                            symbol = MiuixIcons.Symbol.Info,
-                            contentDescription = stringResource(R.string.menu_driver_status),
                             weight = SymbolWeights.Medium,
                             tint = MiuixTheme.colorScheme.onBackground,
                             modifier = Modifier.size(UiDimens.IconLarge),
@@ -139,11 +127,63 @@ fun MainScreen(
                             modifier = Modifier.size(UiDimens.IconLarge),
                         )
                     }
+                    val driverStatusLabel = stringResource(R.string.menu_driver_status)
+                    val debugLogLabel = stringResource(R.string.debug_log_title)
+                    val overflowItems =
+                        buildList {
+                            add(
+                                DropdownItem(
+                                    text = driverStatusLabel,
+                                    icon = { iconMod ->
+                                        Symbol(
+                                            symbol = MiuixIcons.Symbol.Info,
+                                            contentDescription = null,
+                                            weight = SymbolWeights.Medium,
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                            modifier = iconMod.size(UiDimens.IconMedium),
+                                        )
+                                    },
+                                    onClick = { showDriverStatusDialog = true },
+                                ),
+                            )
+                            if (debugMode) {
+                                add(
+                                    DropdownItem(
+                                        text = debugLogLabel,
+                                        icon = { iconMod ->
+                                            Symbol(
+                                                symbol = MiuixIcons.Symbol.Log1,
+                                                contentDescription = null,
+                                                weight = SymbolWeights.Medium,
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                                modifier = iconMod.size(UiDimens.IconMedium),
+                                            )
+                                        },
+                                        onClick = onOpenDebugLog,
+                                    ),
+                                )
+                            }
+                        }
+                    OverlayIconDropdownMenu(
+                        entry = DropdownEntry(items = overflowItems),
+                    ) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.More,
+                            contentDescription = stringResource(R.string.menu_more),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(UiDimens.IconLarge),
+                        )
+                    }
                 },
             )
         },
         floatingActionButton = {
             val masterOn = state.masterEnable
+            val masterStateDesc =
+                stringResource(
+                    if (masterOn) R.string.status_active else R.string.status_inactive,
+                )
             val containerColor =
                 if (masterOn) {
                     semanticColors.masterOnContainer
@@ -159,6 +199,11 @@ fun MainScreen(
             FloatingActionButton(
                 onClick = { viewModel.setMasterEnabled(!masterOn) },
                 containerColor = containerColor,
+                modifier =
+                    Modifier.semantics {
+                        toggleableState = ToggleableState(masterOn)
+                        stateDescription = masterStateDesc
+                    },
             ) {
                 Symbol(
                     symbol = MiuixIcons.Symbol.Power,

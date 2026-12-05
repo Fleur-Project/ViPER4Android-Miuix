@@ -231,19 +231,21 @@ fun AppFilterScreen(
 
                 if (filtered.isEmpty()) {
                     item {
-                        DialogEmptyState(text = stringResource(R.string.excluded_apps_search))
+                        DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
                     }
                 } else {
-                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { _, app ->
+                        Card(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = UiDimens.Medium),
+                        ) {
                             AppRow(
                                 app = app,
                                 checked = app.packageName in activeSet,
                                 onToggle = { checked -> onToggle(app.packageName, checked) },
                             )
-                            if (index != filtered.lastIndex) {
-                                RowDivider()
-                            }
                         }
                     }
                 }
