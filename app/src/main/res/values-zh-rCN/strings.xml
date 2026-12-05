@@ -241,13 +241,11 @@
     <string name="settings_auto_start">开机自启</string>
     <string name="settings_aidl_mode">AIDL 模式</string>
     <string name="settings_global_mode">全局模式</string>
-    <string name="settings_excluded_apps">排除的应用</string>
     <string name="settings_import_preset">导入预设</string>
     <string name="settings_import_kernel">导入内核</string>
     <string name="settings_import_vdc">导入 VDC</string>
     <string name="settings_auto_start_desc">开机时启动音频服务</string>
     <string name="settings_global_mode_desc">全局应用效果</string>
-    <string name="settings_excluded_apps_desc">为所选应用跳过音频处理会话</string>
     <string name="settings_import_preset_desc">加载 json 预设文件</string>
     <string name="settings_import_kernel_desc">卷积器脉冲响应</string>
     <string name="settings_import_vdc_desc">DDC 校准文件</string>
@@ -259,7 +257,6 @@
 
     <!-- Per-App Filter -->
     <string name="settings_per_app_filter">分应用音频过滤</string>
-    <string name="settings_per_app_filter_desc">配置应用排除或包含规则</string>
     <string name="per_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
     <string name="per_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
     <string name="per_app_filter_title">分应用音频过滤</string>
@@ -306,7 +303,6 @@
 
     <!-- Actions -->
     <string name="action_save">保存</string>
-    <string name="action_cancel">取消</string>
     <string name="action_close">关闭</string>
     <string name="action_rename">重命名</string>
     <string name="action_reset">重置</string>
