@@ -1,52 +1,21 @@
 package com.llsl.viper4android.ui.screens.main
 
-import android.content.Intent
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SpeakerGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -54,96 +23,51 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.UiDimens
-import com.llsl.viper4android.ui.screens.debug.DebugLogDialog
-import com.llsl.viper4android.ui.screens.device.DeviceDialog
-import com.llsl.viper4android.ui.screens.preset.PresetDialog
-import com.llsl.viper4android.ui.screens.settings.AppFilterDialog
-import com.llsl.viper4android.ui.screens.settings.SettingsDialog
-import com.llsl.viper4android.ui.screens.settings.UpdateDialog
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
-import com.llsl.viper4android.ui.theme.master_on_container_dark
-import com.llsl.viper4android.ui.theme.master_on_container_light
-import com.llsl.viper4android.ui.theme.master_on_onContainer_dark
-import com.llsl.viper4android.ui.theme.master_on_onContainer_light
-import com.llsl.viper4android.ui.theme.status_active_green
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.FabPosition
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Device
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Power
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: MainViewModel = hiltViewModel()) {
+fun MainScreen(
+    viewModel: MainViewModel = hiltViewModel(),
+    onOpenDevices: () -> Unit = {},
+    onOpenPresets: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenDebugLog: () -> Unit = {},
+    onOpenEqEditor: (Int) -> Unit = {},
+) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         viewModel.saveSettingsOnBackground()
     }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val presets by viewModel.presetList.collectAsStateWithLifecycle()
-    val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
-    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
-    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
-    val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
-    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
-    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
-
-    var showPresetDialog by remember { mutableStateOf(false) }
     var showDriverStatusDialog by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
-    var showDebugLog by remember { mutableStateOf(false) }
-    var showDeviceDialog by remember { mutableStateOf(false) }
-    var showAppFilterDialog by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
-    val appVersionName =
-        remember {
-            try {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-            } catch (_: Exception) {
-                ""
-            }
-        }
-
-    val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
-    val clearedStr = stringResource(R.string.preset_cleared)
-
-    if (showAppFilterDialog) {
-        AppFilterDialog(
-            filterMode = appFilterMode,
-            onFilterModeChange = viewModel::setAppFilterMode,
-            excludedApps = excludedApps,
-            includedApps = includedApps,
-            onToggleExcluded = viewModel::setAppExcluded,
-            onToggleIncluded = viewModel::setAppIncluded,
-            loadInstalledApps = viewModel::loadInstalledApps,
-            onDismiss = { showAppFilterDialog = false },
-        )
-    }
-
-    if (showPresetDialog) {
-        PresetDialog(
-            presets = presets,
-            onSave = viewModel::savePreset,
-            onLoad = { id ->
-                viewModel.loadPreset(id)
-                showPresetDialog = false
-            },
-            onDelete = viewModel::deletePreset,
-            onRename = viewModel::renamePreset,
-            onUpdate = viewModel::updatePreset,
-            onClearAll = {
-                viewModel.clearAllPresets(
-                    notificationTitle = clearAllProgressStr,
-                    successStr = clearedStr,
-                ) { count ->
-                    Toast.makeText(context, "$clearedStr: $count", Toast.LENGTH_SHORT).show()
-                }
-            },
-            onDismiss = { showPresetDialog = false },
-        )
-    }
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val semanticColors = ViperThemeTokens.semanticColors
 
     if (showDriverStatusDialog) {
         LaunchedEffect(Unit) {
@@ -152,206 +76,67 @@ fun MainScreen(viewModel: MainViewModel = hiltViewModel()) {
                 delay(500.milliseconds)
             }
         }
-        DriverStatusDialog(
-            driverStatus = driverStatus,
-            onDismiss = { showDriverStatusDialog = false },
-        )
-    }
-
-    if (showDebugLog) {
-        DebugLogDialog(
-            onDisableDebug = {
-                viewModel.disableDebugMode()
-                showDebugLog = false
-            },
-            onDismiss = { showDebugLog = false },
-        )
-    }
-
-    if (showDeviceDialog) {
-        DeviceDialog(
-            devices = deviceSettings,
-            activeDeviceId = state.activeDeviceId,
-            onRename = viewModel::renameDevice,
-            onLoad = viewModel::loadDevicePreset,
-            onUpdate = viewModel::saveDevicePreset,
-            onDelete = viewModel::deleteDeviceSettings,
-            onDismiss = { showDeviceDialog = false },
-        )
-    }
-
-    val importSuccessStr = stringResource(R.string.import_success)
-    val importFailedStr = stringResource(R.string.import_failed)
-    val importPresetStr = stringResource(R.string.settings_import_preset)
-    val importPresetLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importPresetFiles(uris, notificationTitle = importPresetStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-    val importKernelStr = stringResource(R.string.settings_import_kernel)
-    val importKernelLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importKernels(uris, notificationTitle = importKernelStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-    val importVdcStr = stringResource(R.string.settings_import_vdc)
-    val importVdcLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importVdcs(uris, notificationTitle = importVdcStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-    if (showSettingsDialog) {
-        LaunchedEffect(Unit) { viewModel.queryDriverStatus() }
-        SettingsDialog(
-            autoStartEnabled = autoStart,
-            globalModeEnabled = globalMode,
-            appFilterMode = appFilterMode,
-            excludedAppsCount = excludedApps.size,
-            includedAppsCount = includedApps.size,
-            aidlModeActive = aidlMode,
-            debugModeEnabled = debugMode,
-            onGlobalModeChanged = viewModel::toggleGlobalMode,
-            onOpenAppFilter = { showAppFilterDialog = true },
-            driverStatus = driverStatus,
-            appVersionName = appVersionName,
-            onAutoStartChanged = viewModel::toggleAutoStart,
-            onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
-            onImportKernel = {
-                importKernelLauncher.launch(
-                    arrayOf(
-                        "audio/*",
-                        "application/octet-stream",
-                        "*/*",
-                    ),
-                )
-            },
-            onDebugUnlocked = viewModel::enableDebugMode,
-            onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
-            onCheckUpdate = { viewModel.checkForUpdate() },
-            onDismiss = { showSettingsDialog = false },
-        )
-    }
-
-    val updateCheckingStr = stringResource(R.string.update_checking)
-    val updateNoApkStr = stringResource(R.string.update_no_apk_asset)
-    val updateCheckFailedFmt = stringResource(R.string.update_check_failed)
-    LaunchedEffect(updateState.checking) {
-        if (updateState.checking) {
-            Toast.makeText(context, updateCheckingStr, Toast.LENGTH_SHORT).show()
-        }
-    }
-    LaunchedEffect(updateState.error) {
-        val err = updateState.error
-        if (err != null) {
-            Toast.makeText(context, updateCheckFailedFmt.format(err), Toast.LENGTH_LONG).show()
-            viewModel.dismissUpdate()
-        }
-    }
-    updateState.release?.let { release ->
-        UpdateDialog(
-            release = release,
-            currentVersion = appVersionName,
-            upToDate = updateState.upToDate,
-            downloading = updateState.downloading,
-            downloadProgress = updateState.downloadProgress,
-            onDownloadInstall = {
-                viewModel.downloadAndInstall(release) {
-                    Toast.makeText(context, updateNoApkStr, Toast.LENGTH_SHORT).show()
-                }
-            },
-            onViewOnGithub = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
-            },
-            onDismiss = { viewModel.dismissUpdate() },
-        )
     }
 
     Scaffold(
         topBar = {
+            val deviceName = state.activeDeviceName
             TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.app_name))
-                        val deviceName = state.activeDeviceName
-                        if (deviceName.isNotEmpty()) {
-                            val dotColor =
-                                if (state.masterEnable) {
-                                    status_active_green
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Canvas(modifier = Modifier.size(UiDimens.Small)) {
-                                    drawCircle(dotColor)
-                                }
-                                Spacer(modifier = Modifier.width(UiDimens.Small))
-                                Text(
-                                    text = deviceName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
-                            }
-                        }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                title = stringResource(R.string.app_name),
+                subtitle = deviceName,
+                subtitleColor =
+                    if (state.masterEnable) {
+                        semanticColors.statusActiveGreen
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                scrollBehavior = scrollBehavior,
                 actions = {
                     if (debugMode) {
-                        IconButton(onClick = { showDebugLog = true }) {
-                            Icon(
-                                Icons.Default.BugReport,
+                        IconButton(onClick = onOpenDebugLog) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.Log1,
                                 contentDescription = stringResource(R.string.debug_log_title),
+                                weight = SymbolWeights.Medium,
+                                tint = MiuixTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(UiDimens.IconLarge),
                             )
                         }
                     }
-                    IconButton(onClick = { showDeviceDialog = true }) {
-                        Icon(
-                            Icons.Filled.SpeakerGroup,
+                    IconButton(onClick = onOpenDevices) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Device,
                             contentDescription = stringResource(R.string.menu_devices),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(UiDimens.IconLarge),
                         )
                     }
                     IconButton(onClick = { showDriverStatusDialog = true }) {
-                        Icon(
-                            Icons.Default.Info,
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Info,
                             contentDescription = stringResource(R.string.menu_driver_status),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(UiDimens.IconLarge),
                         )
                     }
-                    IconButton(onClick = { showPresetDialog = true }) {
-                        Icon(
-                            Icons.Default.LibraryMusic,
+                    IconButton(onClick = onOpenPresets) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Playlist,
                             contentDescription = stringResource(R.string.menu_presets),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(UiDimens.IconLarge),
                         )
                     }
-                    IconButton(onClick = { showSettingsDialog = true }) {
-                        Icon(
-                            Icons.Default.Settings,
+                    IconButton(onClick = onOpenSettings) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Settings,
                             contentDescription = stringResource(R.string.menu_settings),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(UiDimens.IconLarge),
                         )
                     }
                 },
@@ -359,28 +144,28 @@ fun MainScreen(viewModel: MainViewModel = hiltViewModel()) {
         },
         floatingActionButton = {
             val masterOn = state.masterEnable
-            val darkTheme = isSystemInDarkTheme()
             val containerColor =
-                when {
-                    !masterOn -> MaterialTheme.colorScheme.errorContainer
-                    darkTheme -> master_on_container_dark
-                    else -> master_on_container_light
+                if (masterOn) {
+                    semanticColors.masterOnContainer
+                } else {
+                    MiuixTheme.colorScheme.errorContainer
                 }
             val onContainerColor =
-                when {
-                    !masterOn -> MaterialTheme.colorScheme.onErrorContainer
-                    darkTheme -> master_on_onContainer_dark
-                    else -> master_on_onContainer_light
+                if (masterOn) {
+                    semanticColors.masterOnContent
+                } else {
+                    MiuixTheme.colorScheme.onErrorContainer
                 }
             FloatingActionButton(
                 onClick = { viewModel.setMasterEnabled(!masterOn) },
-                shape = MaterialTheme.shapes.large,
                 containerColor = containerColor,
-                contentColor = onContainerColor,
             ) {
-                Icon(
-                    imageVector = Icons.Default.PowerSettingsNew,
+                Symbol(
+                    symbol = MiuixIcons.Symbol.Power,
                     contentDescription = stringResource(R.string.master_enable),
+                    weight = SymbolWeights.Medium,
+                    tint = onContainerColor,
+                    modifier = Modifier.size(UiDimens.IconLarge),
                 )
             }
         },
@@ -389,7 +174,19 @@ fun MainScreen(viewModel: MainViewModel = hiltViewModel()) {
         EffectList(
             state = state,
             viewModel = viewModel,
-            modifier = Modifier.padding(paddingValues),
+            scrollBehavior = scrollBehavior,
+            contentPadding =
+                PaddingValues(
+                    top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                    bottom = paddingValues.calculateBottomPadding() + UiDimens.FabListPadding,
+                ),
+            onOpenEqEditor = onOpenEqEditor,
+        )
+
+        DriverStatusDialog(
+            driverStatus = driverStatus,
+            show = showDriverStatusDialog,
+            onDismiss = { showDriverStatusDialog = false },
         )
     }
 }
@@ -398,7 +195,9 @@ fun MainScreen(viewModel: MainViewModel = hiltViewModel()) {
 private fun EffectList(
     state: EffectState,
     viewModel: MainViewModel,
-    modifier: Modifier = Modifier,
+    scrollBehavior: ScrollBehavior,
+    contentPadding: PaddingValues,
+    onOpenEqEditor: (Int) -> Unit,
 ) {
     val targetAlpha = if (state.masterEnable) 1f else 0.38f
     val alpha by animateFloatAsState(
@@ -407,10 +206,15 @@ private fun EffectList(
         label = "effectListAlpha",
     )
     LazyColumn(
-        modifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
-        contentPadding = PaddingValues(bottom = UiDimens.FabListPadding),
+        contentPadding = contentPadding,
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .scrollEndHaptic()
+                .graphicsLayer { this.alpha = alpha },
     ) {
-        item { Spacer(modifier = Modifier.height(UiDimens.Medium)) }
         item { MasterLimiterRows(state, viewModel) }
         item { PlaybackGainSection(state, viewModel) }
         item { LUFSTargetingSection(state, viewModel) }
@@ -418,7 +222,7 @@ private fun EffectList(
         item { FetCompressorSection(state, viewModel) }
         item { DdcSection(state, viewModel) }
         item { SpectrumExtensionSection(state, viewModel) }
-        item { EqualizerSection(state, viewModel) }
+        item { EqualizerSection(state, viewModel, onOpenEqEditor = onOpenEqEditor) }
         item { DynamicEqSection(state, viewModel) }
         item { ConvolverSection(state, viewModel) }
         item { FieldSurroundSection(state, viewModel) }

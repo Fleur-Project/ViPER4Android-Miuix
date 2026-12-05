@@ -5,11 +5,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,44 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.BlurCircular
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.CandlestickChart
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.CrisisAlert
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.HealthAndSafety
-import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.SettingsInputComponent
-import androidx.compose.material.icons.filled.SpatialAudio
-import androidx.compose.material.icons.filled.SpeakerPhone
-import androidx.compose.material.icons.filled.SurroundSound
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VerticalAlignCenter
-import androidx.compose.material.icons.filled.Waves
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,14 +30,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
@@ -86,7 +51,6 @@ import com.llsl.viper4android.effect.compressorRawToRatio
 import com.llsl.viper4android.effect.compressorSecondsToMs
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.EqCurveGraph
-import com.llsl.viper4android.ui.components.EqEditDialog
 import com.llsl.viper4android.ui.components.InputDialog
 import com.llsl.viper4android.ui.components.LabeledDropdown
 import com.llsl.viper4android.ui.components.LabeledSlider
@@ -95,32 +59,63 @@ import com.llsl.viper4android.ui.components.RichText
 import com.llsl.viper4android.ui.components.SliderEdit
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.resolvePresetName
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Audio
+import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Earphones
+import top.yukonga.miuix.kmp.icon.symbol.File
+import top.yukonga.miuix.kmp.icon.symbol.HealthyPhoneUsage
+import top.yukonga.miuix.kmp.icon.symbol.HearingAid
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Music2
+import top.yukonga.miuix.kmp.icon.symbol.SoundVibration
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
+import top.yukonga.miuix.kmp.icon.symbol.Speaker
+import top.yukonga.miuix.kmp.icon.symbol.StereoSpeaker
+import top.yukonga.miuix.kmp.icon.symbol.Surround
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.TvSoundbar
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.icon.symbol.WholeHouseAudio
+import top.yukonga.miuix.kmp.icon.symbol.XiaomiListen
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.util.Locale
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val EffectHorizontalPadding = UiDimens.Standard
-private val DynamicEqTabHorizontalPadding = EffectHorizontalPadding
-private val DynamicEqTabVerticalPadding = UiDimens.Large
+private val DynamicEqTabHorizontalPadding = UiDimens.Large
+private val DynamicEqTabVerticalPadding = UiDimens.Medium
 private val DynamicEqTabIconSize = UiDimens.IconSmall
-private val DynamicSystemButtonIconSize = EffectHorizontalPadding
-private val DynamicSystemButtonIconSpacing = UiDimens.XSmall
-private val DynamicSystemButtonSpacing = UiDimens.Medium
 private val EffectCardHorizontalPadding = EffectHorizontalPadding
 private val EffectCardVerticalPadding = UiDimens.XSmall
 private val EffectContentPadding = EffectHorizontalPadding
 private val EffectHeaderIconSize = UiDimens.IconMedium
-private val EffectHeaderIconSpacing = UiDimens.Large
 private val EffectHeaderHorizontalPadding = EffectHorizontalPadding
 private val EffectHeaderVerticalPadding = UiDimens.Large
-private val EffectSwitchPlaceholderHeight = UiDimens.SwitchSlotHeight
 
 private fun scaleToDb(scale: Number): Double = 20.0 * log10(scale.toDouble())
 
 private fun dbToScale(db: Double): Float = 10.0.pow(db / 20.0).toFloat()
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun EffectSection(
     title: String,
@@ -128,7 +123,7 @@ fun EffectSection(
     onEnabledChange: (Boolean) -> Unit,
     descriptionRes: Int,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: VariableSymbol? = null,
     hasEnableSwitch: Boolean = true,
     toggleOnly: Boolean = false,
     initiallyExpanded: Boolean = false,
@@ -146,65 +141,55 @@ fun EffectSection(
                     horizontal = EffectCardHorizontalPadding,
                     vertical = EffectCardVerticalPadding,
                 ),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+        colors = CardDefaults.defaultColors(),
+        pressFeedbackType = if (toggleOnly) PressFeedbackType.None else PressFeedbackType.Sink,
+        onClick =
+            if (toggleOnly) {
+                null
+            } else {
+                { expanded = !expanded }
+            },
+        onLongPress = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            showHelpDialog = true
+        },
     ) {
         Column {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (toggleOnly) {
-                                Modifier.combinedClickable(
-                                    onClick = {},
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showHelpDialog = true
+            BasicComponent(
+                title = title,
+                startAction =
+                    if (icon != null) {
+                        {
+                            Symbol(
+                                symbol = icon,
+                                contentDescription = null,
+                                weight = SymbolWeights.Medium,
+                                tint =
+                                    if (enabled) {
+                                        MiuixTheme.colorScheme.primary
+                                    } else {
+                                        MiuixTheme.colorScheme.onSurfaceVariantSummary
                                     },
-                                )
-                            } else {
-                                Modifier.combinedClickable(
-                                    onClick = { expanded = !expanded },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showHelpDialog = true
-                                    },
-                                )
-                            },
-                        ).padding(
-                            horizontal = EffectHeaderHorizontalPadding,
-                            vertical = EffectHeaderVerticalPadding,
-                        ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(EffectHeaderIconSize),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.width(EffectHeaderIconSpacing))
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (hasEnableSwitch) {
-                    Switch(
-                        checked = enabled,
-                        onCheckedChange = onEnabledChange,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(EffectSwitchPlaceholderHeight))
-                }
-            }
+                                modifier = Modifier.size(EffectHeaderIconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                endActions = {
+                    if (hasEnableSwitch) {
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = onEnabledChange,
+                        )
+                    }
+                },
+                insideMargin =
+                    PaddingValues(
+                        horizontal = EffectHeaderHorizontalPadding,
+                        vertical = EffectHeaderVerticalPadding,
+                    ),
+            )
 
             if (!toggleOnly) {
                 AnimatedVisibility(
@@ -229,33 +214,34 @@ fun EffectSection(
         }
     }
 
-    if (showHelpDialog) {
-        AlertDialog(
-            modifier = Modifier.fillMaxWidth(0.9f),
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { showHelpDialog = false },
-            title = { Text(text = title) },
-            text = {
-                val maxHeight =
-                    with(LocalDensity.current) {
-                        LocalWindowInfo.current.containerSize.height
-                            .toDp() / 2
-                    }
-                Column(
-                    modifier =
-                        Modifier
-                            .heightIn(max = maxHeight)
-                            .verticalScroll(rememberScrollState()),
-                ) {
-                    RichText(text = stringResource(descriptionRes))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showHelpDialog = false }) {
-                    Text(text = stringResource(android.R.string.ok))
-                }
-            },
-        )
+    OverlayDialog(
+        show = showHelpDialog,
+        title = title,
+        onDismissRequest = { showHelpDialog = false },
+    ) {
+        val maxHeight =
+            with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.height
+                    .toDp() / 2
+            }
+        Column {
+            Column(
+                modifier =
+                    Modifier
+                        .heightIn(max = maxHeight)
+                        .overScrollVertical()
+                        .verticalScroll(rememberScrollState()),
+            ) {
+                RichText(text = stringResource(descriptionRes))
+            }
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            TextButton(
+                text = stringResource(android.R.string.ok),
+                onClick = { showHelpDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
     }
 }
 
@@ -276,7 +262,7 @@ fun MasterLimiterRows(
         enabled = true,
         onEnabledChange = {},
         descriptionRes = R.string.effect_desc_master_limiter,
-        icon = Icons.Default.Tune,
+        icon = MiuixIcons.Symbol.Tune,
         hasEnableSwitch = false,
         initiallyExpanded = true,
     ) {
@@ -343,7 +329,7 @@ fun PlaybackGainSection(
         enabled = enabled,
         onEnabledChange = viewModel::setPlaybackGainControlEnabled,
         descriptionRes = R.string.effect_desc_playback_gain_control,
-        icon = Icons.AutoMirrored.Filled.TrendingUp,
+        icon = MiuixIcons.Symbol.VolumeUp,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_strength),
@@ -417,7 +403,7 @@ fun LUFSTargetingSection(
         enabled = enabled,
         onEnabledChange = viewModel::setLufsEnabled,
         descriptionRes = R.string.effect_desc_lufs_targeting,
-        icon = Icons.Default.CrisisAlert,
+        icon = MiuixIcons.Symbol.SoundWave,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_lufs_target_lufs),
@@ -498,7 +484,7 @@ fun FetCompressorSection(
         enabled = enabled,
         onEnabledChange = viewModel::setFetCompressorEnabled,
         descriptionRes = R.string.effect_desc_fet_compressor,
-        icon = Icons.Default.VerticalAlignCenter,
+        icon = MiuixIcons.Symbol.Compress,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_threshold),
@@ -815,17 +801,13 @@ fun MultibandCompressorSection(
         enabled = enabled,
         onEnabledChange = viewModel::setMultibandCompressorEnabled,
         descriptionRes = R.string.effect_desc_multiband_compressor,
-        icon = Icons.Default.Compress,
+        icon = MiuixIcons.Symbol.Compress,
     ) {
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            tabNames.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    text = { Text(title) },
-                )
-            }
-        }
+        TabRow(
+            tabs = tabNames,
+            selectedTabIndex = selectedTab,
+            onTabSelected = { selectedTab = it },
+        )
 
         val lowFreq =
             if (b == 0) 20 else crossovers.getOrElse(b - 1) { crossoverDefaults.getOrElse(b - 1) { 20 } }
@@ -833,8 +815,8 @@ fun MultibandCompressorSection(
             if (b < 4) crossovers.getOrElse(b) { crossoverDefaults.getOrElse(b) { 20000 } } else 20000
         Text(
             text = "$lowFreq - ${if (b < 4) "$highFreq" else "20000+"} Hz",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(top = UiDimens.Medium, bottom = UiDimens.XSmall),
         )
 
@@ -1089,7 +1071,7 @@ fun DdcSection(
         enabled = enabled,
         onEnabledChange = viewModel::setDdcEnabled,
         descriptionRes = R.string.effect_desc_ddc,
-        icon = Icons.Default.SettingsInputComponent,
+        icon = MiuixIcons.Symbol.Earphones,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_ddc_device),
@@ -1119,7 +1101,7 @@ fun SpectrumExtensionSection(
         enabled = enabled,
         onEnabledChange = viewModel::setSpectrumExtensionEnabled,
         descriptionRes = R.string.effect_desc_spectrum_extension,
-        icon = Icons.Default.Waves,
+        icon = MiuixIcons.Symbol.Audio,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_strength),
@@ -1159,12 +1141,11 @@ fun SpectrumExtensionSection(
 fun EqualizerSection(
     state: EffectState,
     viewModel: MainViewModel,
+    onOpenEqEditor: (Int) -> Unit = {},
 ) {
     val eqVals = state.eq
     val enabled = eqVals.enable
     val bandCount = eqVals.bandCount
-    val presetId = eqVals.presetId
-    val eqPresets = eqVals.presets
 
     val bands: List<Float> =
         remember(eqVals.bands) {
@@ -1173,21 +1154,14 @@ fun EqualizerSection(
 
     val onEnabledChange = viewModel::setEqEnabled
     val onBandCountChange = viewModel::setEqBandCount
-    val onPresetSelect = viewModel::setEqPreset
-    val onBandsChange = viewModel::setEqBands
-    val onPresetAdd = viewModel::addEqPreset
-    val onPresetDelete = viewModel::deleteEqPreset
-    val onReset = viewModel::resetEqBands
 
     EffectSection(
         title = stringResource(R.string.section_equalizer),
         enabled = enabled,
         onEnabledChange = onEnabledChange,
         descriptionRes = R.string.effect_desc_equalizer,
-        icon = Icons.Default.Equalizer,
+        icon = MiuixIcons.Symbol.Tune,
     ) {
-        var showEqDialog by remember { mutableStateOf(false) }
-
         val bandCounts = listOf(10, 15, 25, 31)
         val bandCountOptions = bandCounts.map { stringResource(R.string.label_eq_n_bands, it) }
         val bandCountIndex =
@@ -1207,22 +1181,7 @@ fun EqualizerSection(
         if (bands.size >= bandCount) {
             EqCurveGraph(
                 bands = bands,
-                onClick = { showEqDialog = true },
-                bandCount = bandCount,
-            )
-        }
-
-        if (showEqDialog) {
-            EqEditDialog(
-                bands = bands,
-                onBandsChange = onBandsChange,
-                presetId = presetId,
-                presets = eqPresets,
-                onPresetSelect = onPresetSelect,
-                onPresetAdd = onPresetAdd,
-                onPresetDelete = onPresetDelete,
-                onReset = onReset,
-                onDismiss = { showEqDialog = false },
+                onClick = { onOpenEqEditor(bandCount) },
                 bandCount = bandCount,
             )
         }
@@ -1281,32 +1240,50 @@ fun DynamicEqSection(
         enabled = enabled,
         onEnabledChange = viewModel::setDynamicEqEnabled,
         descriptionRes = R.string.effect_desc_dynamic_eq,
-        icon = Icons.Default.Insights,
+        icon = MiuixIcons.Symbol.SoundWave,
     ) {
-        PrimaryScrollableTabRow(
-            selectedTabIndex = safeTab,
-            edgePadding = UiDimens.None,
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = UiDimens.Medium),
+            horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
         ) {
             for (i in 0 until bandCount) {
                 val isSelected = safeTab == i
-                val color =
-                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                val bgColor =
+                    if (isSelected) {
+                        MiuixTheme.colorScheme.tertiaryContainer
+                    } else {
+                        MiuixTheme.colorScheme.surfaceContainerHighest
+                    }
+                val textColor =
+                    if (isSelected) {
+                        MiuixTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier =
                         Modifier
+                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                            .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
                             .combinedClickable(
+                                role = Role.Tab,
                                 onClick = { selectedTab = i },
                                 onLongClick = { if (bandCount > 1) deleteBandIndex = i },
-                            ).padding(
+                            ).semantics { selected = isSelected }
+                            .padding(
                                 horizontal = DynamicEqTabHorizontalPadding,
                                 vertical = DynamicEqTabVerticalPadding,
                             ),
                 ) {
                     Text(
                         text = formatFreq(freqs.getOrElse(i) { 1000 }),
-                        color = color,
-                        style = MaterialTheme.typography.labelLarge,
+                        color = textColor,
+                        style = MiuixTheme.textStyles.footnote1,
                     )
                 }
             }
@@ -1316,7 +1293,11 @@ fun DynamicEqSection(
                     contentAlignment = Alignment.Center,
                     modifier =
                         Modifier
-                            .clickable {
+                            .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
+                            .squircleSurface(
+                                color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                                cornerRadius = UiDimens.Large,
+                            ).clickable(role = Role.Button) {
                                 viewModel.addDynamicEqBand()
                                 selectedTab = bandCount
                             }.padding(
@@ -1324,9 +1305,11 @@ fun DynamicEqSection(
                                 vertical = DynamicEqTabVerticalPadding,
                             ),
                 ) {
-                    Icon(
-                        Icons.Default.Add,
-                        contentDescription = null,
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Add,
+                        contentDescription = stringResource(R.string.section_dynamic_eq),
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(DynamicEqTabIconSize),
                     )
                 }
@@ -1482,7 +1465,7 @@ fun ConvolverSection(
         enabled = enabled,
         onEnabledChange = viewModel::setConvolverEnabled,
         descriptionRes = R.string.effect_desc_convolver,
-        icon = Icons.Default.BlurCircular,
+        icon = MiuixIcons.Symbol.File,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_convolver_kernel),
@@ -1527,7 +1510,7 @@ fun FieldSurroundSection(
         enabled = enabled,
         onEnabledChange = viewModel::setFieldSurroundEnabled,
         descriptionRes = R.string.effect_desc_field_surround,
-        icon = Icons.Default.SurroundSound,
+        icon = MiuixIcons.Symbol.Surround,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_field_surround_widening),
@@ -1598,7 +1581,7 @@ fun DiffSurroundSection(
         enabled = enabled,
         onEnabledChange = viewModel::setDiffSurroundEnabled,
         descriptionRes = R.string.effect_desc_diff_surround,
-        icon = Icons.Default.SpatialAudio,
+        icon = MiuixIcons.Symbol.WholeHouseAudio,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_delay),
@@ -1673,7 +1656,7 @@ fun StereoImagerSection(
         enabled = enabled,
         onEnabledChange = viewModel::setStereoImagerEnabled,
         descriptionRes = R.string.effect_desc_stereo_imager,
-        icon = Icons.Default.AspectRatio,
+        icon = MiuixIcons.Symbol.StereoSpeaker,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_stereo_imager_low_width),
@@ -1769,7 +1752,7 @@ fun HeadphoneSurroundSection(
         enabled = enabled,
         onEnabledChange = viewModel::setHeadphoneSurroundEnabled,
         descriptionRes = R.string.effect_desc_headphone_surround,
-        icon = Icons.Default.Headphones,
+        icon = MiuixIcons.Symbol.Earphones,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_vhe_quality),
@@ -1806,7 +1789,7 @@ fun ReverberationSection(
         enabled = enabled,
         onEnabledChange = viewModel::setReverbEnabled,
         descriptionRes = R.string.effect_desc_reverb,
-        icon = Icons.Default.BlurOn,
+        icon = MiuixIcons.Symbol.SoundVibration,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_reverb_room_size),
@@ -1919,7 +1902,7 @@ fun DynamicSystemSection(
         enabled = enabled,
         onEnabledChange = viewModel::setDynamicSystemEnabled,
         descriptionRes = R.string.effect_desc_dynamic_system,
-        icon = Icons.Default.CandlestickChart,
+        icon = MiuixIcons.Symbol.XiaomiListen,
     ) {
         val presetName =
             dsPresets.find { it.id == dsPresetId }?.let { resolvePresetName(it) }
@@ -1932,35 +1915,29 @@ fun DynamicSystemSection(
         )
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DynamicSystemButtonSpacing),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = UiDimens.Small),
+            horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
         ) {
-            TextButton(onClick = { showSaveDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(DynamicSystemButtonIconSize))
-                Spacer(modifier = Modifier.width(DynamicSystemButtonIconSpacing))
-                Text(stringResource(R.string.action_save))
-            }
             TextButton(
+                text = stringResource(R.string.action_save),
+                onClick = { showSaveDialog = true },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            TextButton(
+                text = stringResource(R.string.action_delete),
                 onClick = { deletePresetId = dsPresetId },
                 enabled = dsPresetId != null,
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = null,
-                    modifier = Modifier.size(DynamicSystemButtonIconSize),
-                )
-                Spacer(modifier = Modifier.width(DynamicSystemButtonIconSpacing))
-                Text(stringResource(R.string.action_delete))
-            }
-            TextButton(onClick = onReset) {
-                Icon(
-                    Icons.Default.RestartAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(DynamicSystemButtonIconSize),
-                )
-                Spacer(modifier = Modifier.width(DynamicSystemButtonIconSpacing))
-                Text(stringResource(R.string.action_reset))
-            }
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = stringResource(R.string.action_reset),
+                onClick = onReset,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         LabeledSlider(
@@ -2134,7 +2111,7 @@ fun TubeSimulatorSection(
         enabled = enabled,
         onEnabledChange = viewModel::setTubeSimulatorEnabled,
         descriptionRes = R.string.effect_desc_tube_simulator,
-        icon = Icons.Default.MusicNote,
+        icon = MiuixIcons.Symbol.Music1,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_tube_model),
@@ -2202,7 +2179,7 @@ fun PsychoacousticBassSection(
         enabled = enabled,
         onEnabledChange = viewModel::setPsychoacousticBassEnabled,
         descriptionRes = R.string.effect_desc_psychoacoustic_bass,
-        icon = Icons.Default.Psychology,
+        icon = MiuixIcons.Symbol.Speaker,
     ) {
         LabeledSlider(
             label = stringResource(R.string.label_psycho_bass_cutoff),
@@ -2289,7 +2266,7 @@ fun ViperBassSection(
         enabled = enabled,
         onEnabledChange = viewModel::setBassEnabled,
         descriptionRes = R.string.effect_desc_viper_bass,
-        icon = Icons.Default.GraphicEq,
+        icon = MiuixIcons.Symbol.Music2,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_mode),
@@ -2362,7 +2339,7 @@ fun ViperBassMonoSection(
         enabled = enabled,
         onEnabledChange = viewModel::setBassMonoEnabled,
         descriptionRes = R.string.effect_desc_viper_bass_mono,
-        icon = Icons.Default.GraphicEq,
+        icon = MiuixIcons.Symbol.Music2,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_mode),
@@ -2433,7 +2410,7 @@ fun ViperClaritySection(
         enabled = enabled,
         onEnabledChange = viewModel::setClarityEnabled,
         descriptionRes = R.string.effect_desc_viper_clarity,
-        icon = Icons.Default.Hearing,
+        icon = MiuixIcons.Symbol.HearingAid,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_mode),
@@ -2480,7 +2457,7 @@ fun AuditoryProtectionSection(
         enabled = enabled,
         onEnabledChange = viewModel::setCureEnabled,
         descriptionRes = R.string.effect_desc_cure,
-        icon = Icons.Default.HealthAndSafety,
+        icon = MiuixIcons.Symbol.HealthyPhoneUsage,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_cure_strength),
@@ -2514,7 +2491,7 @@ fun AnalogXSection(
         enabled = enabled,
         onEnabledChange = viewModel::setAnalogXEnabled,
         descriptionRes = R.string.effect_desc_analogx,
-        icon = Icons.Default.Memory,
+        icon = MiuixIcons.Symbol.MemoryFunction,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_mode),
@@ -2535,7 +2512,7 @@ fun SpeakerOptSection(
         enabled = state.speakerCorrection.enable,
         onEnabledChange = viewModel::setSpeakerCorrectionEnabled,
         descriptionRes = R.string.effect_desc_speaker_correction,
-        icon = Icons.Default.SpeakerPhone,
+        icon = MiuixIcons.Symbol.TvSoundbar,
         toggleOnly = true,
     ) {}
 }
