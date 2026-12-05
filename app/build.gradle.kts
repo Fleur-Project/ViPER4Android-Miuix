@@ -14,6 +14,19 @@ val localProps =
         if (f.exists()) f.inputStream().use(::load)
     }
 
+// Release automation passes the version as Gradle properties. Local builds keep
+// the upstream defaults when the properties are absent.
+val releaseVersionCode =
+    providers.gradleProperty("versionCode").orNull?.let { value ->
+        value.toIntOrNull() ?: error("versionCode must be an integer, got '$value'")
+    } ?: 1
+val releaseVersionName = providers.gradleProperty("versionName").orNull ?: "2.1.2"
+
+fun configValue(name: String): String =
+    localProps.getProperty(name)?.takeIf { it.isNotEmpty() }
+        ?: providers.environmentVariable(name).orNull
+        ?: ""
+
 android {
     namespace = "com.llsl.viper4android"
     compileSdk {
@@ -27,22 +40,22 @@ android {
         applicationId = "com.llsl.viper4android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "2.1.2"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
     }
 
     androidResources {
         generateLocaleConfig = true
     }
 
-    val keystoreFile = localProps.getProperty("KEYSTORE_FILE", "")
+    val keystoreFile = configValue("KEYSTORE_FILE")
     if (keystoreFile.isNotEmpty()) {
         signingConfigs {
             create("release") {
                 storeFile = file(keystoreFile)
-                storePassword = localProps.getProperty("KEYSTORE_PASSWORD", "")
-                keyAlias = localProps.getProperty("KEY_ALIAS", "")
-                keyPassword = localProps.getProperty("KEY_PASSWORD", "")
+                storePassword = configValue("KEYSTORE_PASSWORD")
+                keyAlias = configValue("KEY_ALIAS")
+                keyPassword = configValue("KEY_PASSWORD")
             }
         }
     }
