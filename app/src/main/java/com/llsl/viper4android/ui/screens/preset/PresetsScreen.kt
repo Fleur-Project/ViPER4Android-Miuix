@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
@@ -31,24 +29,17 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassBottomBar
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
-import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,18 +54,12 @@ fun PresetsScreen(
 ) {
     var showSaveInput by remember { mutableStateOf(false) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.menu_presets),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                scrollBehavior = scrollBehavior,
-            )
-        },
+    ViperGlassScaffold(
+        title = stringResource(R.string.menu_presets),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
         bottomBar = {
-            Surface(color = MiuixTheme.colorScheme.surface) {
+            ViperGlassBottomBar {
                 Row(
                     modifier =
                         Modifier
@@ -102,7 +87,34 @@ fun PresetsScreen(
                 }
             }
         },
-    ) { paddingValues ->
+        dialogs = {
+            InputDialog(
+                title = stringResource(R.string.preset_save_title),
+                initialValue = "",
+                confirmLabel = stringResource(R.string.action_save),
+                onConfirm = { name ->
+                    onSave(name)
+                    showSaveInput = false
+                },
+                onDismiss = { showSaveInput = false },
+                placeholder = stringResource(R.string.preset_name_hint),
+                show = showSaveInput,
+            )
+
+            ConfirmDialog(
+                title = stringResource(R.string.preset_clear_all_title),
+                body = stringResource(R.string.preset_clear_all_confirm, presets.size),
+                confirmLabel = stringResource(R.string.preset_clear_all),
+                destructive = true,
+                onConfirm = {
+                    onClearAll()
+                    showClearAllConfirm = false
+                },
+                onDismiss = { showClearAllConfirm = false },
+                show = showClearAllConfirm,
+            )
+        },
+    ) { paddingValues, scrollModifier ->
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -124,12 +136,7 @@ fun PresetsScreen(
         } else {
             LazyColumn(
                 contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
+                modifier = scrollModifier,
             ) {
                 item {
                     DialogCard {
@@ -147,32 +154,6 @@ fun PresetsScreen(
                 }
             }
         }
-
-        InputDialog(
-            title = stringResource(R.string.preset_save_title),
-            initialValue = "",
-            confirmLabel = stringResource(R.string.action_save),
-            onConfirm = { name ->
-                onSave(name)
-                showSaveInput = false
-            },
-            onDismiss = { showSaveInput = false },
-            placeholder = stringResource(R.string.preset_name_hint),
-            show = showSaveInput,
-        )
-
-        ConfirmDialog(
-            title = stringResource(R.string.preset_clear_all_title),
-            body = stringResource(R.string.preset_clear_all_confirm, presets.size),
-            confirmLabel = stringResource(R.string.preset_clear_all),
-            destructive = true,
-            onConfirm = {
-                onClearAll()
-                showClearAllConfirm = false
-            },
-            onDismiss = { showClearAllConfirm = false },
-            show = showClearAllConfirm,
-        )
     }
 }
 
@@ -189,30 +170,72 @@ fun PresetDetailScreen(
     var showUpdateConfirm by remember { mutableStateOf(false) }
     var showLoadConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = preset?.name ?: stringResource(R.string.menu_presets),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                actions = {
-                    if (preset != null) {
-                        IconButton(onClick = { showRenameDialog = true }) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Edit,
-                                contentDescription = stringResource(R.string.action_rename),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(UiDimens.IconLarge),
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+    ViperGlassScaffold(
+        title = preset?.name ?: stringResource(R.string.menu_presets),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+        actions = {
+            if (preset != null) {
+                ViperTopBarIconButton(
+                    symbol = MiuixIcons.Symbol.Edit,
+                    contentDescription = stringResource(R.string.action_rename),
+                    onClick = { showRenameDialog = true },
+                )
+            }
         },
-    ) { paddingValues ->
+        dialogs = {
+            if (preset != null) {
+                InputDialog(
+                    title = stringResource(R.string.preset_rename_title),
+                    initialValue = preset.name,
+                    confirmLabel = stringResource(R.string.action_rename),
+                    onConfirm = { name ->
+                        onRename(preset.id, name)
+                        showRenameDialog = false
+                    },
+                    onDismiss = { showRenameDialog = false },
+                    show = showRenameDialog,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.preset_update_title),
+                    body = stringResource(R.string.preset_update_confirm, preset.name),
+                    confirmLabel = stringResource(R.string.action_update),
+                    onConfirm = {
+                        onUpdate(preset.id)
+                        showUpdateConfirm = false
+                    },
+                    onDismiss = { showUpdateConfirm = false },
+                    show = showUpdateConfirm,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.preset_load_title),
+                    body = stringResource(R.string.preset_load_confirm, preset.name),
+                    confirmLabel = stringResource(R.string.action_load),
+                    onConfirm = {
+                        showLoadConfirm = false
+                        onLoad(preset.id)
+                    },
+                    onDismiss = { showLoadConfirm = false },
+                    show = showLoadConfirm,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.preset_delete_title),
+                    body = stringResource(R.string.preset_delete_confirm, preset.name),
+                    confirmLabel = stringResource(R.string.action_delete),
+                    destructive = true,
+                    onConfirm = {
+                        showDeleteConfirm = false
+                        onDelete(preset.id)
+                    },
+                    onDismiss = { showDeleteConfirm = false },
+                    show = showDeleteConfirm,
+                )
+            }
+        },
+    ) { paddingValues, scrollModifier ->
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -234,12 +257,7 @@ fun PresetDetailScreen(
         } else {
             LazyColumn(
                 contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
+                modifier = scrollModifier,
             ) {
                 item {
                     PresetDetailCard(
@@ -250,55 +268,6 @@ fun PresetDetailScreen(
                     )
                 }
             }
-
-            InputDialog(
-                title = stringResource(R.string.preset_rename_title),
-                initialValue = preset.name,
-                confirmLabel = stringResource(R.string.action_rename),
-                onConfirm = { name ->
-                    onRename(preset.id, name)
-                    showRenameDialog = false
-                },
-                onDismiss = { showRenameDialog = false },
-                show = showRenameDialog,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.preset_update_title),
-                body = stringResource(R.string.preset_update_confirm, preset.name),
-                confirmLabel = stringResource(R.string.action_update),
-                onConfirm = {
-                    onUpdate(preset.id)
-                    showUpdateConfirm = false
-                },
-                onDismiss = { showUpdateConfirm = false },
-                show = showUpdateConfirm,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.preset_load_title),
-                body = stringResource(R.string.preset_load_confirm, preset.name),
-                confirmLabel = stringResource(R.string.action_load),
-                onConfirm = {
-                    showLoadConfirm = false
-                    onLoad(preset.id)
-                },
-                onDismiss = { showLoadConfirm = false },
-                show = showLoadConfirm,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.preset_delete_title),
-                body = stringResource(R.string.preset_delete_confirm, preset.name),
-                confirmLabel = stringResource(R.string.action_delete),
-                destructive = true,
-                onConfirm = {
-                    showDeleteConfirm = false
-                    onDelete(preset.id)
-                },
-                onDismiss = { showDeleteConfirm = false },
-                show = showDeleteConfirm,
-            )
         }
     }
 }

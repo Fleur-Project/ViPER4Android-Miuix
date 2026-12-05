@@ -47,12 +47,11 @@ import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassBottomBar
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -112,15 +111,12 @@ fun DebugLogScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.debug_log_title),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-            )
-        },
+    ViperGlassScaffold(
+        title = stringResource(R.string.debug_log_title),
+        scrollBehavior = null,
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
         bottomBar = {
-            Surface(color = MiuixTheme.colorScheme.surface) {
+            ViperGlassBottomBar {
                 Row(
                     modifier =
                         Modifier
@@ -150,7 +146,22 @@ fun DebugLogScreen(
                 }
             }
         },
-    ) { paddingValues ->
+        dialogs = {
+            if (showExportConfirm) {
+                val ts = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
+                ConfirmDialog(
+                    title = stringResource(R.string.debug_export_title),
+                    body = stringResource(R.string.debug_export_confirm, "$ts.app.log", "$ts.driver.log"),
+                    confirmLabel = stringResource(R.string.debug_export_action),
+                    onConfirm = {
+                        exportLogs(context, state, ts)
+                        showExportConfirm = false
+                    },
+                    onDismiss = { showExportConfirm = false },
+                )
+            }
+        },
+    ) { paddingValues, _ ->
         Column(
             modifier =
                 Modifier
@@ -227,20 +238,6 @@ fun DebugLogScreen(
                     }
                 }
             }
-        }
-
-        if (showExportConfirm) {
-            val ts = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
-            ConfirmDialog(
-                title = stringResource(R.string.debug_export_title),
-                body = stringResource(R.string.debug_export_confirm, "$ts.app.log", "$ts.driver.log"),
-                confirmLabel = stringResource(R.string.debug_export_action),
-                onConfirm = {
-                    exportLogs(context, state, ts)
-                    showExportConfirm = false
-                },
-                onDismiss = { showExportConfirm = false },
-            )
         }
     }
 }

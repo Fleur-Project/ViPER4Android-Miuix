@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
@@ -31,12 +29,9 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -44,12 +39,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Earphones
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
-import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -62,17 +53,10 @@ fun DevicesScreen(
     onSelectDevice: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
-
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.device_dialog_title),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { paddingValues ->
+    ViperGlassScaffold(
+        title = stringResource(R.string.device_dialog_title),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+    ) { paddingValues, scrollModifier ->
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -102,12 +86,7 @@ fun DevicesScreen(
 
             LazyColumn(
                 contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
+                modifier = scrollModifier,
             ) {
                 item {
                     DialogCard(modifier = Modifier.fillMaxWidth()) {
@@ -155,30 +134,72 @@ fun DeviceDetailScreen(
     var showUpdateConfirm by remember { mutableStateOf(false) }
     var showLoadConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = device?.deviceName ?: stringResource(R.string.device_dialog_title),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                actions = {
-                    if (device != null) {
-                        IconButton(onClick = { showRenameDialog = true }) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Edit,
-                                contentDescription = stringResource(R.string.action_rename),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(UiDimens.IconLarge),
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+    ViperGlassScaffold(
+        title = device?.deviceName ?: stringResource(R.string.device_dialog_title),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+        actions = {
+            if (device != null) {
+                ViperTopBarIconButton(
+                    symbol = MiuixIcons.Symbol.Edit,
+                    contentDescription = stringResource(R.string.action_rename),
+                    onClick = { showRenameDialog = true },
+                )
+            }
         },
-    ) { paddingValues ->
+        dialogs = {
+            if (device != null) {
+                InputDialog(
+                    title = stringResource(R.string.device_rename_title),
+                    initialValue = device.deviceName,
+                    confirmLabel = stringResource(R.string.action_rename),
+                    onConfirm = { name ->
+                        onRename(device.deviceId, name)
+                        showRenameDialog = false
+                    },
+                    onDismiss = { showRenameDialog = false },
+                    show = showRenameDialog,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.device_update_title),
+                    body = stringResource(R.string.device_update_confirm, device.deviceName),
+                    confirmLabel = stringResource(R.string.action_update),
+                    onConfirm = {
+                        onUpdate(device.deviceId)
+                        showUpdateConfirm = false
+                    },
+                    onDismiss = { showUpdateConfirm = false },
+                    show = showUpdateConfirm,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.device_load_title),
+                    body = stringResource(R.string.device_load_confirm, device.deviceName),
+                    confirmLabel = stringResource(R.string.action_load),
+                    onConfirm = {
+                        showLoadConfirm = false
+                        onLoad(device.deviceId)
+                    },
+                    onDismiss = { showLoadConfirm = false },
+                    show = showLoadConfirm,
+                )
+
+                ConfirmDialog(
+                    title = stringResource(R.string.device_delete_title),
+                    body = stringResource(R.string.device_delete_confirm, device.deviceName),
+                    confirmLabel = stringResource(R.string.action_delete),
+                    destructive = true,
+                    onConfirm = {
+                        showDeleteConfirm = false
+                        onDelete(device.deviceId)
+                    },
+                    onDismiss = { showDeleteConfirm = false },
+                    show = showDeleteConfirm,
+                )
+            }
+        },
+    ) { paddingValues, scrollModifier ->
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -200,12 +221,7 @@ fun DeviceDetailScreen(
         } else {
             LazyColumn(
                 contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
+                modifier = scrollModifier,
             ) {
                 item {
                     DeviceDetailCard(
@@ -217,55 +233,6 @@ fun DeviceDetailScreen(
                     )
                 }
             }
-
-            InputDialog(
-                title = stringResource(R.string.device_rename_title),
-                initialValue = device.deviceName,
-                confirmLabel = stringResource(R.string.action_rename),
-                onConfirm = { name ->
-                    onRename(device.deviceId, name)
-                    showRenameDialog = false
-                },
-                onDismiss = { showRenameDialog = false },
-                show = showRenameDialog,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.device_update_title),
-                body = stringResource(R.string.device_update_confirm, device.deviceName),
-                confirmLabel = stringResource(R.string.action_update),
-                onConfirm = {
-                    onUpdate(device.deviceId)
-                    showUpdateConfirm = false
-                },
-                onDismiss = { showUpdateConfirm = false },
-                show = showUpdateConfirm,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.device_load_title),
-                body = stringResource(R.string.device_load_confirm, device.deviceName),
-                confirmLabel = stringResource(R.string.action_load),
-                onConfirm = {
-                    showLoadConfirm = false
-                    onLoad(device.deviceId)
-                },
-                onDismiss = { showLoadConfirm = false },
-                show = showLoadConfirm,
-            )
-
-            ConfirmDialog(
-                title = stringResource(R.string.device_delete_title),
-                body = stringResource(R.string.device_delete_confirm, device.deviceName),
-                confirmLabel = stringResource(R.string.action_delete),
-                destructive = true,
-                onConfirm = {
-                    showDeleteConfirm = false
-                    onDelete(device.deviceId)
-                },
-                onDismiss = { showDeleteConfirm = false },
-                show = showDeleteConfirm,
-            )
         }
     }
 }

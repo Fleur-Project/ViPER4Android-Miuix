@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
@@ -34,30 +33,26 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_M
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.screens.main.InstalledAppInfo
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 fun AppFilterScreen(
@@ -78,21 +73,16 @@ fun AppFilterScreen(
     val isIncludeMode = filterMode == FILTER_MODE_INCLUDE
     val activeSet = if (isIncludeMode) includedApps else excludedApps
     val onToggle = if (isIncludeMode) onToggleIncluded else onToggleExcluded
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(Unit) {
         loadInstalledApps { installedApps = it }
     }
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.per_app_filter_title),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { paddingValues ->
+    ViperGlassScaffold(
+        title = stringResource(R.string.per_app_filter_title),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+    ) { paddingValues, scrollModifier ->
+        val backdrop = LocalViperBackdrop.current
         val contentPadding =
             PaddingValues(
                 start = UiDimens.Standard,
@@ -107,19 +97,15 @@ fun AppFilterScreen(
 
         LazyColumn(
             contentPadding = contentPadding,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .scrollEndHaptic(),
+            modifier = scrollModifier,
         ) {
             item {
                 DialogCard {
-                    OverlayDropdownPreference(
+                    GlassDropdownPreference(
                         items = modeOptions,
                         selectedIndex = if (isIncludeMode) 1 else 0,
                         title = stringResource(R.string.label_mode),
+                        backdrop = backdrop,
                         onSelectedIndexChange = { index ->
                             val nextMode = if (index == 1) FILTER_MODE_INCLUDE else FILTER_MODE_EXCLUDE
                             if (nextMode != filterMode) {

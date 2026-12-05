@@ -3,14 +3,11 @@ package com.llsl.viper4android.ui.screens.settings
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -26,18 +23,13 @@ import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 fun SettingsScreen(
@@ -70,7 +62,6 @@ fun SettingsScreen(
     val updateCheckingStr = stringResource(R.string.update_checking)
     val updateNoApkStr = stringResource(R.string.update_no_apk_asset)
     val updateCheckFailedFmt = stringResource(R.string.update_check_failed)
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
     LaunchedEffect(updateState.checking) {
         if (updateState.checking) {
@@ -85,15 +76,30 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(R.string.menu_settings),
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-                scrollBehavior = scrollBehavior,
-            )
+    ViperGlassScaffold(
+        title = stringResource(R.string.menu_settings),
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+        dialogs = {
+            updateState.release?.let { release ->
+                UpdateDialog(
+                    release = release,
+                    currentVersion = appVersionName,
+                    upToDate = updateState.upToDate,
+                    downloading = updateState.downloading,
+                    downloadProgress = updateState.downloadProgress,
+                    onDownloadInstall = {
+                        onDownloadInstallUpdate(release) {
+                            Toast.makeText(context, updateNoApkStr, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onViewOnGithub = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
+                    },
+                    onDismiss = onDismissUpdate,
+                )
+            }
         },
-    ) { paddingValues ->
+    ) { paddingValues, scrollModifier ->
         LazyColumn(
             contentPadding =
                 PaddingValues(
@@ -102,12 +108,7 @@ fun SettingsScreen(
                     top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                     bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
                 ),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .overScrollVertical()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .scrollEndHaptic(),
+            modifier = scrollModifier,
         ) {
             item {
                 DialogSectionLabel(label = stringResource(R.string.settings_general_section))
@@ -208,25 +209,6 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-
-        updateState.release?.let { release ->
-            UpdateDialog(
-                release = release,
-                currentVersion = appVersionName,
-                upToDate = updateState.upToDate,
-                downloading = updateState.downloading,
-                downloadProgress = updateState.downloadProgress,
-                onDownloadInstall = {
-                    onDownloadInstallUpdate(release) {
-                        Toast.makeText(context, updateNoApkStr, Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onViewOnGithub = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
-                },
-                onDismiss = onDismissUpdate,
-            )
         }
     }
 }
