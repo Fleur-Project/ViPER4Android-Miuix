@@ -2,6 +2,7 @@ package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,9 +19,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -43,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
-import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -51,6 +52,7 @@ import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -64,7 +66,6 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -107,13 +108,12 @@ fun DebugLogScreen(
 
     LaunchedEffect(filteredEntries.size) {
         if (filteredEntries.isNotEmpty()) {
-            listState.animateScrollToItem(filteredEntries.size - 1)
+            listState.animateScrollToItem(filteredEntries.size)
         }
     }
 
     ViperGlassScaffold(
         title = stringResource(R.string.debug_log_title),
-        scrollBehavior = null,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         bottomBar = {
             ViperGlassBottomBar {
@@ -161,81 +161,94 @@ fun DebugLogScreen(
                 )
             }
         },
-    ) { paddingValues, _ ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = UiDimens.Standard,
-                        end = UiDimens.Standard,
-                        top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                        bottom = paddingValues.calculateBottomPadding() + UiDimens.Medium,
-                    ),
+    ) { paddingValues, scrollModifier ->
+        val cardColor = CardDefaults.defaultColors().color
+        LazyColumn(
+            state = listState,
+            contentPadding =
+                PaddingValues(
+                    start = UiDimens.Standard,
+                    end = UiDimens.Standard,
+                    top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                    bottom = paddingValues.calculateBottomPadding() + UiDimens.Medium,
+                ),
+            modifier = scrollModifier,
         ) {
-            TextField(
-                state = searchState,
-                label = stringResource(R.string.debug_search_hint),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                leadingIcon = {
-                    Symbol(
-                        symbol = MiuixIcons.Symbol.Search,
-                        contentDescription = null,
-                        weight = SymbolWeights.Regular,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier =
-                            Modifier
-                                .padding(start = UiDimens.Large)
-                                .size(UiDimens.IconMedium),
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchState.clearText() }) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.SearchBoxClear,
-                                contentDescription = stringResource(R.string.action_clear),
-                                weight = SymbolWeights.Regular,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.size(UiDimens.IconMedium),
-                            )
+            item {
+                TextField(
+                    state = searchState,
+                    label = stringResource(R.string.debug_search_hint),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    leadingIcon = {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.Search,
+                            contentDescription = null,
+                            weight = SymbolWeights.Regular,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier =
+                                Modifier
+                                    .padding(start = UiDimens.Large)
+                                    .size(UiDimens.IconMedium),
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchState.clearText() }) {
+                                Symbol(
+                                    symbol = MiuixIcons.Symbol.SearchBoxClear,
+                                    contentDescription = stringResource(R.string.action_clear),
+                                    weight = SymbolWeights.Regular,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.size(UiDimens.IconMedium),
+                                )
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            Spacer(modifier = Modifier.height(UiDimens.Medium))
-            SourceFilterRow(sourceFilter, semanticColors) { sourceFilter = it }
-            LevelFilterRow(levelFilter, semanticColors) { levelFilter = it }
-            StreamErrorBanner(state.appStreamError, state.driverStreamError)
+                Spacer(modifier = Modifier.height(UiDimens.Medium))
+                SourceFilterRow(sourceFilter, semanticColors) { sourceFilter = it }
+                LevelFilterRow(levelFilter, semanticColors) { levelFilter = it }
+                StreamErrorBanner(state.appStreamError, state.driverStreamError)
 
-            Text(
-                text = "${filteredEntries.size} / ${state.totalCount}",
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(vertical = UiDimens.XSmall),
-            )
+                Text(
+                    text = "${filteredEntries.size} / ${state.totalCount}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(vertical = UiDimens.XSmall),
+                )
+            }
 
-            DialogCard(modifier = Modifier.weight(1f)) {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(UiDimens.Large),
+            itemsIndexed(filteredEntries) { index, entry ->
+                val isFirst = index == 0
+                val isLast = index == filteredEntries.lastIndex
+                val shape =
+                    RoundedCornerShape(
+                        topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                        topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                        bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+                        bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                    )
+                Box(
                     modifier =
                         Modifier
-                            .fillMaxSize()
-                            .overScrollVertical(),
+                            .fillMaxWidth()
+                            .background(cardColor, shape)
+                            .padding(
+                                start = UiDimens.Large,
+                                end = UiDimens.Large,
+                                top = if (isFirst) UiDimens.Large else UiDimens.Tiny,
+                                bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
+                            ),
                 ) {
-                    items(filteredEntries) { entry ->
-                        Text(
-                            text = entry.raw,
-                            style = MiuixTheme.textStyles.footnote2,
-                            fontFamily = FontFamily.Monospace,
-                            color = colorForEntry(entry, semanticColors),
-                            modifier = Modifier.padding(vertical = UiDimens.Tiny),
-                        )
-                    }
+                    Text(
+                        text = entry.raw,
+                        style = MiuixTheme.textStyles.footnote2,
+                        fontFamily = FontFamily.Monospace,
+                        color = colorForEntry(entry, semanticColors),
+                    )
                 }
             }
         }

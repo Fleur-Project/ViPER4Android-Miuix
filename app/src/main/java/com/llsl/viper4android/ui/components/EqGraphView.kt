@@ -48,6 +48,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -371,6 +372,7 @@ fun EqEditorContent(
             if (scrollableBands) {
                 Modifier
                     .heightIn(max = UiDimens.EqBandListMaxHeight)
+                    .overScrollVertical()
                     .verticalScroll(rememberScrollState())
             } else {
                 Modifier.fillMaxWidth()
@@ -409,7 +411,7 @@ fun EqEditorContent(
                                 text = label,
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.width(UiDimens.SwitchSlotHeight),
+                                modifier = Modifier.width(UiDimens.EqBandLabelWidth),
                             )
                             Slider(
                                 value = localBands[index],

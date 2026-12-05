@@ -23,7 +23,7 @@ object UiDimens {
     val ChipHeight = 28.dp
     val AppIcon = 32.dp
     val MinTouchTarget = 48.dp
-    val SwitchSlotHeight = 48.dp
+    val EqBandLabelWidth = 48.dp
     val ListRowHeight = 52.dp
     val ValueColumnWidth = 64.dp
     val FabListPadding = 88.dp

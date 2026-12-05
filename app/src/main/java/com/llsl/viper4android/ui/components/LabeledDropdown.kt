@@ -2,12 +2,9 @@ package com.llsl.viper4android.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -134,11 +131,10 @@ fun LabeledDropdown(
                         itemsIndexed(options) { index, option ->
                             val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
                             val isSelected = index == selectedIndex || option == selectedValue
-                            Row(
+                            Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
                                         .combinedClickable(
                                             role = Role.Button,
                                             onClick = {
@@ -154,51 +150,47 @@ fun LabeledDropdown(
                                                 } else {
                                                     null
                                                 },
-                                        ).padding(
-                                            horizontal = UiDimens.Standard,
-                                            vertical = UiDimens.Large,
                                         ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text(
-                                    text = option,
-                                    style = MiuixTheme.textStyles.body1,
-                                    color =
+                                BasicComponent(
+                                    title = option,
+                                    titleColor =
+                                        BasicComponentDefaults.titleColor(
+                                            color =
+                                                if (isSelected) {
+                                                    MiuixTheme.colorScheme.primary
+                                                } else {
+                                                    MiuixTheme.colorScheme.onSurface
+                                                },
+                                        ),
+                                    endActions = {
                                         if (isSelected) {
-                                            MiuixTheme.colorScheme.primary
-                                        } else {
-                                            MiuixTheme.colorScheme.onSurface
-                                        },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                            RadioButton(
+                                                selected = true,
+                                                onClick = {
+                                                    onOptionSelected(index, option)
+                                                    showSheet = false
+                                                },
+                                            )
+                                        }
+                                        if (canDelete) {
+                                            Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                            IconButton(
+                                                onClick = {
+                                                    deleteTarget = index to option
+                                                    showSheet = false
+                                                },
+                                            ) {
+                                                Symbol(
+                                                    symbol = MiuixIcons.Symbol.Delete,
+                                                    contentDescription = stringResource(R.string.action_delete),
+                                                    tint = MiuixTheme.colorScheme.error,
+                                                    modifier = Modifier.size(UiDimens.IconMedium),
+                                                )
+                                            }
+                                        }
+                                    },
                                 )
-                                if (isSelected) {
-                                    RadioButton(
-                                        selected = true,
-                                        onClick = {
-                                            onOptionSelected(index, option)
-                                            showSheet = false
-                                        },
-                                    )
-                                }
-                                if (canDelete) {
-                                    Spacer(modifier = Modifier.width(UiDimens.Medium))
-                                    IconButton(
-                                        onClick = {
-                                            deleteTarget = index to option
-                                            showSheet = false
-                                        },
-                                    ) {
-                                        Symbol(
-                                            symbol = MiuixIcons.Symbol.Delete,
-                                            contentDescription = stringResource(R.string.action_delete),
-                                            tint = MiuixTheme.colorScheme.error,
-                                            modifier = Modifier.size(UiDimens.IconMedium),
-                                        )
-                                    }
-                                }
                             }
                             if (index < options.lastIndex) {
                                 HorizontalDivider(

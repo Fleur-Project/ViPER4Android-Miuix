@@ -189,9 +189,7 @@ internal class DebugLogState {
     private fun rememberAppMessage(message: String) {
         synchronized(recentAppMessagesLock) {
             if (recentAppMessages.add(message) && recentAppMessages.size > RECENT_APP_MESSAGES_CAPACITY) {
-                val it = recentAppMessages.iterator()
-                it.next()
-                it.remove()
+                recentAppMessages.firstOrNull()?.let { recentAppMessages.remove(it) }
             }
         }
     }

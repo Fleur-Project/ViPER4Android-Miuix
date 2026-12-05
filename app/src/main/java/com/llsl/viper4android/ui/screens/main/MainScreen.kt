@@ -235,13 +235,13 @@ fun MainScreen(
         EffectList(
             state = state,
             viewModel = viewModel,
-            scrollModifier = scrollModifier,
             contentPadding =
                 PaddingValues(
                     top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                     bottom = paddingValues.calculateBottomPadding() + UiDimens.FabListPadding,
                 ),
             onOpenEqEditor = onOpenEqEditor,
+            modifier = scrollModifier,
         )
     }
 }
@@ -250,9 +250,9 @@ fun MainScreen(
 private fun EffectList(
     state: EffectState,
     viewModel: MainViewModel,
-    scrollModifier: Modifier,
     contentPadding: PaddingValues,
     onOpenEqEditor: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val targetAlpha = if (state.masterEnable) 1f else 0.38f
     val alpha by animateFloatAsState(
@@ -262,7 +262,7 @@ private fun EffectList(
     )
     LazyColumn(
         contentPadding = contentPadding,
-        modifier = scrollModifier.graphicsLayer { this.alpha = alpha },
+        modifier = modifier.graphicsLayer { this.alpha = alpha },
     ) {
         item { MasterLimiterRows(state, viewModel) }
         item { PlaybackGainSection(state, viewModel) }
