@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -320,11 +319,14 @@ fun ViperHomeScreen(
                             .layout { measurable, constraints ->
                                 val actionWidth =
                                     (GlassNavigationBarDefaults.Height + GlassNavigationBarDefaults.ActionSpacing).roundToPx()
-                                val available =
-                                    constraints.maxWidth - actionWidth + (10.dp * (navItemCount - 1) - 6.dp).roundToPx()
+                                val destinationGap =
+                                    (UiDimens.ListItemGap * (navItemCount - 1) - UiDimens.Compact).roundToPx()
+                                val available = constraints.maxWidth - actionWidth + destinationGap
                                 val width =
-                                    if (constraints.hasBoundedWidth && available > 400.dp.roundToPx()) {
-                                        constraints.constrainWidth(344.dp.roundToPx() + actionWidth)
+                                    if (constraints.hasBoundedWidth &&
+                                        available > UiDimens.NavBarWideBreakpoint.roundToPx()
+                                    ) {
+                                        constraints.constrainWidth(UiDimens.NavBarMaxContentWidth.roundToPx() + actionWidth)
                                     } else {
                                         constraints.maxWidth
                                     }
