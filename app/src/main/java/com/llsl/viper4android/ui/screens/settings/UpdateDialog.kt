@@ -6,25 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -35,17 +24,21 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.UiDimens
-import com.llsl.viper4android.ui.theme.md_alert_caution
-import com.llsl.viper4android.ui.theme.md_alert_important
-import com.llsl.viper4android.ui.theme.md_alert_note
-import com.llsl.viper4android.ui.theme.md_alert_tip
-import com.llsl.viper4android.ui.theme.md_alert_warning
+import com.llsl.viper4android.ui.theme.ViperSemanticColors
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 fun UpdateDialog(
@@ -57,99 +50,100 @@ fun UpdateDialog(
     onDownloadInstall: () -> Unit,
     onViewOnGithub: () -> Unit,
     onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
-    val bodyColor = MaterialTheme.colorScheme.onSurface
-    val headingColor = MaterialTheme.colorScheme.primary
+    val bodyColor = MiuixTheme.colorScheme.onSurface
+    val headingColor = MiuixTheme.colorScheme.primary
     val codeColor = bodyColor.copy(alpha = 0.85f)
+    val semanticColors = ViperThemeTokens.semanticColors
     val blocks = remember(release.body) { parseBlocks(release.body) }
 
-    AlertDialog(
-        modifier = Modifier.fillMaxWidth(0.9f),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    OverlayDialog(
+        show = show,
+        title =
+            stringResource(
+                if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title,
+            ),
         onDismissRequest = { if (!downloading) onDismiss() },
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title))
-                IconButton(onClick = onDismiss, enabled = !downloading) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_close),
-                    )
-                }
-            }
-        },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(if (upToDate) R.string.update_latest_version else R.string.update_new_version, release.name),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = stringResource(R.string.update_current_version, currentVersion),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = UiDimens.Medium),
-                )
-                if (blocks.isNotEmpty()) {
-                    DialogCard {
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = UiDimens.ReleaseNotesHeight)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(UiDimens.XLarge),
-                        ) {
-                            blocks.forEach { block ->
-                                BlockView(block, bodyColor, headingColor, codeColor)
-                            }
-                        }
-                    }
-                }
-                if (downloading) {
-                    Text(
-                        text = stringResource(R.string.update_downloading, downloadProgress),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = UiDimens.XLarge),
-                    )
-                    LinearProgressIndicator(
-                        progress = { downloadProgress / 100f },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text =
+                    stringResource(
+                        if (upToDate) R.string.update_latest_version else R.string.update_new_version,
+                        release.name,
+                    ),
+                style = MiuixTheme.textStyles.subtitle,
+                color = MiuixTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(R.string.update_current_version, currentVersion),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(bottom = UiDimens.Medium),
+            )
+            if (blocks.isNotEmpty()) {
+                DialogCard {
+                    Column(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(top = UiDimens.Compact),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.End) {
-                FilledTonalButton(
-                    onClick = onViewOnGithub,
-                    modifier = Modifier.weight(1f),
-                    enabled = !downloading,
-                ) {
-                    Text(stringResource(R.string.update_view_on_github))
-                }
-                if (!upToDate) {
-                    Spacer(modifier = Modifier.width(UiDimens.Medium))
-                    Button(
-                        onClick = onDownloadInstall,
-                        enabled = !downloading,
-                        modifier = Modifier.weight(1f),
+                                .heightIn(max = UiDimens.ReleaseNotesHeight)
+                                .overScrollVertical()
+                                .verticalScroll(rememberScrollState())
+                                .padding(UiDimens.XLarge),
                     ) {
-                        Text(stringResource(R.string.update_download_install))
+                        blocks.forEach { block ->
+                            BlockView(block, bodyColor, headingColor, codeColor, semanticColors)
+                        }
                     }
                 }
             }
-        },
-    )
+            if (downloading) {
+                Text(
+                    text = stringResource(R.string.update_downloading, downloadProgress),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(top = UiDimens.XLarge),
+                )
+                LinearProgressIndicator(
+                    progress = { downloadProgress / 100f },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = UiDimens.Compact),
+                )
+            }
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            ) {
+                TextButton(
+                    text = stringResource(R.string.update_view_on_github),
+                    onClick = onViewOnGithub,
+                    enabled = !downloading,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!upToDate) {
+                    TextButton(
+                        text = stringResource(R.string.update_download_install),
+                        onClick = onDownloadInstall,
+                        enabled = !downloading,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                } else {
+                    TextButton(
+                        text = stringResource(R.string.action_close),
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private sealed interface MdBlock {
@@ -179,6 +173,7 @@ private fun BlockView(
     bodyColor: Color,
     headingColor: Color,
     codeColor: Color,
+    semanticColors: ViperSemanticColors,
 ) {
     when (block) {
         is MdBlock.Heading -> {
@@ -220,14 +215,14 @@ private fun BlockView(
         }
 
         is MdBlock.Quote -> {
-            val accent = alertColor(block.alert, headingColor)
+            val accent = alertColor(block.alert, headingColor, semanticColors)
             Column(
                 modifier =
                     Modifier
                         .padding(vertical = UiDimens.XSmall)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(UiDimens.Compact))
-                        .background(accent.copy(alpha = 0.18f))
+                        .background(accent.copy(alpha = 0.14f))
                         .padding(vertical = UiDimens.Compact, horizontal = UiDimens.ListItemGap),
             ) {
                 block.alert?.let {
@@ -239,7 +234,7 @@ private fun BlockView(
                     )
                 }
                 block.children.forEach { child ->
-                    BlockView(child, bodyColor, headingColor, codeColor)
+                    BlockView(child, bodyColor, headingColor, codeColor, semanticColors)
                 }
             }
         }
@@ -261,13 +256,14 @@ private fun headingSize(level: Int) =
 private fun alertColor(
     alert: String?,
     default: Color,
+    semanticColors: ViperSemanticColors,
 ): Color =
     when (alert?.uppercase()) {
-        "NOTE" -> md_alert_note
-        "TIP" -> md_alert_tip
-        "IMPORTANT" -> md_alert_important
-        "WARNING" -> md_alert_warning
-        "CAUTION" -> md_alert_caution
+        "NOTE" -> semanticColors.mdAlertNote
+        "TIP" -> semanticColors.mdAlertTip
+        "IMPORTANT" -> semanticColors.mdAlertImportant
+        "WARNING" -> semanticColors.mdAlertWarning
+        "CAUTION" -> semanticColors.mdAlertCaution
         else -> default
     }
 
@@ -331,7 +327,7 @@ private fun MdText(
     bodyColor: Color,
     codeColor: Color,
     color: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontSize: TextUnit,
     modifier: Modifier = Modifier,
     fontWeight: FontWeight? = null,
 ) {

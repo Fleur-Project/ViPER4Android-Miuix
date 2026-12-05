@@ -1,56 +1,41 @@
 package com.llsl.viper4android.ui.screens.status
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.DialogProperties
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.RowDivider
+import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.screens.main.DriverStatus
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DriverStatusDialog(
     driverStatus: DriverStatus,
     onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
-    AlertDialog(
-        modifier = Modifier.fillMaxWidth(0.9f),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    OverlayDialog(
+        show = show,
+        title = stringResource(R.string.menu_driver_status),
         onDismissRequest = onDismiss,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.menu_driver_status))
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = stringResource(R.string.action_close),
-                    )
-                }
-            }
-        },
-        text = {
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (!driverStatus.installed) {
                 Text(
                     text = stringResource(R.string.driver_not_found),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.error,
                 )
             } else {
                 DialogCard {
@@ -90,7 +75,13 @@ fun DriverStatusDialog(
                     )
                 }
             }
-        },
-        confirmButton = {},
-    )
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            TextButton(
+                text = stringResource(android.R.string.ok),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
 }

@@ -20,17 +20,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -52,6 +60,32 @@ private val DialogRowHorizontalPadding = UiDimens.Standard
 private val DialogListItemVerticalPadding = UiDimens.Medium
 private val DialogRowIconSpacing = UiDimens.Large
 private val DialogSmallIconSize = UiDimens.IconMedium
+
+@Composable
+fun MiuixBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = stringResource(R.string.action_close),
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Symbol(
+            symbol = MiuixIcons.Symbol.Back,
+            contentDescription = contentDescription,
+            weight = SymbolWeights.Medium,
+            tint = MiuixTheme.colorScheme.onBackground,
+            modifier =
+                Modifier
+                    .size(UiDimens.IconLarge)
+                    .graphicsLayer {
+                        if (isRtl) scaleX = -1f
+                    },
+        )
+    }
+}
 
 @Composable
 fun DialogSectionLabel(label: String) {

@@ -1,0 +1,453 @@
+package com.llsl.viper4android.ui.screens.debug
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
+import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.ConfirmDialog
+import com.llsl.viper4android.ui.components.DialogCard
+import com.llsl.viper4android.ui.components.IconActionItem
+import com.llsl.viper4android.ui.components.MiuixBackButton
+import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.theme.ViperSemanticColors
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class LogSourceFilter { ALL, APP, DRIVER }
+
+private enum class LogLevelFilter { ALL, INFO, DEBUG, WARN, ERROR }
+
+@Composable
+fun DebugLogScreen(
+    onDisableDebug: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val state = remember { DebugLogState() }
+    val listState = rememberLazyListState()
+    var sourceFilter by remember { mutableStateOf(LogSourceFilter.ALL) }
+    var levelFilter by remember { mutableStateOf(LogLevelFilter.ALL) }
+    val searchState = rememberTextFieldState()
+    val searchQuery = searchState.text.toString()
+    var showExportConfirm by remember { mutableStateOf(false) }
+    val semanticColors = ViperThemeTokens.semanticColors
+
+    DisposableEffect(state) {
+        state.start(includeFileHistory = true)
+        onDispose { state.shutdown() }
+    }
+
+    val filteredEntries by remember(state) {
+        derivedStateOf {
+            val query = searchState.text.toString()
+            state.visibleEntries.filter { entry ->
+                matchesSource(entry, sourceFilter) &&
+                    matchesLevel(entry, levelFilter) &&
+                    (query.isEmpty() || entry.raw.contains(query, ignoreCase = true))
+            }
+        }
+    }
+
+    LaunchedEffect(filteredEntries.size) {
+        if (filteredEntries.isNotEmpty()) {
+            listState.animateScrollToItem(filteredEntries.size - 1)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            SmallTopAppBar(
+                title = stringResource(R.string.debug_log_title),
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
+            )
+        },
+        bottomBar = {
+            Surface(color = MiuixTheme.colorScheme.surface) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
+                ) {
+                    IconActionItem(
+                        symbol = MiuixIcons.Symbol.Clear,
+                        label = stringResource(R.string.action_clear),
+                        onClick = { state.clear() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconActionItem(
+                        symbol = MiuixIcons.Symbol.Download,
+                        label = stringResource(R.string.debug_export_action),
+                        onClick = { showExportConfirm = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconActionItem(
+                        symbol = MiuixIcons.Symbol.Close1,
+                        label = stringResource(R.string.debug_disable_debug),
+                        onClick = onDisableDebug,
+                        tint = MiuixTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        },
+    ) { paddingValues ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = UiDimens.Standard,
+                        end = UiDimens.Standard,
+                        top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                        bottom = paddingValues.calculateBottomPadding() + UiDimens.Medium,
+                    ),
+        ) {
+            TextField(
+                state = searchState,
+                label = stringResource(R.string.debug_search_hint),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                leadingIcon = {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Search,
+                        contentDescription = null,
+                        weight = SymbolWeights.Regular,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier =
+                            Modifier
+                                .padding(start = UiDimens.Large)
+                                .size(UiDimens.IconMedium),
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchState.clearText() }) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.SearchBoxClear,
+                                contentDescription = stringResource(R.string.action_clear),
+                                weight = SymbolWeights.Regular,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(UiDimens.IconMedium),
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(UiDimens.Medium))
+            SourceFilterRow(sourceFilter, semanticColors) { sourceFilter = it }
+            LevelFilterRow(levelFilter, semanticColors) { levelFilter = it }
+            StreamErrorBanner(state.appStreamError, state.driverStreamError)
+
+            Text(
+                text = "${filteredEntries.size} / ${state.totalCount}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(vertical = UiDimens.XSmall),
+            )
+
+            DialogCard(modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(UiDimens.Large),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .overScrollVertical(),
+                ) {
+                    items(filteredEntries) { entry ->
+                        Text(
+                            text = entry.raw,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = colorForEntry(entry, semanticColors),
+                            modifier = Modifier.padding(vertical = UiDimens.Tiny),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showExportConfirm) {
+            val ts = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
+            ConfirmDialog(
+                title = stringResource(R.string.debug_export_title),
+                body = stringResource(R.string.debug_export_confirm, "$ts.app.log", "$ts.driver.log"),
+                confirmLabel = stringResource(R.string.debug_export_action),
+                onConfirm = {
+                    exportLogs(context, state, ts)
+                    showExportConfirm = false
+                },
+                onDismiss = { showExportConfirm = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceFilterRow(
+    selected: LogSourceFilter,
+    semanticColors: ViperSemanticColors,
+    onSelect: (LogSourceFilter) -> Unit,
+) {
+    FilterRow {
+        LogSourceFilter.entries.forEach { option ->
+            FilterChipButton(
+                label = sourceLabel(option),
+                isSelected = selected == option,
+                accentColor = colorForSource(option, semanticColors),
+                onClick = { onSelect(option) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LevelFilterRow(
+    selected: LogLevelFilter,
+    semanticColors: ViperSemanticColors,
+    onSelect: (LogLevelFilter) -> Unit,
+) {
+    FilterRow {
+        LogLevelFilter.entries.forEach { option ->
+            FilterChipButton(
+                label = levelLabel(option),
+                isSelected = selected == option,
+                accentColor = colorForLevel(option, semanticColors),
+                onClick = { onSelect(option) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilterChipButton(
+    label: String,
+    isSelected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    val activeAccent = if (accentColor == Color.Unspecified) MiuixTheme.colorScheme.primary else accentColor
+    val bgColor =
+        if (isSelected) {
+            activeAccent.copy(alpha = 0.16f)
+        } else {
+            MiuixTheme.colorScheme.surfaceContainer
+        }
+    val textColor =
+        if (isSelected) {
+            activeAccent
+        } else {
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
+        }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { selected = isSelected }
+                .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = textColor,
+        )
+    }
+}
+
+@Composable
+private fun FilterRow(content: @Composable () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(bottom = UiDimens.XSmall),
+        horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
+    ) { content() }
+}
+
+@Composable
+private fun StreamErrorBanner(
+    appError: String?,
+    driverError: String?,
+) {
+    if (appError == null && driverError == null) return
+    Column(modifier = Modifier.padding(bottom = UiDimens.XSmall)) {
+        appError?.let {
+            Text(
+                text = "App log: $it",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.error,
+            )
+        }
+        driverError?.let {
+            Text(
+                text = "Driver log: $it",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun sourceLabel(option: LogSourceFilter): String =
+    when (option) {
+        LogSourceFilter.ALL -> stringResource(R.string.debug_filter_all)
+        LogSourceFilter.APP -> stringResource(R.string.debug_filter_app)
+        LogSourceFilter.DRIVER -> stringResource(R.string.debug_filter_driver)
+    }
+
+@Composable
+private fun levelLabel(option: LogLevelFilter): String =
+    when (option) {
+        LogLevelFilter.ALL -> stringResource(R.string.debug_filter_all)
+        LogLevelFilter.INFO -> stringResource(R.string.debug_filter_info)
+        LogLevelFilter.DEBUG -> stringResource(R.string.debug_filter_debug)
+        LogLevelFilter.WARN -> stringResource(R.string.debug_filter_warn)
+        LogLevelFilter.ERROR -> stringResource(R.string.debug_filter_error)
+    }
+
+private fun matchesSource(
+    entry: LogEntry,
+    filter: LogSourceFilter,
+): Boolean =
+    when (filter) {
+        LogSourceFilter.ALL -> true
+        LogSourceFilter.APP -> entry.source == LogSource.APP
+        LogSourceFilter.DRIVER -> entry.source == LogSource.DRIVER
+    }
+
+private fun matchesLevel(
+    entry: LogEntry,
+    filter: LogLevelFilter,
+): Boolean =
+    when (filter) {
+        LogLevelFilter.ALL -> true
+        LogLevelFilter.INFO -> entry.level == LogLevel.INFO
+        LogLevelFilter.DEBUG -> entry.level == LogLevel.DEBUG
+        LogLevelFilter.WARN -> entry.level == LogLevel.WARN
+        LogLevelFilter.ERROR -> entry.level == LogLevel.ERROR
+    }
+
+private fun colorForSource(
+    source: LogSourceFilter,
+    colors: ViperSemanticColors,
+): Color =
+    when (source) {
+        LogSourceFilter.ALL -> Color.Unspecified
+        LogSourceFilter.APP -> colors.logSourceApp
+        LogSourceFilter.DRIVER -> colors.logSourceDriver
+    }
+
+private fun colorForLevel(
+    level: LogLevelFilter,
+    colors: ViperSemanticColors,
+): Color =
+    when (level) {
+        LogLevelFilter.ALL -> Color.Unspecified
+        LogLevelFilter.INFO -> colors.logLevelInfo
+        LogLevelFilter.DEBUG -> colors.logLevelDebug
+        LogLevelFilter.WARN -> colors.logLevelWarn
+        LogLevelFilter.ERROR -> colors.logLevelError
+    }
+
+@Composable
+private fun colorForEntry(
+    entry: LogEntry,
+    colors: ViperSemanticColors,
+): Color =
+    when (entry.level) {
+        LogLevel.ERROR -> colors.logLevelError
+        LogLevel.WARN -> colors.logLevelWarn
+        LogLevel.INFO -> colors.logLevelInfo
+        LogLevel.DEBUG -> colors.logLevelDebug
+        LogLevel.UNKNOWN -> MiuixTheme.colorScheme.onSurface
+    }
+
+private fun exportLogs(
+    context: Context,
+    state: DebugLogState,
+    timestamp: String,
+) {
+    val dir = File(context.getExternalFilesDir(null), "logs")
+    dir.mkdirs()
+    try {
+        File(dir, "$timestamp.app.log").writeText(
+            state.visibleEntries.filter { it.source == LogSource.APP }.joinToString("\n") { it.raw },
+        )
+        File(dir, "$timestamp.driver.log").writeText(
+            state.visibleEntries.filter { it.source == LogSource.DRIVER }.joinToString("\n") { it.raw },
+        )
+        Toast.makeText(context, context.getString(R.string.debug_export_done, dir.absolutePath), Toast.LENGTH_LONG).show()
+    } catch (_: Exception) {
+        Toast.makeText(context, context.getString(R.string.debug_export_failed), Toast.LENGTH_SHORT).show()
+    }
+}
