@@ -13,10 +13,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
+import com.llsl.viper4android.ui.screens.device.DeviceDetailScreen
 import com.llsl.viper4android.ui.screens.device.DevicesScreen
 import com.llsl.viper4android.ui.screens.eq.EqEditorScreen
 import com.llsl.viper4android.ui.screens.main.MainScreen
 import com.llsl.viper4android.ui.screens.main.MainViewModel
+import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.preset.PresetsScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import com.llsl.viper4android.ui.screens.settings.SettingsScreen
@@ -36,7 +38,17 @@ sealed interface ViperRoute : NavKey {
     data object Devices : ViperRoute
 
     @Serializable
+    data class DeviceDetail(
+        val deviceId: String,
+    ) : ViperRoute
+
+    @Serializable
     data object Presets : ViperRoute
+
+    @Serializable
+    data class PresetDetail(
+        val presetId: Long,
+    ) : ViperRoute
 
     @Serializable
     data object Settings : ViperRoute
@@ -56,120 +68,80 @@ sealed interface ViperRoute : NavKey {
 @Composable
 fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     val backStack = rememberNavBackStack<ViperRoute>(ViperRoute.Main)
-    val context = LocalContext.current
 
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val presets by viewModel.presetList.collectAsStateWithLifecycle()
-    val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
-    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
-    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
-    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
-    val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
-    val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
-    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
-    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
-
-    val appVersionName =
-        remember {
-            try {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-            } catch (_: Exception) {
-                ""
-            }
+    fun pushRoute(route: ViperRoute) {
+        if (backStack.lastOrNull() != route) {
+            backStack.add(route)
         }
+    }
 
-    val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
-    val clearedStr = stringResource(R.string.preset_cleared)
-    val importSuccessStr = stringResource(R.string.import_success)
-    val importFailedStr = stringResource(R.string.import_failed)
-    val importPresetStr = stringResource(R.string.settings_import_preset)
-    val importKernelStr = stringResource(R.string.settings_import_kernel)
-    val importVdcStr = stringResource(R.string.settings_import_vdc)
-
-    val importPresetLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importPresetFiles(uris, notificationTitle = importPresetStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
+    fun popRoute() {
+        if (backStack.size > 1) {
+            backStack.removeLastOrNull()
         }
-
-    val importKernelLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importKernels(uris, notificationTitle = importKernelStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-    val importVdcLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.OpenMultipleDocuments(),
-        ) { uris ->
-            if (uris.isNotEmpty()) {
-                viewModel.importVdcs(uris, notificationTitle = importVdcStr, successStr = importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+    }
 
     NavDisplay(
         backStack = backStack,
-        onBack = {
-            if (backStack.size > 1) {
-                backStack.removeLastOrNull()
-            }
-        },
+        onBack = ::popRoute,
         transition = NavTransitions.MiuixDefault,
     ) {
         entry<ViperRoute.Main> {
             MainScreen(
                 viewModel = viewModel,
-                onOpenDevices = { backStack.add(ViperRoute.Devices) },
-                onOpenPresets = { backStack.add(ViperRoute.Presets) },
-                onOpenSettings = { backStack.add(ViperRoute.Settings) },
-                onOpenDebugLog = { backStack.add(ViperRoute.DebugLog) },
-                onOpenEqEditor = { bandCount -> backStack.add(ViperRoute.EqEditor(bandCount)) },
+                onOpenDevices = { pushRoute(ViperRoute.Devices) },
+                onOpenPresets = { pushRoute(ViperRoute.Presets) },
+                onOpenSettings = { pushRoute(ViperRoute.Settings) },
+                onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
+                onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
             )
         }
 
         entry<ViperRoute.Devices>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
             DevicesScreen(
                 devices = deviceSettings,
+                activeDeviceId = state.activeDeviceId,
+                onSelectDevice = { deviceId -> pushRoute(ViperRoute.DeviceDetail(deviceId)) },
+                onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.DeviceDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
+            val device = remember(deviceSettings, route.deviceId) {
+                deviceSettings.find { it.deviceId == route.deviceId }
+            }
+            DeviceDetailScreen(
+                device = device,
                 activeDeviceId = state.activeDeviceId,
                 onRename = viewModel::renameDevice,
                 onLoad = { deviceId ->
                     viewModel.loadDevicePreset(deviceId)
-                    backStack.removeLastOrNull()
+                    while (backStack.size > 1) {
+                        backStack.removeLastOrNull()
+                    }
                 },
                 onUpdate = viewModel::saveDevicePreset,
-                onDelete = viewModel::deleteDeviceSettings,
-                onBack = { backStack.removeLastOrNull() },
+                onDelete = { deviceId ->
+                    viewModel.deleteDeviceSettings(deviceId)
+                    popRoute()
+                },
+                onBack = ::popRoute,
             )
         }
 
         entry<ViperRoute.Presets>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            val context = LocalContext.current
+            val presets by viewModel.presetList.collectAsStateWithLifecycle()
+            val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
+            val clearedStr = stringResource(R.string.preset_cleared)
+
             PresetsScreen(
                 presets = presets,
                 onSave = viewModel::savePreset,
-                onLoad = { id ->
-                    viewModel.loadPreset(id)
-                    backStack.removeLastOrNull()
-                },
-                onDelete = viewModel::deletePreset,
-                onRename = viewModel::renamePreset,
-                onUpdate = viewModel::updatePreset,
                 onClearAll = {
                     viewModel.clearAllPresets(
                         notificationTitle = clearAllProgressStr,
@@ -178,14 +150,100 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                         Toast.makeText(context, "$clearedStr: $count", Toast.LENGTH_SHORT).show()
                     }
                 },
-                onBack = { backStack.removeLastOrNull() },
+                onSelectPreset = { id -> pushRoute(ViperRoute.PresetDetail(id)) },
+                onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.PresetDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+            val presets by viewModel.presetList.collectAsStateWithLifecycle()
+            val preset = remember(presets, route.presetId) {
+                presets.find { it.id == route.presetId }
+            }
+            PresetDetailScreen(
+                preset = preset,
+                onRename = viewModel::renamePreset,
+                onLoad = { id ->
+                    viewModel.loadPreset(id)
+                    while (backStack.size > 1) {
+                        backStack.removeLastOrNull()
+                    }
+                },
+                onUpdate = viewModel::updatePreset,
+                onDelete = { id ->
+                    viewModel.deletePreset(id)
+                    popRoute()
+                },
+                onBack = ::popRoute,
             )
         }
 
         entry<ViperRoute.Settings>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            val context = LocalContext.current
+            val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
+            val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+            val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
+            val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
+            val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
+            val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
+            val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+
+            val appVersionName =
+                remember {
+                    try {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+                    } catch (_: Exception) {
+                        ""
+                    }
+                }
+            val importSuccessStr = stringResource(R.string.import_success)
+            val importFailedStr = stringResource(R.string.import_failed)
+            val importPresetStr = stringResource(R.string.settings_import_preset)
+            val importKernelStr = stringResource(R.string.settings_import_kernel)
+            val importVdcStr = stringResource(R.string.settings_import_vdc)
+
+            val importPresetLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenMultipleDocuments(),
+                ) { uris ->
+                    if (uris.isNotEmpty()) {
+                        viewModel.importPresetFiles(uris, notificationTitle = importPresetStr, successStr = importSuccessStr) { success ->
+                            val msg = if (success) importSuccessStr else importFailedStr
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
+            val importKernelLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenMultipleDocuments(),
+                ) { uris ->
+                    if (uris.isNotEmpty()) {
+                        viewModel.importKernels(uris, notificationTitle = importKernelStr, successStr = importSuccessStr) { success ->
+                            val msg = if (success) importSuccessStr else importFailedStr
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
+            val importVdcLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenMultipleDocuments(),
+                ) { uris ->
+                    if (uris.isNotEmpty()) {
+                        viewModel.importVdcs(uris, notificationTitle = importVdcStr, successStr = importSuccessStr) { success ->
+                            val msg = if (success) importSuccessStr else importFailedStr
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+
             LaunchedEffect(Unit) {
                 viewModel.queryDriverStatus()
             }
+
             SettingsScreen(
                 autoStartEnabled = autoStart,
                 globalModeEnabled = globalMode,
@@ -199,7 +257,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 updateState = updateState,
                 onAutoStartChanged = viewModel::toggleAutoStart,
                 onGlobalModeChanged = viewModel::toggleGlobalMode,
-                onOpenAppFilter = { backStack.add(ViperRoute.AppFilter) },
+                onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
                 onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
                 onImportKernel = {
                     importKernelLauncher.launch(
@@ -217,11 +275,15 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     viewModel.downloadAndInstall(release, onNoApk)
                 },
                 onDismissUpdate = viewModel::dismissUpdate,
-                onBack = { backStack.removeLastOrNull() },
+                onBack = ::popRoute,
             )
         }
 
         entry<ViperRoute.AppFilter>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
+            val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
+            val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+
             AppFilterScreen(
                 filterMode = appFilterMode,
                 onFilterModeChange = viewModel::setAppFilterMode,
@@ -230,7 +292,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onToggleExcluded = viewModel::setAppExcluded,
                 onToggleIncluded = viewModel::setAppIncluded,
                 loadInstalledApps = viewModel::loadInstalledApps,
-                onBack = { backStack.removeLastOrNull() },
+                onBack = ::popRoute,
             )
         }
 
@@ -238,13 +300,14 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             DebugLogScreen(
                 onDisableDebug = {
                     viewModel.disableDebugMode()
-                    backStack.removeLastOrNull()
+                    popRoute()
                 },
-                onBack = { backStack.removeLastOrNull() },
+                onBack = ::popRoute,
             )
         }
 
         entry<ViperRoute.EqEditor>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
             val eqVals = state.eq
             val bands = remember(eqVals.bands) { eqVals.bands.map { it.toFloat() } }
             EqEditorScreen(
@@ -256,7 +319,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onPresetAdd = viewModel::addEqPreset,
                 onPresetDelete = viewModel::deleteEqPreset,
                 onReset = viewModel::resetEqBands,
-                onBack = { backStack.removeLastOrNull() },
+                onBack = ::popRoute,
                 bandCount = route.bandCount,
             )
         }

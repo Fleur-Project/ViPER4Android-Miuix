@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,89 +57,48 @@ import java.util.Locale
 fun PresetsScreen(
     presets: List<Preset>,
     onSave: (String) -> Unit,
-    onLoad: (Long) -> Unit,
-    onDelete: (Long) -> Unit,
-    onRename: (Long, String) -> Unit,
-    onUpdate: (Long) -> Unit,
     onClearAll: () -> Unit,
+    onSelectPreset: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     var showSaveInput by remember { mutableStateOf(false) }
-    var renamingId by remember { mutableLongStateOf(-1L) }
-    var renameInitialName by remember { mutableStateOf("") }
     var showClearAllConfirm by remember { mutableStateOf(false) }
-    var updateTarget by remember { mutableStateOf<Preset?>(null) }
-    var loadTarget by remember { mutableStateOf<Preset?>(null) }
-    var deleteTarget by remember { mutableStateOf<Preset?>(null) }
-    var selectedPresetId by remember { mutableLongStateOf(-1L) }
-
-    val selectedPreset = presets.find { it.id == selectedPresetId }
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
         topBar = {
             SmallTopAppBar(
-                title = selectedPreset?.name ?: stringResource(R.string.menu_presets),
-                navigationIcon = {
-                    MiuixBackButton(
-                        onClick = {
-                            if (selectedPreset != null) {
-                                selectedPresetId = -1L
-                            } else {
-                                onBack()
-                            }
-                        },
-                    )
-                },
-                actions = {
-                    if (selectedPreset != null) {
-                        IconButton(
-                            onClick = {
-                                renameInitialName = selectedPreset.name
-                                renamingId = selectedPreset.id
-                            },
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Edit,
-                                contentDescription = stringResource(R.string.action_rename),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(UiDimens.IconLarge),
-                            )
-                        }
-                    }
-                },
+                title = stringResource(R.string.menu_presets),
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
             )
         },
         bottomBar = {
-            if (selectedPreset == null) {
-                Surface(color = MiuixTheme.colorScheme.surface) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
-                        horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
-                    ) {
-                        TextButton(
-                            text = stringResource(R.string.preset_clear_all),
-                            onClick = { showClearAllConfirm = true },
-                            enabled = presets.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                            colors =
-                                ButtonDefaults.textButtonColors(
-                                    textColor = MiuixTheme.colorScheme.error,
-                                ),
-                        )
-                        TextButton(
-                            text = stringResource(R.string.preset_save_current),
-                            onClick = { showSaveInput = true },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                    }
+            Surface(color = MiuixTheme.colorScheme.surface) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
+                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                ) {
+                    TextButton(
+                        text = stringResource(R.string.preset_clear_all),
+                        onClick = { showClearAllConfirm = true },
+                        enabled = presets.isNotEmpty(),
+                        modifier = Modifier.weight(1f),
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.preset_save_current),
+                        onClick = { showSaveInput = true },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
                 }
             }
         },
@@ -153,26 +111,7 @@ fun PresetsScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        if (selectedPreset != null) {
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
-            ) {
-                item {
-                    PresetDetailCard(
-                        preset = selectedPreset,
-                        onLoad = { loadTarget = selectedPreset },
-                        onUpdate = { updateTarget = selectedPreset },
-                        onDelete = { deleteTarget = selectedPreset },
-                    )
-                }
-            }
-        } else if (presets.isEmpty()) {
+        if (presets.isEmpty()) {
             Column(
                 modifier =
                     Modifier
@@ -198,7 +137,7 @@ fun PresetsScreen(
                             NavRow(
                                 label = preset.name,
                                 subtitle = stringResource(R.string.preset_tap_for_details),
-                                onClick = { selectedPresetId = preset.id },
+                                onClick = { onSelectPreset(preset.id) },
                             )
                             if (index != presets.lastIndex) {
                                 RowDivider()
@@ -209,87 +148,156 @@ fun PresetsScreen(
             }
         }
 
-        if (showSaveInput) {
-            InputDialog(
-                title = stringResource(R.string.preset_save_title),
-                initialValue = "",
-                confirmLabel = stringResource(R.string.action_save),
-                onConfirm = { name ->
-                    onSave(name)
-                    showSaveInput = false
-                },
-                onDismiss = { showSaveInput = false },
-                placeholder = stringResource(R.string.preset_name_hint),
-            )
-        }
+        InputDialog(
+            title = stringResource(R.string.preset_save_title),
+            initialValue = "",
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { name ->
+                onSave(name)
+                showSaveInput = false
+            },
+            onDismiss = { showSaveInput = false },
+            placeholder = stringResource(R.string.preset_name_hint),
+            show = showSaveInput,
+        )
 
-        if (renamingId >= 0) {
+        ConfirmDialog(
+            title = stringResource(R.string.preset_clear_all_title),
+            body = stringResource(R.string.preset_clear_all_confirm, presets.size),
+            confirmLabel = stringResource(R.string.preset_clear_all),
+            destructive = true,
+            onConfirm = {
+                onClearAll()
+                showClearAllConfirm = false
+            },
+            onDismiss = { showClearAllConfirm = false },
+            show = showClearAllConfirm,
+        )
+    }
+}
+
+@Composable
+fun PresetDetailScreen(
+    preset: Preset?,
+    onRename: (Long, String) -> Unit,
+    onLoad: (Long) -> Unit,
+    onUpdate: (Long) -> Unit,
+    onDelete: (Long) -> Unit,
+    onBack: () -> Unit,
+) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showUpdateConfirm by remember { mutableStateOf(false) }
+    var showLoadConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+
+    Scaffold(
+        topBar = {
+            SmallTopAppBar(
+                title = preset?.name ?: stringResource(R.string.menu_presets),
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
+                actions = {
+                    if (preset != null) {
+                        IconButton(onClick = { showRenameDialog = true }) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.Edit,
+                                contentDescription = stringResource(R.string.action_rename),
+                                weight = SymbolWeights.Medium,
+                                tint = MiuixTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(UiDimens.IconLarge),
+                            )
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
+        val contentPadding =
+            PaddingValues(
+                start = UiDimens.Standard,
+                end = UiDimens.Standard,
+                top = paddingValues.calculateTopPadding() + UiDimens.Large,
+                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+            )
+
+        if (preset == null) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                DialogEmptyState(text = stringResource(R.string.preset_empty))
+            }
+        } else {
+            LazyColumn(
+                contentPadding = contentPadding,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .scrollEndHaptic(),
+            ) {
+                item {
+                    PresetDetailCard(
+                        preset = preset,
+                        onLoad = { showLoadConfirm = true },
+                        onUpdate = { showUpdateConfirm = true },
+                        onDelete = { showDeleteConfirm = true },
+                    )
+                }
+            }
+
             InputDialog(
                 title = stringResource(R.string.preset_rename_title),
-                initialValue = renameInitialName,
+                initialValue = preset.name,
                 confirmLabel = stringResource(R.string.action_rename),
                 onConfirm = { name ->
-                    onRename(renamingId, name)
-                    renamingId = -1L
+                    onRename(preset.id, name)
+                    showRenameDialog = false
                 },
-                onDismiss = { renamingId = -1L },
+                onDismiss = { showRenameDialog = false },
+                show = showRenameDialog,
             )
-        }
 
-        if (showClearAllConfirm) {
-            ConfirmDialog(
-                title = stringResource(R.string.preset_clear_all_title),
-                body = stringResource(R.string.preset_clear_all_confirm, presets.size),
-                confirmLabel = stringResource(R.string.preset_clear_all),
-                destructive = true,
-                onConfirm = {
-                    onClearAll()
-                    showClearAllConfirm = false
-                },
-                onDismiss = { showClearAllConfirm = false },
-            )
-        }
-
-        updateTarget?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.preset_update_title),
-                body = stringResource(R.string.preset_update_confirm, target.name),
+                body = stringResource(R.string.preset_update_confirm, preset.name),
                 confirmLabel = stringResource(R.string.action_update),
                 onConfirm = {
-                    onUpdate(target.id)
-                    updateTarget = null
+                    onUpdate(preset.id)
+                    showUpdateConfirm = false
                 },
-                onDismiss = { updateTarget = null },
+                onDismiss = { showUpdateConfirm = false },
+                show = showUpdateConfirm,
             )
-        }
 
-        loadTarget?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.preset_load_title),
-                body = stringResource(R.string.preset_load_confirm, target.name),
+                body = stringResource(R.string.preset_load_confirm, preset.name),
                 confirmLabel = stringResource(R.string.action_load),
                 onConfirm = {
-                    onLoad(target.id)
-                    loadTarget = null
+                    showLoadConfirm = false
+                    onLoad(preset.id)
                 },
-                onDismiss = { loadTarget = null },
+                onDismiss = { showLoadConfirm = false },
+                show = showLoadConfirm,
             )
-        }
 
-        deleteTarget?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.preset_delete_title),
-                body = stringResource(R.string.preset_delete_confirm, target.name),
+                body = stringResource(R.string.preset_delete_confirm, preset.name),
                 confirmLabel = stringResource(R.string.action_delete),
                 destructive = true,
                 onConfirm = {
-                    onDelete(target.id)
-                    if (selectedPresetId == target.id) {
-                        selectedPresetId = -1L
-                    }
-                    deleteTarget = null
+                    showDeleteConfirm = false
+                    onDelete(preset.id)
                 },
-                onDismiss = { deleteTarget = null },
+                onDismiss = { showDeleteConfirm = false },
+                show = showDeleteConfirm,
             )
         }
     }

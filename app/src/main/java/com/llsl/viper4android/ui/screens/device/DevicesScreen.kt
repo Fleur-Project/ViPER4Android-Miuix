@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,55 +59,16 @@ private val BUILTIN_DEVICE_IDS = setOf("speaker", "wired_headphone")
 fun DevicesScreen(
     devices: List<DeviceSettings>,
     activeDeviceId: String,
-    onRename: (String, String) -> Unit,
-    onLoad: (String) -> Unit,
-    onUpdate: (String) -> Unit,
-    onDelete: (String) -> Unit,
+    onSelectDevice: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    var selectedDeviceId by remember { mutableStateOf<String?>(null) }
-    var renamingDeviceId by remember { mutableStateOf<String?>(null) }
-    var renameInput by remember { mutableStateOf("") }
-    var updateTargetDevice by remember { mutableStateOf<DeviceSettings?>(null) }
-    var loadTargetDevice by remember { mutableStateOf<DeviceSettings?>(null) }
-    var deleteTargetDevice by remember { mutableStateOf<DeviceSettings?>(null) }
-
-    val selectedDevice = selectedDeviceId?.let { id -> devices.find { it.deviceId == id } }
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
         topBar = {
             SmallTopAppBar(
-                title = selectedDevice?.deviceName ?: stringResource(R.string.device_dialog_title),
-                navigationIcon = {
-                    MiuixBackButton(
-                        onClick = {
-                            if (selectedDevice != null) {
-                                selectedDeviceId = null
-                            } else {
-                                onBack()
-                            }
-                        },
-                    )
-                },
-                actions = {
-                    if (selectedDevice != null) {
-                        IconButton(
-                            onClick = {
-                                renameInput = selectedDevice.deviceName
-                                renamingDeviceId = selectedDevice.deviceId
-                            },
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Edit,
-                                contentDescription = stringResource(R.string.action_rename),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(UiDimens.IconLarge),
-                            )
-                        }
-                    }
-                },
+                title = stringResource(R.string.device_dialog_title),
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -121,27 +81,7 @@ fun DevicesScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        if (selectedDevice != null) {
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .scrollEndHaptic(),
-            ) {
-                item {
-                    DeviceDetailCard(
-                        device = selectedDevice,
-                        isActive = selectedDevice.deviceId == activeDeviceId,
-                        onLoad = { loadTargetDevice = selectedDevice },
-                        onUpdate = { updateTargetDevice = selectedDevice },
-                        onDelete = { deleteTargetDevice = selectedDevice },
-                    )
-                }
-            }
-        } else if (devices.isEmpty()) {
+        if (devices.isEmpty()) {
             Column(
                 modifier =
                     Modifier
@@ -186,7 +126,7 @@ fun DevicesScreen(
                                                 DateUtils.MINUTE_IN_MILLIS,
                                             ).toString()
                                     },
-                                onClick = { selectedDeviceId = device.deviceId },
+                                onClick = { onSelectDevice(device.deviceId) },
                                 leadingSymbol = deviceSymbol(device),
                                 statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
                             )
@@ -198,58 +138,133 @@ fun DevicesScreen(
                 }
             }
         }
+    }
+}
 
-        if (renamingDeviceId != null) {
+@Composable
+fun DeviceDetailScreen(
+    device: DeviceSettings?,
+    activeDeviceId: String,
+    onRename: (String, String) -> Unit,
+    onLoad: (String) -> Unit,
+    onUpdate: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showUpdateConfirm by remember { mutableStateOf(false) }
+    var showLoadConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+
+    Scaffold(
+        topBar = {
+            SmallTopAppBar(
+                title = device?.deviceName ?: stringResource(R.string.device_dialog_title),
+                navigationIcon = { MiuixBackButton(onClick = onBack) },
+                actions = {
+                    if (device != null) {
+                        IconButton(onClick = { showRenameDialog = true }) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.Edit,
+                                contentDescription = stringResource(R.string.action_rename),
+                                weight = SymbolWeights.Medium,
+                                tint = MiuixTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(UiDimens.IconLarge),
+                            )
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
+        val contentPadding =
+            PaddingValues(
+                start = UiDimens.Standard,
+                end = UiDimens.Standard,
+                top = paddingValues.calculateTopPadding() + UiDimens.Large,
+                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+            )
+
+        if (device == null) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                DialogEmptyState(text = stringResource(R.string.device_no_devices))
+            }
+        } else {
+            LazyColumn(
+                contentPadding = contentPadding,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .scrollEndHaptic(),
+            ) {
+                item {
+                    DeviceDetailCard(
+                        device = device,
+                        isActive = device.deviceId == activeDeviceId,
+                        onLoad = { showLoadConfirm = true },
+                        onUpdate = { showUpdateConfirm = true },
+                        onDelete = { showDeleteConfirm = true },
+                    )
+                }
+            }
+
             InputDialog(
                 title = stringResource(R.string.device_rename_title),
-                initialValue = renameInput,
+                initialValue = device.deviceName,
                 confirmLabel = stringResource(R.string.action_rename),
                 onConfirm = { name ->
-                    onRename(renamingDeviceId!!, name)
-                    renamingDeviceId = null
+                    onRename(device.deviceId, name)
+                    showRenameDialog = false
                 },
-                onDismiss = { renamingDeviceId = null },
+                onDismiss = { showRenameDialog = false },
+                show = showRenameDialog,
             )
-        }
 
-        updateTargetDevice?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.device_update_title),
-                body = stringResource(R.string.device_update_confirm, target.deviceName),
+                body = stringResource(R.string.device_update_confirm, device.deviceName),
                 confirmLabel = stringResource(R.string.action_update),
                 onConfirm = {
-                    onUpdate(target.deviceId)
-                    updateTargetDevice = null
+                    onUpdate(device.deviceId)
+                    showUpdateConfirm = false
                 },
-                onDismiss = { updateTargetDevice = null },
+                onDismiss = { showUpdateConfirm = false },
+                show = showUpdateConfirm,
             )
-        }
 
-        loadTargetDevice?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.device_load_title),
-                body = stringResource(R.string.device_load_confirm, target.deviceName),
+                body = stringResource(R.string.device_load_confirm, device.deviceName),
                 confirmLabel = stringResource(R.string.action_load),
                 onConfirm = {
-                    onLoad(target.deviceId)
-                    loadTargetDevice = null
+                    showLoadConfirm = false
+                    onLoad(device.deviceId)
                 },
-                onDismiss = { loadTargetDevice = null },
+                onDismiss = { showLoadConfirm = false },
+                show = showLoadConfirm,
             )
-        }
 
-        deleteTargetDevice?.let { target ->
             ConfirmDialog(
                 title = stringResource(R.string.device_delete_title),
-                body = stringResource(R.string.device_delete_confirm, target.deviceName),
+                body = stringResource(R.string.device_delete_confirm, device.deviceName),
                 confirmLabel = stringResource(R.string.action_delete),
                 destructive = true,
                 onConfirm = {
-                    onDelete(target.deviceId)
-                    selectedDeviceId = null
-                    deleteTargetDevice = null
+                    showDeleteConfirm = false
+                    onDelete(device.deviceId)
                 },
-                onDismiss = { deleteTargetDevice = null },
+                onDismiss = { showDeleteConfirm = false },
+                show = showDeleteConfirm,
             )
         }
     }
