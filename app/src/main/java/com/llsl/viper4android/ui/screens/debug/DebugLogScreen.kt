@@ -88,6 +88,7 @@ fun DebugLogScreen(
     val searchState = rememberTextFieldState()
     val searchQuery = searchState.text.toString()
     var showExportConfirm by remember { mutableStateOf(false) }
+    var exportTimestamp by remember { mutableStateOf("") }
     val semanticColors = ViperThemeTokens.semanticColors
 
     DisposableEffect(state) {
@@ -133,7 +134,10 @@ fun DebugLogScreen(
                     IconActionItem(
                         symbol = MiuixIcons.Symbol.Download,
                         label = stringResource(R.string.debug_export_action),
-                        onClick = { showExportConfirm = true },
+                        onClick = {
+                            exportTimestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            showExportConfirm = true
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     IconActionItem(
@@ -147,19 +151,22 @@ fun DebugLogScreen(
             }
         },
         dialogs = {
-            if (showExportConfirm) {
-                val ts = remember { SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) }
-                ConfirmDialog(
-                    title = stringResource(R.string.debug_export_title),
-                    body = stringResource(R.string.debug_export_confirm, "$ts.app.log", "$ts.driver.log"),
-                    confirmLabel = stringResource(R.string.debug_export_action),
-                    onConfirm = {
-                        exportLogs(context, state, ts)
-                        showExportConfirm = false
-                    },
-                    onDismiss = { showExportConfirm = false },
-                )
-            }
+            ConfirmDialog(
+                title = stringResource(R.string.debug_export_title),
+                body =
+                    stringResource(
+                        R.string.debug_export_confirm,
+                        "$exportTimestamp.app.log",
+                        "$exportTimestamp.driver.log",
+                    ),
+                confirmLabel = stringResource(R.string.debug_export_action),
+                onConfirm = {
+                    exportLogs(context, state, exportTimestamp)
+                    showExportConfirm = false
+                },
+                onDismiss = { showExportConfirm = false },
+                show = showExportConfirm,
+            )
         },
     ) { paddingValues, scrollModifier ->
         val cardColor = CardDefaults.defaultColors().color

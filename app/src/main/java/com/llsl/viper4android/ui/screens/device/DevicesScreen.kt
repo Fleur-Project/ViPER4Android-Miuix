@@ -1,12 +1,8 @@
 package com.llsl.viper4android.ui.screens.device
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,7 +16,6 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
-import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.DialogIconActionRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.InfoRow
@@ -31,6 +26,7 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
@@ -54,29 +50,25 @@ fun DevicesTabContent(
     onSelectDevice: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (devices.isEmpty()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            DialogEmptyState(text = stringResource(R.string.device_no_devices))
-        }
-    } else {
-        val sorted =
-            remember(devices, activeDeviceId) {
+    val sorted =
+        remember(devices, activeDeviceId) {
+            if (devices.isEmpty()) {
+                emptyList()
+            } else {
                 devices.sortedWith(
                     compareByDescending<DeviceSettings> { it.deviceId == activeDeviceId }
                         .thenByDescending { it.lastConnected },
                 )
             }
+        }
 
-        LazyColumn(
-            contentPadding = contentPadding,
-            modifier = modifier,
-        ) {
+    LazyColumn(
+        contentPadding = contentPadding,
+        modifier = modifier,
+    ) {
+        if (sorted.isEmpty()) {
+            centeredEmptyItem(R.string.device_no_devices)
+        } else {
             item {
                 DialogCard(modifier = Modifier.fillMaxWidth()) {
                     sorted.forEachIndexed { index, device ->
@@ -196,21 +188,13 @@ fun DeviceDetailScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        if (device == null) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                DialogEmptyState(text = stringResource(R.string.device_no_devices))
-            }
-        } else {
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier = scrollModifier,
-            ) {
+        LazyColumn(
+            contentPadding = contentPadding,
+            modifier = scrollModifier,
+        ) {
+            if (device == null) {
+                centeredEmptyItem(R.string.device_no_devices)
+            } else {
                 item {
                     DeviceDetailCard(
                         device = device,

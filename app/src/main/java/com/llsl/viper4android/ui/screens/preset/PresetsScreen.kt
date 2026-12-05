@@ -1,10 +1,6 @@
 package com.llsl.viper4android.ui.screens.preset
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,7 +13,6 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
-import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.DialogIconActionRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.InfoRow
@@ -28,6 +23,7 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.centeredEmptyItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -45,21 +41,13 @@ fun PresetsTabContent(
     onSelectPreset: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (presets.isEmpty()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            DialogEmptyState(text = stringResource(R.string.preset_empty))
-        }
-    } else {
-        LazyColumn(
-            contentPadding = contentPadding,
-            modifier = modifier,
-        ) {
+    LazyColumn(
+        contentPadding = contentPadding,
+        modifier = modifier,
+    ) {
+        if (presets.isEmpty()) {
+            centeredEmptyItem(R.string.preset_empty)
+        } else {
             item {
                 DialogCard {
                     presets.forEachIndexed { index, preset ->
@@ -202,21 +190,13 @@ fun PresetDetailScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        if (preset == null) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                DialogEmptyState(text = stringResource(R.string.preset_empty))
-            }
-        } else {
-            LazyColumn(
-                contentPadding = contentPadding,
-                modifier = scrollModifier,
-            ) {
+        LazyColumn(
+            contentPadding = contentPadding,
+            modifier = scrollModifier,
+        ) {
+            if (preset == null) {
+                centeredEmptyItem(R.string.preset_empty)
+            } else {
                 item {
                     PresetDetailCard(
                         preset = preset,

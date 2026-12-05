@@ -28,9 +28,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -175,7 +175,7 @@ fun NumberInputDialog(
         title = label,
     ) {
         Column {
-            TextField(
+            GlassTextField(
                 state = state,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 label = edit.unit,

@@ -204,7 +204,12 @@ fun LabeledDropdown(
         }
     }
 
-    deleteTarget?.let { (index, name) ->
+    var lastDeleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    if (deleteTarget != null) {
+        lastDeleteTarget = deleteTarget
+    }
+
+    lastDeleteTarget?.let { (index, name) ->
         ConfirmDialog(
             title = stringResource(R.string.delete_file_title),
             body = stringResource(R.string.delete_file_message, name),
@@ -215,6 +220,7 @@ fun LabeledDropdown(
                 deleteTarget = null
             },
             onDismiss = { deleteTarget = null },
+            show = deleteTarget != null,
         )
     }
 }

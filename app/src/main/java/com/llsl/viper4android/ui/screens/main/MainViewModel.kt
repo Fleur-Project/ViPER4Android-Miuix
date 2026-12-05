@@ -64,6 +64,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -122,6 +123,16 @@ class MainViewModel
 
         val uiState: StateFlow<EffectState>
             field: MutableStateFlow<EffectState> = MutableStateFlow(EffectState())
+
+        val masterEnable: StateFlow<Boolean> = uiStateSlice { it.masterEnable }
+        val activeDeviceName: StateFlow<String> = uiStateSlice { it.activeDeviceName }
+        val activeDeviceId: StateFlow<String> = uiStateSlice { it.activeDeviceId }
+
+        private fun <T> uiStateSlice(selector: (EffectState) -> T): StateFlow<T> =
+            uiState
+                .map(selector)
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Eagerly, selector(uiState.value))
 
         val presetList: StateFlow<List<Preset>> =
             repository.getAllPresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

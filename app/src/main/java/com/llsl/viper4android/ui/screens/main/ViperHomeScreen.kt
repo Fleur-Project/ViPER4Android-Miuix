@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -94,13 +95,33 @@ fun ViperHomeScreen(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    BackHandler(enabled = isTopRoute && pagerState.currentPage != TAB_EFFECTS) {
+    var pendingTabTarget by remember { mutableStateOf<Int?>(null) }
+
+    fun scrollToTab(target: Int) {
         coroutineScope.launch {
-            pagerState.animateScrollToPage(TAB_EFFECTS)
+            pendingTabTarget = target
+            try {
+                pagerState.animateScrollToPage(target)
+            } finally {
+                if (pendingTabTarget == target) {
+                    pendingTabTarget = null
+                }
+            }
         }
     }
 
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    BackHandler(enabled = isTopRoute && pagerState.currentPage != TAB_EFFECTS) {
+        scrollToTab(TAB_EFFECTS)
+    }
+
+    LaunchedEffect(pagerState.settledPage) {
+        if (pagerState.settledPage == TAB_SETTINGS) {
+            viewModel.queryDriverStatus()
+        }
+    }
+
+    val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
@@ -132,7 +153,24 @@ fun ViperHomeScreen(
     val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
     val clearedStr = stringResource(R.string.preset_cleared)
     val backdrop = rememberViperBackdrop()
-    val scrollBehaviors = List(HOME_PAGE_COUNT) { MiuixScrollBehavior(rememberTopAppBarState()) }
+    val effectsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val devicesScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val presetsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val settingsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val scrollBehaviors =
+        remember(
+            effectsScrollBehavior,
+            devicesScrollBehavior,
+            presetsScrollBehavior,
+            settingsScrollBehavior,
+        ) {
+            listOf(
+                effectsScrollBehavior,
+                devicesScrollBehavior,
+                presetsScrollBehavior,
+                settingsScrollBehavior,
+            )
+        }
     val currentPage = pagerState.currentPage
     val semanticColors = ViperThemeTokens.semanticColors
 
@@ -173,7 +211,7 @@ fun ViperHomeScreen(
             TAB_SETTINGS -> stringResource(R.string.menu_settings)
             else -> stringResource(R.string.app_name)
         }
-    val topBarSubtitle = if (currentPage == TAB_EFFECTS) state.activeDeviceName else ""
+    val topBarSubtitle = if (currentPage == TAB_EFFECTS) activeDeviceName else ""
 
     CompositionLocalProvider(LocalViperBackdrop provides backdrop) {
         Scaffold(
@@ -181,7 +219,8 @@ fun ViperHomeScreen(
                 GlassTopAppBar(
                     title = topBarTitle,
                     subtitle = topBarSubtitle,
-                    expandable = currentPage == TAB_EFFECTS,
+                    expandable = true,
+                    progressiveBlur = backdrop != null,
                     backdrop = backdrop,
                     scrollBehavior = scrollBehaviors[currentPage],
                     actions = {
@@ -222,19 +261,16 @@ fun ViperHomeScreen(
             bottomBar = {
                 GlassNavigationBar(
                     items = navItems,
-                    selectedIndex = currentPage,
-                    onSelect = { target ->
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(target)
-                        }
-                    },
+                    selectedIndex = pendingTabTarget ?: currentPage,
+                    onSelect = ::scrollToTab,
                     backdrop = backdrop,
+                    modifier = Modifier.padding(horizontal = UiDimens.NavBarHorizontalPadding),
                     trailingAction = {
                         MasterPowerGlassButton(
-                            masterOn = state.masterEnable,
+                            masterOn = masterEnable,
                             semanticColors = semanticColors,
                             backdrop = backdrop,
-                            onToggle = { viewModel.setMasterEnabled(!state.masterEnable) },
+                            onToggle = { viewModel.setMasterEnabled(!masterEnable) },
                         )
                     },
                 )
@@ -262,8 +298,7 @@ fun ViperHomeScreen(
                     val pageScrollModifier = Modifier.viperPageScroll(scrollBehaviors[page])
                     when (page) {
                         TAB_EFFECTS -> {
-                            EffectList(
-                                state = state,
+                            EffectsPage(
                                 viewModel = viewModel,
                                 contentPadding =
                                     PaddingValues(
@@ -276,12 +311,10 @@ fun ViperHomeScreen(
                         }
 
                         TAB_DEVICES -> {
-                            val devices by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
-                            DevicesTabContent(
-                                devices = devices,
-                                activeDeviceId = state.activeDeviceId,
+                            DevicesPage(
+                                viewModel = viewModel,
                                 contentPadding = listContentPadding,
-                                onSelectDevice = onOpenDeviceDetail,
+                                onOpenDeviceDetail = onOpenDeviceDetail,
                                 modifier = pageScrollModifier,
                             )
                         }
@@ -301,13 +334,7 @@ fun ViperHomeScreen(
                                 driverStatus = driverStatus,
                                 debugMode = debugMode,
                                 appVersionName = appVersionName,
-                                contentPadding =
-                                    PaddingValues(
-                                        start = UiDimens.Standard,
-                                        end = UiDimens.Standard,
-                                        top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                                        bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                                    ),
+                                contentPadding = listContentPadding,
                                 onOpenAppFilter = onOpenAppFilter,
                                 modifier = pageScrollModifier,
                             )
@@ -349,6 +376,41 @@ fun ViperHomeScreen(
             )
         }
     }
+}
+
+@Composable
+private fun EffectsPage(
+    viewModel: MainViewModel,
+    contentPadding: PaddingValues,
+    onOpenEqEditor: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    EffectList(
+        state = state,
+        viewModel = viewModel,
+        contentPadding = contentPadding,
+        onOpenEqEditor = onOpenEqEditor,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DevicesPage(
+    viewModel: MainViewModel,
+    contentPadding: PaddingValues,
+    onOpenDeviceDetail: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val devices by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
+    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
+    DevicesTabContent(
+        devices = devices,
+        activeDeviceId = activeDeviceId,
+        contentPadding = contentPadding,
+        onSelectDevice = onOpenDeviceDetail,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -466,10 +528,6 @@ private fun SettingsPage(
                 }
             }
         }
-
-    LaunchedEffect(Unit) {
-        viewModel.queryDriverStatus()
-    }
 
     SettingsTabContent(
         autoStartEnabled = autoStart,

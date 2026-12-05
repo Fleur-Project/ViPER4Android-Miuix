@@ -472,7 +472,12 @@ fun EqEditorContent(
         show = showSaveDialog,
     )
 
-    deletePresetId?.let { targetId ->
+    var lastDeletePresetId by remember { mutableStateOf<Long?>(null) }
+    if (deletePresetId != null) {
+        lastDeletePresetId = deletePresetId
+    }
+
+    lastDeletePresetId?.let { targetId ->
         val targetName =
             presets.find { it.id == targetId }?.let { resolvePresetName(it) }
                 ?: stringResource(R.string.label_custom)
@@ -486,6 +491,7 @@ fun EqEditorContent(
                 deletePresetId = null
             },
             onDismiss = { deletePresetId = null },
+            show = deletePresetId != null,
         )
     }
 }

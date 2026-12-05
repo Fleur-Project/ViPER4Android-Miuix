@@ -48,7 +48,7 @@ val LocalViperBackdrop = compositionLocalOf<Backdrop?> { null }
 @Composable
 fun rememberViperBackdrop(): LayerBackdrop? =
     if (isRuntimeShaderSupported()) {
-        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
+        rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     } else {
         null
     }
@@ -96,6 +96,7 @@ fun ViperGlassScaffold(
                         title = title,
                         subtitle = subtitle,
                         expandable = expandable,
+                        progressiveBlur = backdrop != null,
                         backdrop = backdrop,
                         scrollBehavior = scrollBehavior,
                         navigationIcon = navigationIcon,
@@ -165,7 +166,7 @@ fun ViperTopBarIconButton(
             symbol = symbol,
             contentDescription = contentDescription,
             weight = SymbolWeights.Medium,
-            tint = MiuixTheme.colorScheme.onBackground,
+            tint = MiuixTheme.colorScheme.onSurface,
             modifier = iconModifier.size(UiDimens.IconLarge),
         )
     }

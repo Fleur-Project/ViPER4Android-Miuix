@@ -1234,6 +1234,10 @@ fun DynamicEqSection(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val safeTab = if (bandCount > 0) selectedTab.coerceIn(0, bandCount - 1) else 0
     var deleteBandIndex by remember { mutableIntStateOf(-1) }
+    var lastDeleteBandIndex by remember { mutableIntStateOf(0) }
+    if (deleteBandIndex >= 0) {
+        lastDeleteBandIndex = deleteBandIndex
+    }
 
     fun formatFreq(hz: Int): String =
         when {
@@ -1241,25 +1245,26 @@ fun DynamicEqSection(
             else -> "${hz}Hz"
         }
 
-    if (deleteBandIndex >= 0) {
-        ConfirmDialog(
-            title = stringResource(R.string.dialog_delete_band),
-            body =
-                stringResource(
-                    R.string.dialog_delete_band_confirm,
-                    formatFreq(freqs.getOrElse(deleteBandIndex) { 1000 }),
-                ),
-            confirmLabel = stringResource(R.string.action_delete),
-            destructive = true,
-            onConfirm = {
-                val i = deleteBandIndex
-                deleteBandIndex = -1
+    ConfirmDialog(
+        title = stringResource(R.string.dialog_delete_band),
+        body =
+            stringResource(
+                R.string.dialog_delete_band_confirm,
+                formatFreq(freqs.getOrElse(lastDeleteBandIndex) { 1000 }),
+            ),
+        confirmLabel = stringResource(R.string.action_delete),
+        destructive = true,
+        onConfirm = {
+            val i = deleteBandIndex
+            deleteBandIndex = -1
+            if (i >= 0) {
                 viewModel.removeDynamicEqBand(i)
                 if (selectedTab >= bandCount - 1) selectedTab = maxOf(0, bandCount - 2)
-            },
-            onDismiss = { deleteBandIndex = -1 },
-        )
-    }
+            }
+        },
+        onDismiss = { deleteBandIndex = -1 },
+        show = deleteBandIndex >= 0,
+    )
 
     EffectSection(
         title = stringResource(R.string.section_dynamic_eq),
@@ -2083,21 +2088,25 @@ fun DynamicSystemSection(
         )
     }
 
-    if (showSaveDialog) {
-        InputDialog(
-            title = stringResource(R.string.preset_save_title),
-            initialValue = "",
-            confirmLabel = stringResource(android.R.string.ok),
-            onConfirm = { name ->
-                onPresetAdd(name)
-                showSaveDialog = false
-            },
-            onDismiss = { showSaveDialog = false },
-            placeholder = stringResource(R.string.preset_name_hint),
-        )
+    InputDialog(
+        title = stringResource(R.string.preset_save_title),
+        initialValue = "",
+        confirmLabel = stringResource(android.R.string.ok),
+        onConfirm = { name ->
+            onPresetAdd(name)
+            showSaveDialog = false
+        },
+        onDismiss = { showSaveDialog = false },
+        placeholder = stringResource(R.string.preset_name_hint),
+        show = showSaveDialog,
+    )
+
+    var lastDeletePresetId by remember { mutableStateOf<Long?>(null) }
+    if (deletePresetId != null) {
+        lastDeletePresetId = deletePresetId
     }
 
-    deletePresetId?.let { targetId ->
+    lastDeletePresetId?.let { targetId ->
         val targetName =
             dsPresets.find { it.id == targetId }?.let { resolvePresetName(it) }
                 ?: stringResource(R.string.label_custom)
@@ -2111,6 +2120,7 @@ fun DynamicSystemSection(
                 deletePresetId = null
             },
             onDismiss = { deletePresetId = null },
+            show = deletePresetId != null,
         )
     }
 }

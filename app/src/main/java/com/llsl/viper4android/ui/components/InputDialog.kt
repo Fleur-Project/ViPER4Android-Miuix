@@ -14,9 +14,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 
 @Composable
 fun InputDialog(
@@ -48,7 +48,7 @@ fun InputDialog(
         summary = body,
     ) {
         Column {
-            TextField(
+            GlassTextField(
                 state = state,
                 label = placeholder,
                 useLabelAsPlaceholder = true,

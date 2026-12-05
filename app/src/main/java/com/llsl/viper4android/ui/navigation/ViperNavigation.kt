@@ -4,7 +4,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
@@ -15,7 +16,6 @@ import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.screens.main.ViperHomeScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -54,7 +54,12 @@ sealed interface ViperRoute : NavKey {
 fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     val backStack = rememberNavBackStack<ViperRoute>(ViperRoute.Home)
     val homePagerState = rememberPagerState(pageCount = { HOME_PAGE_COUNT })
-    val coroutineScope = rememberCoroutineScope()
+    val swipeDismissDirection =
+        if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+            NavSwipeDirection.RightToLeft
+        } else {
+            NavSwipeDirection.LeftToRight
+        }
 
     fun pushRoute(route: ViperRoute) {
         if (backStack.lastOrNull() != route) {
@@ -69,11 +74,9 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     }
 
     fun returnToEffectsHome() {
+        homePagerState.requestScrollToPage(0)
         while (backStack.size > 1) {
             backStack.removeLastOrNull()
-        }
-        coroutineScope.launch {
-            homePagerState.scrollToPage(0)
         }
     }
 
@@ -95,7 +98,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.DeviceDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+        entry<ViperRoute.DeviceDetail>(swipeDismiss = swipeDismissDirection) { route ->
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
             val device =
@@ -119,7 +122,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.PresetDetail>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+        entry<ViperRoute.PresetDetail>(swipeDismiss = swipeDismissDirection) { route ->
             val presets by viewModel.presetList.collectAsStateWithLifecycle()
             val preset =
                 remember(presets, route.presetId) {
@@ -141,7 +144,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.AppFilter>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+        entry<ViperRoute.AppFilter>(swipeDismiss = swipeDismissDirection) {
             val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
             val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
             val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
@@ -158,7 +161,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.DebugLog>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+        entry<ViperRoute.DebugLog>(swipeDismiss = swipeDismissDirection) {
             DebugLogScreen(
                 onDisableDebug = {
                     viewModel.disableDebugMode()
@@ -168,7 +171,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.EqEditor>(swipeDismiss = NavSwipeDirection.LeftToRight) { route ->
+        entry<ViperRoute.EqEditor>(swipeDismiss = swipeDismissDirection) { route ->
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val eqVals = state.eq
             val bands = remember(eqVals.bands) { eqVals.bands.map { it.toFloat() } }

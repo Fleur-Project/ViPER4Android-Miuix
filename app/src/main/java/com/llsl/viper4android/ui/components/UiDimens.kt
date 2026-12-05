@@ -17,6 +17,7 @@ object UiDimens {
     val Large = 12.dp
     val XLarge = 14.dp
     val Standard = 16.dp
+    val NavBarHorizontalPadding = 24.dp
     val IconSmall = 18.dp
     val IconMedium = 20.dp
     val IconLarge = 24.dp
@@ -26,7 +27,6 @@ object UiDimens {
     val EqBandLabelWidth = 48.dp
     val ListRowHeight = 52.dp
     val ValueColumnWidth = 64.dp
-    val FabListPadding = 88.dp
     val DialogCornerRadius = 28.dp
     val DialogListMaxHeight = 300.dp
     val EqGraphHeight = 180.dp
