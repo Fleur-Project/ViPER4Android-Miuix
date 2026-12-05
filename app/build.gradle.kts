@@ -79,6 +79,11 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Dagger 2.60.1 requests kotlin-metadata-jvm 2.3.21; align with Kotlin 2.5.0 for Miuix 0.9.5-rc04.
+configurations.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
+}
+
 dependencies {
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
