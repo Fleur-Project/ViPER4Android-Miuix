@@ -27,6 +27,10 @@
         android:theme="@style/Theme.ViPER4Android"
         tools:targetApi="33">
 
+        <meta-data
+            android:name="android.vivo_nightmode_support"
+            android:value="false" />
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"

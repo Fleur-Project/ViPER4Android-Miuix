@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
@@ -15,7 +16,11 @@ val localProps =
 
 android {
     namespace = "com.llsl.viper4android"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.llsl.viper4android"
@@ -105,4 +110,10 @@ dependencies {
     implementation(libs.coroutines.android)
 
     implementation(libs.okhttp)
+
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.nav)
+    implementation(libs.kotlinx.serialization.json)
 }
