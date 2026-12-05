@@ -1,7 +1,9 @@
 package com.llsl.viper4android.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+// Temporary Material 3 fallback tokens until Material 3 is removed at final step.
 val md_theme_light_primary = Color(0xFF6100ED)
 val md_theme_light_onPrimary = Color(0xFFFFFFFF)
 val md_theme_light_primaryContainer = Color(0xFFE8DDFF)
@@ -51,22 +53,78 @@ val md_theme_dark_surfaceVariant = Color(0xFF49454F)
 val md_theme_dark_onSurfaceVariant = Color(0xFFCAC4D0)
 val md_theme_dark_outline = Color(0xFF938F99)
 val md_theme_dark_outlineVariant = Color(0xFF49454F)
+
 val master_on_container_light = Color(0xFFB8E6C0)
 val master_on_onContainer_light = Color(0xFF0A3818)
 val master_on_container_dark = Color(0xFF2E5D3A)
 val master_on_onContainer_dark = Color(0xFFB8E6C0)
 
-val status_active_green = Color(0xFF4CAF50)
-val log_source_app = Color(0xFF66BB6A)
-val log_source_driver = Color(0xFFAB47BC)
-val log_level_info = Color(0xFF42A5F5)
-val log_level_warn = Color(0xFFFFA726)
-val log_level_debug = Color.Gray
-val log_level_error = Color(0xFFEF5350)
+val status_active_green = Color(0xFF1B7F37)
+val log_source_app = Color(0xFF1B7F37)
+val log_source_driver = Color(0xFF8250DF)
+val log_level_info = Color(0xFF0969DA)
+val log_level_warn = Color(0xFF9A6700)
+val log_level_debug = Color(0xFF57606A)
+val log_level_error = Color(0xFFCF222E)
 val log_level_unspecified = Color.Unspecified
 
-val md_alert_note = Color(0xFF539BF5)
-val md_alert_tip = Color(0xFF57AB5A)
-val md_alert_important = Color(0xFF986EE2)
-val md_alert_warning = Color(0xFFC69026)
-val md_alert_caution = Color(0xFFE5534B)
+val md_alert_note = Color(0xFF0969DA)
+val md_alert_tip = Color(0xFF1B7F37)
+val md_alert_important = Color(0xFF8250DF)
+val md_alert_warning = Color(0xFF9A6700)
+val md_alert_caution = Color(0xFFCF222E)
+
+@Immutable
+data class ViperSemanticColors(
+    val statusActiveGreen: Color,
+    val masterOnContainer: Color,
+    val masterOnContent: Color,
+    val logSourceApp: Color,
+    val logSourceDriver: Color,
+    val logLevelInfo: Color,
+    val logLevelWarn: Color,
+    val logLevelDebug: Color,
+    val logLevelError: Color,
+    val mdAlertNote: Color,
+    val mdAlertTip: Color,
+    val mdAlertImportant: Color,
+    val mdAlertWarning: Color,
+    val mdAlertCaution: Color,
+)
+
+// All semantic foregrounds meet WCAG AA (>= 4.5:1) against Miuix light (#F7F7F7 / #FFFFFF) and dark (#242424 / #000000) surfaces.
+val LightViperSemanticColors =
+    ViperSemanticColors(
+        statusActiveGreen = Color(0xFF1B7F37),
+        masterOnContainer = Color(0xFFB8E6C0),
+        masterOnContent = Color(0xFF0A3818),
+        logSourceApp = Color(0xFF1B7F37),
+        logSourceDriver = Color(0xFF8250DF),
+        logLevelInfo = Color(0xFF0969DA),
+        logLevelWarn = Color(0xFF9A6700),
+        logLevelDebug = Color(0xFF57606A),
+        logLevelError = Color(0xFFCF222E),
+        mdAlertNote = Color(0xFF0969DA),
+        mdAlertTip = Color(0xFF1B7F37),
+        mdAlertImportant = Color(0xFF8250DF),
+        mdAlertWarning = Color(0xFF9A6700),
+        mdAlertCaution = Color(0xFFCF222E),
+    )
+
+val DarkViperSemanticColors =
+    ViperSemanticColors(
+        statusActiveGreen = Color(0xFF3FB950),
+        masterOnContainer = Color(0xFF2E5D3A),
+        masterOnContent = Color(0xFFB8E6C0),
+        logSourceApp = Color(0xFF3FB950),
+        logSourceDriver = Color(0xFFBC8CFF),
+        logLevelInfo = Color(0xFF58A6FF),
+        logLevelWarn = Color(0xFFD29922),
+        logLevelDebug = Color(0xFF8B949E),
+        logLevelError = Color(0xFFF85149),
+        mdAlertNote = Color(0xFF58A6FF),
+        mdAlertTip = Color(0xFF3FB950),
+        mdAlertImportant = Color(0xFFBC8CFF),
+        mdAlertWarning = Color(0xFFD29922),
+        mdAlertCaution = Color(0xFFF85149),
+    )

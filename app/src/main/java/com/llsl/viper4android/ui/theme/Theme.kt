@@ -8,7 +8,15 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 
 private val LightColorScheme =
     lightColorScheme(
@@ -66,30 +74,50 @@ private val DarkColorScheme =
         outlineVariant = md_theme_dark_outlineVariant,
     )
 
+val LocalViperSemanticColors = staticCompositionLocalOf { LightViperSemanticColors }
+
+object ViperThemeTokens {
+    val semanticColors: ViperSemanticColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalViperSemanticColors.current
+}
+
 @Composable
 fun ViperTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme =
+    val mode =
+        when {
+            dynamicColor -> ColorSchemeMode.MonetSystem
+            darkTheme -> ColorSchemeMode.Dark
+            else -> ColorSchemeMode.Light
+        }
+    val controller = remember(mode) { ThemeController(mode) }
+
+    val legacyColorScheme =
         when {
             dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 val context = LocalContext.current
                 if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             }
 
-            darkTheme -> {
-                DarkColorScheme
-            }
+            darkTheme -> DarkColorScheme
 
-            else -> {
-                LightColorScheme
-            }
+            else -> LightColorScheme
         }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content,
-    )
+    MiuixTheme(controller = controller) {
+        val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        val semanticColors = if (isDarkSurface) DarkViperSemanticColors else LightViperSemanticColors
+
+        CompositionLocalProvider(LocalViperSemanticColors provides semanticColors) {
+            MaterialTheme(
+                colorScheme = legacyColorScheme,
+                content = content,
+            )
+        }
+    }
 }
