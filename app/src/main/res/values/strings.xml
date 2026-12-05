@@ -40,6 +40,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">Range: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">Range: %1$s \u2013 %2$s %3$s</string>
+    <string name="dialog_invalid_number">Invalid number</string>
 
     <!-- Output / Master limiter -->
     <string name="section_master_limiter">Master Limiter</string>
@@ -305,6 +306,7 @@
     <string name="action_save">Save</string>
     <string name="action_close">Close</string>
     <string name="action_rename">Rename</string>
+    <string name="action_edit_value">Edit %1$s</string>
     <string name="action_reset">Reset</string>
     <string name="action_load">Load</string>
     <string name="action_update">Update</string>

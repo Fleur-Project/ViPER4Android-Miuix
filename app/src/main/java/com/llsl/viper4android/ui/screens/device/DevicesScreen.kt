@@ -115,73 +115,110 @@ fun DeviceDetailScreen(
     onDelete: (String) -> Unit,
     onBack: () -> Unit,
 ) {
+    var cachedDevice by remember { mutableStateOf(device) }
+    if (device != null) {
+        cachedDevice = device
+    }
+    val displayDevice = device ?: cachedDevice
+
     var showRenameDialog by remember { mutableStateOf(false) }
+    var mountRenameDialog by remember { mutableStateOf(false) }
     var showUpdateConfirm by remember { mutableStateOf(false) }
+    var mountUpdateConfirm by remember { mutableStateOf(false) }
     var showLoadConfirm by remember { mutableStateOf(false) }
+    var mountLoadConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var mountDeleteConfirm by remember { mutableStateOf(false) }
+
+    val listState = rememberLazyListState()
 
     ViperGlassScaffold(
-        title = device?.deviceName ?: stringResource(R.string.device_dialog_title),
+        title = displayDevice?.deviceName ?: stringResource(R.string.device_dialog_title),
+        isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         actions = {
-            if (device != null) {
+            if (displayDevice != null) {
                 ViperTopBarIconButton(
                     symbol = MiuixIcons.Symbol.Edit,
                     contentDescription = stringResource(R.string.action_rename),
-                    onClick = { showRenameDialog = true },
+                    onClick = {
+                        mountRenameDialog = true
+                        showRenameDialog = true
+                    },
                 )
             }
         },
         dialogs = {
-            if (device != null) {
-                InputDialog(
-                    title = stringResource(R.string.device_rename_title),
-                    initialValue = device.deviceName,
-                    confirmLabel = stringResource(R.string.action_rename),
-                    onConfirm = { name ->
-                        onRename(device.deviceId, name)
-                        showRenameDialog = false
-                    },
-                    onDismiss = { showRenameDialog = false },
-                    show = showRenameDialog,
-                )
+            val dialogDevice = displayDevice
+            if (dialogDevice != null) {
+                if (mountRenameDialog) {
+                    InputDialog(
+                        title = stringResource(R.string.device_rename_title),
+                        initialValue = dialogDevice.deviceName,
+                        confirmLabel = stringResource(R.string.action_rename),
+                        onConfirm = { name ->
+                            onRename(dialogDevice.deviceId, name)
+                            showRenameDialog = false
+                        },
+                        onDismiss = { showRenameDialog = false },
+                        show = showRenameDialog,
+                        onDismissFinished = {
+                            if (!showRenameDialog) mountRenameDialog = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.device_update_title),
-                    body = stringResource(R.string.device_update_confirm, device.deviceName),
-                    confirmLabel = stringResource(R.string.action_update),
-                    onConfirm = {
-                        onUpdate(device.deviceId)
-                        showUpdateConfirm = false
-                    },
-                    onDismiss = { showUpdateConfirm = false },
-                    show = showUpdateConfirm,
-                )
+                if (mountUpdateConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.device_update_title),
+                        body = stringResource(R.string.device_update_confirm, dialogDevice.deviceName),
+                        confirmLabel = stringResource(R.string.action_update),
+                        onConfirm = {
+                            onUpdate(dialogDevice.deviceId)
+                            showUpdateConfirm = false
+                        },
+                        onDismiss = { showUpdateConfirm = false },
+                        show = showUpdateConfirm,
+                        onDismissFinished = {
+                            if (!showUpdateConfirm) mountUpdateConfirm = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.device_load_title),
-                    body = stringResource(R.string.device_load_confirm, device.deviceName),
-                    confirmLabel = stringResource(R.string.action_load),
-                    onConfirm = {
-                        showLoadConfirm = false
-                        onLoad(device.deviceId)
-                    },
-                    onDismiss = { showLoadConfirm = false },
-                    show = showLoadConfirm,
-                )
+                if (mountLoadConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.device_load_title),
+                        body = stringResource(R.string.device_load_confirm, dialogDevice.deviceName),
+                        confirmLabel = stringResource(R.string.action_load),
+                        onConfirm = {
+                            showLoadConfirm = false
+                            onLoad(dialogDevice.deviceId)
+                        },
+                        onDismiss = { showLoadConfirm = false },
+                        show = showLoadConfirm,
+                        onDismissFinished = {
+                            if (!showLoadConfirm) mountLoadConfirm = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.device_delete_title),
-                    body = stringResource(R.string.device_delete_confirm, device.deviceName),
-                    confirmLabel = stringResource(R.string.action_delete),
-                    destructive = true,
-                    onConfirm = {
-                        showDeleteConfirm = false
-                        onDelete(device.deviceId)
-                    },
-                    onDismiss = { showDeleteConfirm = false },
-                    show = showDeleteConfirm,
-                )
+                if (mountDeleteConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.device_delete_title),
+                        body = stringResource(R.string.device_delete_confirm, dialogDevice.deviceName),
+                        confirmLabel = stringResource(R.string.action_delete),
+                        destructive = true,
+                        onConfirm = {
+                            showDeleteConfirm = false
+                            onDelete(dialogDevice.deviceId)
+                        },
+                        onDismiss = { showDeleteConfirm = false },
+                        show = showDeleteConfirm,
+                        onDismissFinished = {
+                            if (!showDeleteConfirm) mountDeleteConfirm = false
+                        },
+                    )
+                }
             }
         },
     ) { paddingValues, scrollModifier ->
@@ -194,19 +231,30 @@ fun DeviceDetailScreen(
             )
 
         LazyColumn(
+            state = listState,
             contentPadding = contentPadding,
+            overscrollEffect = null,
             modifier = scrollModifier,
         ) {
-            if (device == null) {
+            if (displayDevice == null) {
                 centeredEmptyItem(R.string.device_no_devices)
             } else {
                 item {
                     DeviceDetailCard(
-                        device = device,
-                        isActive = device.deviceId == activeDeviceId,
-                        onLoad = { showLoadConfirm = true },
-                        onUpdate = { showUpdateConfirm = true },
-                        onDelete = { showDeleteConfirm = true },
+                        device = displayDevice,
+                        isActive = displayDevice.deviceId == activeDeviceId,
+                        onLoad = {
+                            mountLoadConfirm = true
+                            showLoadConfirm = true
+                        },
+                        onUpdate = {
+                            mountUpdateConfirm = true
+                            showUpdateConfirm = true
+                        },
+                        onDelete = {
+                            mountDeleteConfirm = true
+                            showDeleteConfirm = true
+                        },
                     )
                 }
             }
@@ -224,6 +272,8 @@ private fun DeviceDetailCard(
 ) {
     val isBuiltIn = device.deviceId in BUILTIN_DEVICE_IDS
     val canDelete = !isActive && !isBuiltIn
+    val locale = LocalLocale.current.platformLocale
+    val dateFormatter = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm", locale) }
     DialogCard {
         InfoRow(
             label = stringResource(R.string.device_label_type),
@@ -251,8 +301,7 @@ private fun DeviceDetailCard(
                 if (isActive) {
                     "-"
                 } else {
-                    SimpleDateFormat("yyyy-MM-dd HH:mm", LocalLocale.current.platformLocale)
-                        .format(Date(device.lastConnected))
+                    dateFormatter.format(Date(device.lastConnected))
                 },
         )
         RowDivider()

@@ -81,31 +81,46 @@ fun PresetsTabDialogs(
     onDismissSave: () -> Unit,
     onDismissClearAll: () -> Unit,
 ) {
-    InputDialog(
-        title = stringResource(R.string.preset_save_title),
-        initialValue = "",
-        confirmLabel = stringResource(R.string.action_save),
-        onConfirm = { name ->
-            onSave(name)
-            onDismissSave()
-        },
-        onDismiss = onDismissSave,
-        placeholder = stringResource(R.string.preset_name_hint),
-        show = showSaveInput,
-    )
+    var mountSaveInput by remember { mutableStateOf(showSaveInput) }
+    if (showSaveInput) mountSaveInput = true
+    var mountClearAll by remember { mutableStateOf(showClearAllConfirm) }
+    if (showClearAllConfirm) mountClearAll = true
 
-    ConfirmDialog(
-        title = stringResource(R.string.preset_clear_all_title),
-        body = stringResource(R.string.preset_clear_all_confirm, presetsCount),
-        confirmLabel = stringResource(R.string.preset_clear_all),
-        destructive = true,
-        onConfirm = {
-            onClearAll()
-            onDismissClearAll()
-        },
-        onDismiss = onDismissClearAll,
-        show = showClearAllConfirm,
-    )
+    if (mountSaveInput) {
+        InputDialog(
+            title = stringResource(R.string.preset_save_title),
+            initialValue = "",
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { name ->
+                onSave(name)
+                onDismissSave()
+            },
+            onDismiss = onDismissSave,
+            placeholder = stringResource(R.string.preset_name_hint),
+            show = showSaveInput,
+            onDismissFinished = {
+                if (!showSaveInput) mountSaveInput = false
+            },
+        )
+    }
+
+    if (mountClearAll) {
+        ConfirmDialog(
+            title = stringResource(R.string.preset_clear_all_title),
+            body = stringResource(R.string.preset_clear_all_confirm, presetsCount),
+            confirmLabel = stringResource(R.string.preset_clear_all),
+            destructive = true,
+            onConfirm = {
+                onClearAll()
+                onDismissClearAll()
+            },
+            onDismiss = onDismissClearAll,
+            show = showClearAllConfirm,
+            onDismissFinished = {
+                if (!showClearAllConfirm) mountClearAll = false
+            },
+        )
+    }
 }
 
 @Composable
@@ -117,73 +132,110 @@ fun PresetDetailScreen(
     onDelete: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
+    var cachedPreset by remember { mutableStateOf(preset) }
+    if (preset != null) {
+        cachedPreset = preset
+    }
+    val displayPreset = preset ?: cachedPreset
+
     var showRenameDialog by remember { mutableStateOf(false) }
+    var mountRenameDialog by remember { mutableStateOf(false) }
     var showUpdateConfirm by remember { mutableStateOf(false) }
+    var mountUpdateConfirm by remember { mutableStateOf(false) }
     var showLoadConfirm by remember { mutableStateOf(false) }
+    var mountLoadConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var mountDeleteConfirm by remember { mutableStateOf(false) }
+
+    val listState = rememberLazyListState()
 
     ViperGlassScaffold(
-        title = preset?.name ?: stringResource(R.string.menu_presets),
+        title = displayPreset?.name ?: stringResource(R.string.menu_presets),
+        isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         actions = {
-            if (preset != null) {
+            if (displayPreset != null) {
                 ViperTopBarIconButton(
                     symbol = MiuixIcons.Symbol.Edit,
                     contentDescription = stringResource(R.string.action_rename),
-                    onClick = { showRenameDialog = true },
+                    onClick = {
+                        mountRenameDialog = true
+                        showRenameDialog = true
+                    },
                 )
             }
         },
         dialogs = {
-            if (preset != null) {
-                InputDialog(
-                    title = stringResource(R.string.preset_rename_title),
-                    initialValue = preset.name,
-                    confirmLabel = stringResource(R.string.action_rename),
-                    onConfirm = { name ->
-                        onRename(preset.id, name)
-                        showRenameDialog = false
-                    },
-                    onDismiss = { showRenameDialog = false },
-                    show = showRenameDialog,
-                )
+            val dialogPreset = displayPreset
+            if (dialogPreset != null) {
+                if (mountRenameDialog) {
+                    InputDialog(
+                        title = stringResource(R.string.preset_rename_title),
+                        initialValue = dialogPreset.name,
+                        confirmLabel = stringResource(R.string.action_rename),
+                        onConfirm = { name ->
+                            onRename(dialogPreset.id, name)
+                            showRenameDialog = false
+                        },
+                        onDismiss = { showRenameDialog = false },
+                        show = showRenameDialog,
+                        onDismissFinished = {
+                            if (!showRenameDialog) mountRenameDialog = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.preset_update_title),
-                    body = stringResource(R.string.preset_update_confirm, preset.name),
-                    confirmLabel = stringResource(R.string.action_update),
-                    onConfirm = {
-                        onUpdate(preset.id)
-                        showUpdateConfirm = false
-                    },
-                    onDismiss = { showUpdateConfirm = false },
-                    show = showUpdateConfirm,
-                )
+                if (mountUpdateConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.preset_update_title),
+                        body = stringResource(R.string.preset_update_confirm, dialogPreset.name),
+                        confirmLabel = stringResource(R.string.action_update),
+                        onConfirm = {
+                            onUpdate(dialogPreset.id)
+                            showUpdateConfirm = false
+                        },
+                        onDismiss = { showUpdateConfirm = false },
+                        show = showUpdateConfirm,
+                        onDismissFinished = {
+                            if (!showUpdateConfirm) mountUpdateConfirm = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.preset_load_title),
-                    body = stringResource(R.string.preset_load_confirm, preset.name),
-                    confirmLabel = stringResource(R.string.action_load),
-                    onConfirm = {
-                        showLoadConfirm = false
-                        onLoad(preset.id)
-                    },
-                    onDismiss = { showLoadConfirm = false },
-                    show = showLoadConfirm,
-                )
+                if (mountLoadConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.preset_load_title),
+                        body = stringResource(R.string.preset_load_confirm, dialogPreset.name),
+                        confirmLabel = stringResource(R.string.action_load),
+                        onConfirm = {
+                            showLoadConfirm = false
+                            onLoad(dialogPreset.id)
+                        },
+                        onDismiss = { showLoadConfirm = false },
+                        show = showLoadConfirm,
+                        onDismissFinished = {
+                            if (!showLoadConfirm) mountLoadConfirm = false
+                        },
+                    )
+                }
 
-                ConfirmDialog(
-                    title = stringResource(R.string.preset_delete_title),
-                    body = stringResource(R.string.preset_delete_confirm, preset.name),
-                    confirmLabel = stringResource(R.string.action_delete),
-                    destructive = true,
-                    onConfirm = {
-                        showDeleteConfirm = false
-                        onDelete(preset.id)
-                    },
-                    onDismiss = { showDeleteConfirm = false },
-                    show = showDeleteConfirm,
-                )
+                if (mountDeleteConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.preset_delete_title),
+                        body = stringResource(R.string.preset_delete_confirm, dialogPreset.name),
+                        confirmLabel = stringResource(R.string.action_delete),
+                        destructive = true,
+                        onConfirm = {
+                            showDeleteConfirm = false
+                            onDelete(dialogPreset.id)
+                        },
+                        onDismiss = { showDeleteConfirm = false },
+                        show = showDeleteConfirm,
+                        onDismissFinished = {
+                            if (!showDeleteConfirm) mountDeleteConfirm = false
+                        },
+                    )
+                }
             }
         },
     ) { paddingValues, scrollModifier ->
@@ -196,18 +248,29 @@ fun PresetDetailScreen(
             )
 
         LazyColumn(
+            state = listState,
             contentPadding = contentPadding,
+            overscrollEffect = null,
             modifier = scrollModifier,
         ) {
-            if (preset == null) {
+            if (displayPreset == null) {
                 centeredEmptyItem(R.string.preset_empty)
             } else {
                 item {
                     PresetDetailCard(
-                        preset = preset,
-                        onLoad = { showLoadConfirm = true },
-                        onUpdate = { showUpdateConfirm = true },
-                        onDelete = { showDeleteConfirm = true },
+                        preset = displayPreset,
+                        onLoad = {
+                            mountLoadConfirm = true
+                            showLoadConfirm = true
+                        },
+                        onUpdate = {
+                            mountUpdateConfirm = true
+                            showUpdateConfirm = true
+                        },
+                        onDelete = {
+                            mountDeleteConfirm = true
+                            showDeleteConfirm = true
+                        },
                     )
                 }
             }

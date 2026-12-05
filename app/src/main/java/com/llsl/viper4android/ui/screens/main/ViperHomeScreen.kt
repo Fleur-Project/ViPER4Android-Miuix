@@ -149,6 +149,7 @@ fun ViperHomeScreen(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
+    var mountDriverStatusDialog by remember { mutableStateOf(false) }
     var showSavePresetInput by remember { mutableStateOf(false) }
     var showClearAllPresetsConfirm by remember { mutableStateOf(false) }
 
@@ -266,7 +267,10 @@ fun ViperHomeScreen(
                             ViperTopBarIconButton(
                                 symbol = MiuixIcons.Symbol.Info,
                                 contentDescription = stringResource(R.string.menu_driver_status),
-                                onClick = { showDriverStatusDialog = true },
+                                onClick = {
+                                    mountDriverStatusDialog = true
+                                    showDriverStatusDialog = true
+                                },
                             )
                             if (debugMode) {
                                 ViperTopBarIconButton(
@@ -340,11 +344,16 @@ fun ViperHomeScreen(
             }
         },
         overlay = {
-            DriverStatusDialog(
-                driverStatus = driverStatus,
-                show = showDriverStatusDialog,
-                onDismiss = { showDriverStatusDialog = false },
-            )
+            if (mountDriverStatusDialog) {
+                DriverStatusDialog(
+                    driverStatus = driverStatus,
+                    show = showDriverStatusDialog,
+                    onDismiss = { showDriverStatusDialog = false },
+                    onDismissFinished = {
+                        if (!showDriverStatusDialog) mountDriverStatusDialog = false
+                    },
+                )
+            }
 
             PresetsTabDialogs(
                 presetsCount = presets.size,

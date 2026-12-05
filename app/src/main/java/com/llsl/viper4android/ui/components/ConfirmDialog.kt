@@ -19,6 +19,7 @@ fun ConfirmDialog(
     dismissLabel: String = stringResource(android.R.string.cancel),
     destructive: Boolean = false,
     show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -26,6 +27,7 @@ fun ConfirmDialog(
         backdrop = LocalViperBackdrop.current,
         title = title,
         summary = body,
+        onDismissFinished = onDismissFinished,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

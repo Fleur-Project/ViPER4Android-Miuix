@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ fun LabeledSlider(
     edit: SliderEdit? = null,
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
+    var mountEditDialog by remember { mutableStateOf(false) }
     val canEdit = enabled && edit != null
 
     Column(
@@ -85,8 +87,11 @@ fun LabeledSlider(
                         .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
                         .clickable(
                             role = Role.Button,
-                            onClickLabel = label,
-                        ) { showEditDialog = true }
+                            onClickLabel = stringResource(R.string.action_edit_value, label),
+                        ) {
+                            mountEditDialog = true
+                            showEditDialog = true
+                        }
                 } else {
                     Modifier
                 }.padding(horizontal = UiDimens.Medium, vertical = UiDimens.XSmall)
@@ -116,12 +121,15 @@ fun LabeledSlider(
         )
     }
 
-    if (edit != null) {
+    if (edit != null && mountEditDialog) {
         NumberInputDialog(
             label = label,
             edit = edit,
             show = showEditDialog,
             onDismiss = { showEditDialog = false },
+            onDismissFinished = {
+                if (!showEditDialog) mountEditDialog = false
+            },
         )
     }
 }
@@ -132,6 +140,7 @@ fun NumberInputDialog(
     edit: SliderEdit,
     onDismiss: () -> Unit,
     show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val min = edit.displayRange.start
     val max = edit.displayRange.endInclusive
@@ -145,16 +154,17 @@ fun NumberInputDialog(
 
     val initialText = fmt(edit.displayValue)
     val state = remember { TextFieldState(initialText) }
+    val latestInitialText by rememberUpdatedState(initialText)
 
-    LaunchedEffect(show, initialText) {
+    LaunchedEffect(show) {
         if (show) {
-            state.setTextAndPlaceCursorAtEnd(initialText)
+            state.setTextAndPlaceCursorAtEnd(latestInitialText)
         }
     }
 
     val text = state.text.toString()
-    val parsed = text.trim().toDoubleOrNull()
-    val isValid = parsed != null
+    val parsed = text.trim().replace(',', '.').toDoubleOrNull()
+    val isValid = parsed != null && parsed.isFinite()
 
     val rangeHint =
         if (edit.unit.isNotEmpty()) {
@@ -167,12 +177,19 @@ fun NumberInputDialog(
         } else {
             stringResource(R.string.dialog_value_range, fmt(min), fmt(max))
         }
+    val statusHint =
+        if (isValid) {
+            rangeHint
+        } else {
+            "${stringResource(R.string.dialog_invalid_number)} ($rangeHint)"
+        }
 
     GlassDialog(
         onDismissRequest = onDismiss,
         show = show,
         backdrop = LocalViperBackdrop.current,
         title = label,
+        onDismissFinished = onDismissFinished,
     ) {
         Column {
             GlassTextField(
@@ -185,7 +202,7 @@ fun NumberInputDialog(
             )
             Spacer(modifier = Modifier.height(UiDimens.Medium))
             Text(
-                text = rangeHint,
+                text = statusHint,
                 style = MiuixTheme.textStyles.footnote1,
                 color =
                     if (isValid) {

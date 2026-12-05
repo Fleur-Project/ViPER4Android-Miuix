@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.settings
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +28,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
@@ -35,6 +36,7 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -51,6 +53,7 @@ fun UpdateDialog(
     onViewOnGithub: () -> Unit,
     onDismiss: () -> Unit,
     show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val bodyColor = MiuixTheme.colorScheme.onSurface
     val headingColor = MiuixTheme.colorScheme.primary
@@ -66,6 +69,7 @@ fun UpdateDialog(
             stringResource(
                 if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title,
             ),
+        onDismissFinished = onDismissFinished,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -84,18 +88,20 @@ fun UpdateDialog(
                 modifier = Modifier.padding(bottom = UiDimens.Medium),
             )
             if (blocks.isNotEmpty()) {
-                DialogCard {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = UiDimens.ReleaseNotesHeight)
-                                .overScrollVertical()
-                                .verticalScroll(rememberScrollState())
-                                .padding(UiDimens.XLarge),
-                    ) {
-                        blocks.forEach { block ->
-                            BlockView(block, bodyColor, headingColor, codeColor, semanticColors)
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = UiDimens.ReleaseNotesHeight)
+                                    .overScrollVertical()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(UiDimens.XLarge),
+                        ) {
+                            blocks.forEach { block ->
+                                BlockView(block, bodyColor, headingColor, codeColor, semanticColors)
+                            }
                         }
                     }
                 }
@@ -189,7 +195,10 @@ private fun BlockView(
         }
 
         is MdBlock.Bullet -> {
-            Row(modifier = Modifier.padding(start = UiDimens.XSmall, top = UiDimens.Hairline)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
+                modifier = Modifier.padding(start = UiDimens.XSmall, top = UiDimens.Hairline),
+            ) {
                 Text(text = block.marker, color = bodyColor, style = MiuixTheme.textStyles.body2)
                 MdText(
                     text = block.text,

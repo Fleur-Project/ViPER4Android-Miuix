@@ -11,7 +11,9 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -29,12 +31,14 @@ fun InputDialog(
     body: String? = null,
     placeholder: String = "",
     show: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val state = remember { TextFieldState(initialValue) }
+    val latestInitialValue by rememberUpdatedState(initialValue)
 
-    LaunchedEffect(show, initialValue) {
+    LaunchedEffect(show) {
         if (show) {
-            state.setTextAndPlaceCursorAtEnd(initialValue)
+            state.setTextAndPlaceCursorAtEnd(latestInitialValue)
         }
     }
 
@@ -46,6 +50,7 @@ fun InputDialog(
         backdrop = LocalViperBackdrop.current,
         title = title,
         summary = body,
+        onDismissFinished = onDismissFinished,
     ) {
         Column {
             GlassTextField(

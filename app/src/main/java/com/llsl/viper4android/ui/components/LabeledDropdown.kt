@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,18 +27,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
-import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -54,6 +54,7 @@ fun LabeledDropdown(
     isOptionDeletable: (Int, String) -> Boolean = { _, _ -> onDeleteOption != null },
 ) {
     var showSheet by remember { mutableStateOf(false) }
+    var sheetMounted by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val selectedIndex = options.indexOf(selectedValue)
 
@@ -92,110 +93,124 @@ fun LabeledDropdown(
                     )
                     Spacer(modifier = Modifier.width(UiDimens.Compact))
                 }
-                Symbol(
-                    symbol = MiuixIcons.Symbol.ChevronForward,
-                    contentDescription = null,
-                    weight = SymbolWeights.Medium,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    modifier = Modifier.size(UiDimens.IconSmall),
-                )
+                DropdownArrowEndAction(actionColor = MiuixTheme.colorScheme.onSurfaceVariantActions)
             },
             insideMargin = PaddingValues(horizontal = UiDimens.None, vertical = UiDimens.Large),
-            onClick = { if (enabled) showSheet = true },
+            onClick = {
+                if (enabled) {
+                    sheetMounted = true
+                    showSheet = true
+                }
+            },
             enabled = enabled,
             modifier = modifier,
         )
 
-        GlassBottomSheet(
-            onDismissRequest = { showSheet = false },
-            show = showSheet,
-            backdrop = backdrop,
-            title = label,
-        ) { sheetPadding ->
-            if (options.isEmpty()) {
-                DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
-            } else {
-                Card(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
-                ) {
-                    LazyColumn(
+        if (sheetMounted) {
+            GlassBottomSheet(
+                onDismissRequest = { showSheet = false },
+                show = showSheet,
+                backdrop = backdrop,
+                title = label,
+                onDismissFinished = {
+                    if (!showSheet) sheetMounted = false
+                },
+            ) { sheetPadding ->
+                if (options.isEmpty()) {
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = UiDimens.DialogListMaxHeight)
-                                .overScrollVertical(),
+                                .navigationBarsPadding()
+                                .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
                     ) {
-                        itemsIndexed(options) { index, option ->
-                            val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
-                            val isSelected = index == selectedIndex || option == selectedValue
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            role = Role.Button,
-                                            onClick = {
-                                                onOptionSelected(index, option)
-                                                showSheet = false
-                                            },
-                                            onLongClick =
-                                                if (canDelete) {
-                                                    {
-                                                        deleteTarget = index to option
-                                                        showSheet = false
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                        ),
-                            ) {
-                                BasicComponent(
-                                    title = option,
-                                    titleColor =
-                                        BasicComponentDefaults.titleColor(
-                                            color =
-                                                if (isSelected) {
-                                                    MiuixTheme.colorScheme.primary
-                                                } else {
-                                                    MiuixTheme.colorScheme.onSurface
-                                                },
-                                        ),
-                                    endActions = {
-                                        if (isSelected) {
-                                            RadioButton(
-                                                selected = true,
+                        DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
+                    }
+                } else {
+                    GlassCard(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
+                    ) {
+                        LazyColumn(
+                            overscrollEffect = null,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = UiDimens.DialogListMaxHeight)
+                                    .overScrollVertical(),
+                        ) {
+                            itemsIndexed(options, key = { index, option -> "$index:$option" }) { index, option ->
+                                val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
+                                val isSelected = index == selectedIndex || option == selectedValue
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                role = Role.Button,
                                                 onClick = {
                                                     onOptionSelected(index, option)
                                                     showSheet = false
                                                 },
-                                            )
-                                        }
-                                        if (canDelete) {
-                                            Spacer(modifier = Modifier.width(UiDimens.Medium))
-                                            IconButton(
-                                                onClick = {
-                                                    deleteTarget = index to option
-                                                    showSheet = false
-                                                },
-                                            ) {
-                                                Symbol(
-                                                    symbol = MiuixIcons.Symbol.Delete,
-                                                    contentDescription = stringResource(R.string.action_delete),
-                                                    tint = MiuixTheme.colorScheme.error,
-                                                    modifier = Modifier.size(UiDimens.IconMedium),
+                                                onLongClick =
+                                                    if (canDelete) {
+                                                        {
+                                                            deleteTarget = index to option
+                                                            showSheet = false
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                            ),
+                                ) {
+                                    BasicComponent(
+                                        title = option,
+                                        titleColor =
+                                            BasicComponentDefaults.titleColor(
+                                                color =
+                                                    if (isSelected) {
+                                                        MiuixTheme.colorScheme.primary
+                                                    } else {
+                                                        MiuixTheme.colorScheme.onSurface
+                                                    },
+                                            ),
+                                        endActions = {
+                                            if (isSelected) {
+                                                RadioButton(
+                                                    selected = true,
+                                                    onClick = {
+                                                        onOptionSelected(index, option)
+                                                        showSheet = false
+                                                    },
                                                 )
                                             }
-                                        }
-                                    },
-                                )
-                            }
-                            if (index < options.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = UiDimens.Standard),
-                                )
+                                            if (canDelete) {
+                                                Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                                IconButton(
+                                                    onClick = {
+                                                        deleteTarget = index to option
+                                                        showSheet = false
+                                                    },
+                                                ) {
+                                                    Symbol(
+                                                        symbol = MiuixIcons.Symbol.Delete,
+                                                        contentDescription = stringResource(R.string.action_delete),
+                                                        tint = MiuixTheme.colorScheme.error,
+                                                        modifier = Modifier.size(UiDimens.IconMedium),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                                if (index < options.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = UiDimens.Standard),
+                                    )
+                                }
                             }
                         }
                     }
@@ -221,6 +236,9 @@ fun LabeledDropdown(
             },
             onDismiss = { deleteTarget = null },
             show = deleteTarget != null,
+            onDismissFinished = {
+                if (deleteTarget == null) lastDeleteTarget = null
+            },
         )
     }
 }

@@ -81,6 +81,9 @@ fun SettingsUpdateDialogs(
             },
             onDismiss = onDismissUpdate,
             show = updateState.release != null,
+            onDismissFinished = {
+                if (updateState.release == null) lastRelease = null
+            },
         )
     }
 }
