@@ -260,21 +260,17 @@
     <!-- Per-App Filter -->
     <string name="settings_per_app_filter">分应用音频过滤</string>
     <string name="settings_per_app_filter_desc">配置应用排除或包含规则</string>
-    <string name="settings_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
-    <string name="settings_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
+    <string name="per_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
+    <string name="per_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
+    <string name="per_app_filter_title">分应用音频过滤</string>
     <string name="filter_mode_exclude">排除</string>
     <string name="filter_mode_include">包含</string>
     <string name="filter_mode_exclude_desc">除下方勾选的应用外，音频效果将应用于所有应用。</string>
     <string name="filter_mode_include_desc">音频效果仅应用于下方勾选的应用。</string>
-    <string name="included_apps_title">包含的应用</string>
-    <string name="per_app_filter_title">分应用音频过滤</string>
-
-    <!-- Excluded Apps -->
-    <string name="excluded_apps_title">排除的应用</string>
-    <string name="excluded_apps_search">搜索应用</string>
+    <string name="per_app_filter_search">搜索应用</string>
     <string name="excluded_apps_empty">未找到匹配的应用</string>
-    <string name="excluded_apps_loading">正在加载应用\u2026</string>
-    <string name="excluded_apps_show_system">显示系统应用</string>
+    <string name="per_app_filter_loading">正在加载应用\u2026</string>
+    <string name="per_app_filter_show_system">显示系统应用</string>
 
     <!-- Update -->
     <string name="update_checking">正在检查更新\u2026</string>

@@ -136,7 +136,7 @@ fun AppFilterScreen(
             item {
                 TextField(
                     state = queryState,
-                    label = stringResource(R.string.excluded_apps_search),
+                    label = stringResource(R.string.per_app_filter_search),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     leadingIcon = {
@@ -182,7 +182,7 @@ fun AppFilterScreen(
                     ) {
                         InfiniteProgressIndicator()
                         Text(
-                            text = stringResource(R.string.excluded_apps_loading),
+                            text = stringResource(R.string.per_app_filter_loading),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -207,7 +207,7 @@ fun AppFilterScreen(
                 item {
                     DialogCard {
                         ToggleRow(
-                            label = stringResource(R.string.excluded_apps_show_system),
+                            label = stringResource(R.string.per_app_filter_show_system),
                             checked = showSystemApps,
                             onCheckedChange = { showSystemApps = it },
                         )
