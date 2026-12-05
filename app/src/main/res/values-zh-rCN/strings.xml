@@ -103,6 +103,11 @@
     <string name="action_add_band">添加频段</string>
     <string name="action_delete_band">删除频段</string>
 
+    <!-- Effect header states -->
+    <string name="state_expanded">已展开</string>
+    <string name="state_collapsed">已收起</string>
+    <string name="effect_help_long_press">显示帮助</string>
+
     <!-- Convolver -->
     <string name="section_convolver">脉冲卷积器</string>
     <string name="label_convolver_kernel">样本文件</string>

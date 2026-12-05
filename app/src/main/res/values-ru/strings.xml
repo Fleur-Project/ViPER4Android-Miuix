@@ -103,6 +103,11 @@
     <string name="action_add_band">Добавить полосу</string>
     <string name="action_delete_band">Удалить полосу</string>
 
+    <!-- Effect header states -->
+    <string name="state_expanded">Развёрнуто</string>
+    <string name="state_collapsed">Свёрнуто</string>
+    <string name="effect_help_long_press">Показать справку</string>
+
     <!-- Convolver -->
     <string name="section_convolver">Конвольвер</string>
     <string name="label_convolver_kernel">Файл импульса</string>

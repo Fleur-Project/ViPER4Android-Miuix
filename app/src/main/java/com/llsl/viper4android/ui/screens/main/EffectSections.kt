@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
@@ -140,6 +142,9 @@ fun EffectSection(
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
     var mountHelpDialog by remember { mutableStateOf(false) }
+    val expandedLabel = stringResource(R.string.state_expanded)
+    val collapsedLabel = stringResource(R.string.state_collapsed)
+    val helpLabel = stringResource(R.string.effect_help_long_press)
     val haptic = LocalHapticFeedback.current
     val chevronRotationState =
         animateFloatAsState(
@@ -163,6 +168,11 @@ fun EffectSection(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .semantics {
+                            if (!toggleOnly) {
+                                stateDescription = if (expanded) expandedLabel else collapsedLabel
+                            }
+                        }
                         .combinedClickable(
                             role = if (toggleOnly) Role.Switch else Role.Button,
                             onClick =
@@ -171,6 +181,7 @@ fun EffectSection(
                                 } else {
                                     { expanded = !expanded }
                                 },
+                            onLongClickLabel = helpLabel,
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 mountHelpDialog = true

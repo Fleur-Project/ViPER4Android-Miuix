@@ -103,6 +103,11 @@
     <string name="action_add_band">Add Band</string>
     <string name="action_delete_band">Delete Band</string>
 
+    <!-- Effect header states -->
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="effect_help_long_press">Show help</string>
+
     <!-- Convolver -->
     <string name="section_convolver">Convolver</string>
     <string name="label_convolver_kernel">Kernel File</string>
