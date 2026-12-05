@@ -46,7 +46,6 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -486,47 +485,5 @@ fun EqEditorContent(
             },
             onDismiss = { deletePresetId = null },
         )
-    }
-}
-
-@Composable
-fun EqEditDialog(
-    bands: List<Float>,
-    onBandsChange: (List<Double>) -> Unit,
-    presetId: Long?,
-    presets: List<EqPreset>,
-    onPresetSelect: (Long) -> Unit,
-    onPresetAdd: (String) -> Unit,
-    onPresetDelete: (Long) -> Unit,
-    onReset: () -> Unit,
-    onDismiss: () -> Unit,
-    bandCount: Int = 10,
-) {
-    OverlayDialog(
-        show = true,
-        title = stringResource(R.string.section_equalizer),
-        onDismissRequest = onDismiss,
-    ) {
-        Column {
-            EqEditorContent(
-                bands = bands,
-                onBandsChange = onBandsChange,
-                presetId = presetId,
-                presets = presets,
-                onPresetSelect = onPresetSelect,
-                onPresetAdd = onPresetAdd,
-                onPresetDelete = onPresetDelete,
-                onReset = onReset,
-                bandCount = bandCount,
-                scrollableBands = true,
-            )
-            Spacer(modifier = Modifier.height(UiDimens.Standard))
-            TextButton(
-                text = stringResource(android.R.string.ok),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
     }
 }
