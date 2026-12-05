@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import javax.inject.Inject
@@ -46,17 +47,41 @@ class UpdateChecker
     ) {
         companion object {
             private const val TAG = "UpdateChecker"
-            private const val OWNER = "likelikeslike"
-            private const val REPO = "ViPER4Android"
-            private const val LATEST_RELEASE_URL =
-                "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
+            private const val OWNER = "Fleur-Project"
+            private const val REPO = "ViPER4Android-Miuix"
+            private const val RELEASES_URL =
+                "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=100"
+            private val RC_PATTERN = Regex("(?i)rc[.\\-_]?(\\d+)")
         }
 
-        suspend fun check(currentVersion: String): UpdateResult =
+        private data class GitHubRelease(
+            val info: ReleaseInfo,
+            val draft: Boolean,
+            val prerelease: Boolean,
+        )
+
+        private data class ParsedVersion(
+            val numbers: List<Int>,
+            val rc: Int?,
+        )
+
+        suspend fun check(
+            currentVersion: String,
+            includePrerelease: Boolean,
+        ): UpdateResult =
             withContext(Dispatchers.IO) {
                 try {
-                    val json = fetchLatestRelease()
-                    val release = parseRelease(json)
+                    val release =
+                        fetchReleases()
+                            .filter { !it.draft && it.info.tagName.isNotBlank() }
+                            .filter { includePrerelease || !it.prerelease }
+                            .maxWithOrNull { a, b ->
+                                compareVersions(
+                                    parseVersion(a.info.tagName),
+                                    parseVersion(b.info.tagName),
+                                )
+                            }?.info
+                            ?: return@withContext UpdateResult.Error("No matching releases found")
                     if (isNewer(currentVersion, release.tagName)) {
                         UpdateResult.Available(release)
                     } else {
@@ -68,23 +93,34 @@ class UpdateChecker
                 }
             }
 
-        private fun fetchLatestRelease(): String {
+        private fun fetchReleases(): List<GitHubRelease> {
             val request =
                 Request
                     .Builder()
-                    .url(LATEST_RELEASE_URL)
+                    .url(RELEASES_URL)
                     .header("Accept", "application/vnd.github+json")
                     .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw IllegalStateException("HTTP ${response.code}")
                 }
-                return response.body.string()
+                val array = JSONArray(response.body.string())
+                return buildList {
+                    for (i in 0 until array.length()) {
+                        val obj = array.getJSONObject(i)
+                        add(
+                            GitHubRelease(
+                                info = parseRelease(obj),
+                                draft = obj.optBoolean("draft", false),
+                                prerelease = obj.optBoolean("prerelease", false),
+                            ),
+                        )
+                    }
+                }
             }
         }
 
-        private fun parseRelease(raw: String): ReleaseInfo {
-            val obj = JSONObject(raw)
+        private fun parseRelease(obj: JSONObject): ReleaseInfo {
             val assets = obj.optJSONArray("assets")
             var apkUrl: String? = null
             var apkName: String? = null
@@ -112,26 +148,47 @@ class UpdateChecker
         internal fun isNewer(
             current: String,
             latest: String,
-        ): Boolean {
-            val cur = parseVersion(current)
-            val lat = parseVersion(latest)
-            val size = maxOf(cur.size, lat.size)
+        ): Boolean = compareVersions(parseVersion(current), parseVersion(latest)) < 0
+
+        private fun compareVersions(
+            a: ParsedVersion,
+            b: ParsedVersion,
+        ): Int {
+            val size = maxOf(a.numbers.size, b.numbers.size)
             for (i in 0 until size) {
-                val c = cur.getOrElse(i) { 0 }
-                val l = lat.getOrElse(i) { 0 }
-                if (l != c) return l > c
+                val diff = a.numbers.getOrElse(i) { 0 } - b.numbers.getOrElse(i) { 0 }
+                if (diff != 0) return diff
             }
-            return false
+            // A stable release outranks RCs of the same version.
+            return when {
+                a.rc == null && b.rc == null -> 0
+                a.rc == null -> 1
+                b.rc == null -> -1
+                else -> a.rc.compareTo(b.rc)
+            }
         }
 
-        private fun parseVersion(v: String): List<Int> =
-            v
-                .trim()
-                .removePrefix("v")
-                .removePrefix("V")
-                .substringBefore('-')
-                .split(".")
-                .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+        private fun parseVersion(v: String): ParsedVersion {
+            val cleaned = v.trim().removePrefix("v").removePrefix("V")
+            val numbers =
+                cleaned
+                    .substringBefore('-')
+                    .split(".")
+                    .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+            val suffix = cleaned.substringAfter('-', missingDelimiterValue = "")
+            val rc =
+                if (suffix.isEmpty()) {
+                    null
+                } else {
+                    RC_PATTERN
+                        .find(suffix)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                        ?.toIntOrNull()
+                        ?: 0
+                }
+            return ParsedVersion(numbers, rc)
+        }
 
         suspend fun download(
             release: ReleaseInfo,

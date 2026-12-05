@@ -260,6 +260,8 @@
     <string name="settings_driver_version">驱动版本</string>
     <string name="settings_driver_arch">驱动架构</string>
     <string name="settings_app_version">应用版本</string>
+    <string name="settings_include_rc_updates">包含候选版本</string>
+    <string name="settings_include_rc_updates_desc">允许 RC 和预发布更新</string>
     <string name="import_success">导入成功</string>
     <string name="import_failed">导入失败</string>
 

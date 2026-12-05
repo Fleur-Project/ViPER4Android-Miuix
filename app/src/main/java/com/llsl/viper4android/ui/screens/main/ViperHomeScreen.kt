@@ -572,6 +572,7 @@ private fun SettingsPage(
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+    val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
 
     val importSuccessStr = stringResource(R.string.import_success)
     val importFailedStr = stringResource(R.string.import_failed)
@@ -625,6 +626,7 @@ private fun SettingsPage(
         debugModeEnabled = debugMode,
         driverStatus = driverStatus,
         appVersionName = appVersionName,
+        includeRcUpdates = includeRcUpdates,
         contentPadding = contentPadding,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
@@ -642,6 +644,7 @@ private fun SettingsPage(
         onDebugUnlocked = viewModel::enableDebugMode,
         onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
         onCheckUpdate = { viewModel.checkForUpdate() },
+        onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,
         listState = listState,
         modifier = modifier,
     )

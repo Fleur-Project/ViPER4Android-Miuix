@@ -29,6 +29,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEB
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
@@ -159,6 +160,9 @@ class MainViewModel
             field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
         val debugModeEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+        val includeRcUpdates: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
         val excludedApps: StateFlow<Set<String>>
@@ -379,10 +383,22 @@ class MainViewModel
             )
         }
 
+        private fun currentVersionName(): String =
+            try {
+                val app = getApplication<Application>()
+                app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+
+        private fun isRcBuild(): Boolean = currentVersionName().contains("-rc.", ignoreCase = true)
+
         private suspend fun loadSettingsPreferences() {
             autoStartEnabled.value = repository.getBooleanPreference(PREF_AUTO_START, false).first()
             globalModeEnabled.value = repository.getBooleanPreference(PREF_GLOBAL_MODE, false).first()
             debugModeEnabled.value = repository.getBooleanPreference(PREF_DEBUG_MODE, false).first()
+            includeRcUpdates.value =
+                repository.getBooleanPreference(PREF_INCLUDE_RC_UPDATES, isRcBuild()).first()
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -1042,16 +1058,10 @@ class MainViewModel
         }
 
         fun checkForUpdate() {
-            val current =
-                try {
-                    val app = getApplication<Application>()
-                    app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
-                } catch (_: Exception) {
-                    ""
-                }
+            val current = currentVersionName()
             updateState.value = UpdateState(checking = true)
             viewModelScope.launch {
-                when (val result = updateChecker.check(current)) {
+                when (val result = updateChecker.check(current, includeRcUpdates.value)) {
                     is UpdateResult.Available -> {
                         updateState.value = UpdateState(release = result.release)
                     }
@@ -1583,6 +1593,11 @@ class MainViewModel
             globalModeEnabled.value = enabled
             viewModelScope.launch { repository.setBooleanPreference(PREF_GLOBAL_MODE, enabled) }
             viperService?.setGlobalMode(enabled)
+        }
+
+        fun toggleIncludeRcUpdates(enabled: Boolean) {
+            includeRcUpdates.value = enabled
+            viewModelScope.launch { repository.setBooleanPreference(PREF_INCLUDE_RC_UPDATES, enabled) }
         }
 
         fun setAppExcluded(

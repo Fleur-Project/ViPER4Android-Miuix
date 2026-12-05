@@ -99,6 +99,7 @@ fun SettingsTabContent(
     debugModeEnabled: Boolean,
     driverStatus: DriverStatus,
     appVersionName: String,
+    includeRcUpdates: Boolean,
     contentPadding: PaddingValues,
     onAutoStartChanged: (Boolean) -> Unit,
     onGlobalModeChanged: (Boolean) -> Unit,
@@ -108,6 +109,7 @@ fun SettingsTabContent(
     onDebugUnlocked: () -> Unit,
     onImportVdc: () -> Unit,
     onCheckUpdate: () -> Unit,
+    onIncludeRcUpdatesChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -213,6 +215,13 @@ fun SettingsTabContent(
                         statusLabel = stringResource(R.string.status_active),
                     )
                 }
+                RowDivider()
+                ToggleRow(
+                    label = stringResource(R.string.settings_include_rc_updates),
+                    subtitle = stringResource(R.string.settings_include_rc_updates_desc),
+                    checked = includeRcUpdates,
+                    onCheckedChange = onIncludeRcUpdatesChanged,
+                )
                 RowDivider()
                 InfoRow(
                     label = stringResource(R.string.settings_app_version),
