@@ -15,6 +15,7 @@
     <string name="menu_presets">预设</string>
     <string name="menu_settings">设置</string>
     <string name="menu_devices">设备</string>
+    <string name="menu_more">更多选项</string>
 
     <!-- Common -->
     <string name="label_max_gain">最大增益</string>
@@ -256,9 +257,22 @@
     <string name="import_success">导入成功</string>
     <string name="import_failed">导入失败</string>
 
+    <!-- Per-App Filter -->
+    <string name="settings_per_app_filter">分应用音频过滤</string>
+    <string name="settings_per_app_filter_desc">配置应用排除或包含规则</string>
+    <string name="settings_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
+    <string name="settings_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
+    <string name="filter_mode_exclude">排除</string>
+    <string name="filter_mode_include">包含</string>
+    <string name="filter_mode_exclude_desc">除下方勾选的应用外，音频效果将应用于所有应用。</string>
+    <string name="filter_mode_include_desc">音频效果仅应用于下方勾选的应用。</string>
+    <string name="included_apps_title">包含的应用</string>
+    <string name="per_app_filter_title">分应用音频过滤</string>
+
     <!-- Excluded Apps -->
     <string name="excluded_apps_title">排除的应用</string>
     <string name="excluded_apps_search">搜索应用</string>
+    <string name="excluded_apps_empty">未找到匹配的应用</string>
     <string name="excluded_apps_loading">正在加载应用\u2026</string>
     <string name="excluded_apps_show_system">显示系统应用</string>
 

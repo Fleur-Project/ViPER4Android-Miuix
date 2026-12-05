@@ -15,6 +15,7 @@
     <string name="menu_presets">Профили</string>
     <string name="menu_settings">Настройки</string>
     <string name="menu_devices">Устройства</string>
+    <string name="menu_more">Ещё</string>
 
     <!-- Common -->
     <string name="label_max_gain">Максимальное усиление</string>
@@ -256,9 +257,22 @@
     <string name="import_success">Импортирование выполнено</string>
     <string name="import_failed">Импортирование неудачно</string>
 
+    <!-- Per-App Filter -->
+    <string name="settings_per_app_filter">Фильтр по приложениям</string>
+    <string name="settings_per_app_filter_desc">Настройка исключения или включения приложений</string>
+    <string name="settings_app_filter_exclude_summary">Исключение · %1$d выбрано</string>
+    <string name="settings_app_filter_include_summary">Включение · %1$d выбрано</string>
+    <string name="filter_mode_exclude">Исключение</string>
+    <string name="filter_mode_include">Включение</string>
+    <string name="filter_mode_exclude_desc">Эффекты применяются ко всем приложениям, кроме отмеченных ниже.</string>
+    <string name="filter_mode_include_desc">Эффекты применяются ТОЛЬКО к отмеченным ниже приложениям.</string>
+    <string name="included_apps_title">Включённые приложения</string>
+    <string name="per_app_filter_title">Фильтр по приложениям</string>
+
     <!-- Excluded Apps -->
     <string name="excluded_apps_title">Исключенные приложения</string>
     <string name="excluded_apps_search">Поиск приложений</string>
+    <string name="excluded_apps_empty">Подходящие приложения не найдены</string>
     <string name="excluded_apps_loading">Загрузка приложений\u2026</string>
     <string name="excluded_apps_show_system">Показывать системные приложения</string>
 

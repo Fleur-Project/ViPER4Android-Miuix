@@ -15,6 +15,7 @@
     <string name="menu_presets">Presets</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_devices">Devices</string>
+    <string name="menu_more">More options</string>
 
     <!-- Common -->
     <string name="label_max_gain">Max Gain</string>
@@ -271,6 +272,7 @@
     <!-- Excluded Apps -->
     <string name="excluded_apps_title">Excluded Apps</string>
     <string name="excluded_apps_search">Search apps</string>
+    <string name="excluded_apps_empty">No matching apps found</string>
     <string name="excluded_apps_loading">Loading apps\u2026</string>
     <string name="excluded_apps_show_system">Show system apps</string>
 
