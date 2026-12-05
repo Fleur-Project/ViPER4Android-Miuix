@@ -1,11 +1,15 @@
 package com.llsl.viper4android.ui.screens.settings
 
+import android.content.Context
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +47,8 @@ import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.screens.main.InstalledAppInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -55,9 +62,32 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private object AppIconCache {
+    private val entries = LruCache<String, ImageBitmap>(96)
+
+    suspend fun load(
+        context: Context,
+        packageName: String,
+    ): ImageBitmap? {
+        entries.get(packageName)?.let { return it }
+        val icon =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.packageManager
+                        .getApplicationIcon(packageName)
+                        .toBitmap()
+                        .asImageBitmap()
+                }.getOrNull()
+            }
+        if (icon != null) entries.put(packageName, icon)
+        return icon
+    }
+}
 
 @Composable
 fun AppFilterScreen(
@@ -309,34 +339,34 @@ private fun AppRow(
     onToggle: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val iconBitmap: ImageBitmap? =
-        remember(app.packageName) {
-            try {
-                context.packageManager
-                    .getApplicationIcon(app.packageName)
-                    .toBitmap()
-                    .asImageBitmap()
-            } catch (_: Exception) {
-                null
-            }
-        }
+    val iconBitmap by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
+        value = AppIconCache.load(context, app.packageName)
+    }
 
     CheckboxPreference(
         title = app.label,
         summary = app.packageName,
         checked = checked,
         onCheckedChange = onToggle,
-        startAction =
-            if (iconBitmap != null) {
-                {
+        startAction = {
+            Box(
+                modifier =
+                    Modifier
+                        .size(UiDimens.AppIcon)
+                        .squircleSurface(
+                            color = MiuixTheme.colorScheme.surfaceVariant,
+                            cornerRadius = UiDimens.Small,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                iconBitmap?.let {
                     Image(
-                        bitmap = iconBitmap,
+                        bitmap = it,
                         contentDescription = null,
-                        modifier = Modifier.size(UiDimens.AppIcon),
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
-            } else {
-                null
-            },
+            }
+        },
     )
 }
