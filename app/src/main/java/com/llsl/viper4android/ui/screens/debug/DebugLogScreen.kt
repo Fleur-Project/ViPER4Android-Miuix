@@ -32,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +54,12 @@ import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
@@ -70,6 +73,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private enum class LogSourceFilter { ALL, APP, DRIVER }
 
@@ -83,6 +87,7 @@ fun DebugLogScreen(
     val context = LocalContext.current
     val state = remember { DebugLogState() }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var sourceFilter by remember { mutableStateOf(LogSourceFilter.ALL) }
     var levelFilter by remember { mutableStateOf(LogLevelFilter.ALL) }
     val searchState = rememberTextFieldState()
@@ -108,9 +113,17 @@ fun DebugLogScreen(
         }
     }
 
+    val isAtBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            last == null || last.index >= info.totalItemsCount - 1
+        }
+    }
+
     val lastEntryId = filteredEntries.lastOrNull()?.id
     LaunchedEffect(lastEntryId) {
-        if (filteredEntries.isNotEmpty()) {
+        if (lastEntryId != null && isAtBottom) {
             listState.animateScrollToItem(filteredEntries.size)
         }
     }
@@ -149,6 +162,25 @@ fun DebugLogScreen(
                         onClick = onDisableDebug,
                         tint = MiuixTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (!isAtBottom && filteredEntries.isNotEmpty()) {
+                FloatingActionButton(
+                    onClick = {
+                        scope.launch {
+                            listState.animateScrollToItem(filteredEntries.size)
+                        }
+                    },
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.ArrowDown,
+                        contentDescription = stringResource(R.string.debug_jump_to_latest),
+                        weight = SymbolWeights.Regular,
+                        tint = MiuixTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(UiDimens.IconMedium),
                     )
                 }
             }

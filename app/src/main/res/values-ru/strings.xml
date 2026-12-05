@@ -329,6 +329,7 @@
     <string name="debug_export_action">Экспортировать</string>
     <string name="debug_export_done">Логи экспортированы в %1$s</string>
     <string name="debug_export_failed">Сбой экспорта</string>
+    <string name="debug_jump_to_latest">Перейти к последним</string>
 
 
     <!-- Debug filters -->

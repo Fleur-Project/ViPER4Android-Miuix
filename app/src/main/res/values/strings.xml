@@ -329,6 +329,7 @@
     <string name="debug_export_action">Export</string>
     <string name="debug_export_done">Logs exported to %1$s</string>
     <string name="debug_export_failed">Export failed</string>
+    <string name="debug_jump_to_latest">Jump to latest</string>
 
     <!-- Debug filters -->
     <string name="debug_filter_all">All</string>
