@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,9 +86,13 @@ fun PresetsTabDialogs(
     onDismissClearAll: () -> Unit,
 ) {
     var mountSaveInput by remember { mutableStateOf(showSaveInput) }
-    if (showSaveInput) mountSaveInput = true
+    LaunchedEffect(showSaveInput) {
+        if (showSaveInput) mountSaveInput = true
+    }
     var mountClearAll by remember { mutableStateOf(showClearAllConfirm) }
-    if (showClearAllConfirm) mountClearAll = true
+    LaunchedEffect(showClearAllConfirm) {
+        if (showClearAllConfirm) mountClearAll = true
+    }
 
     if (mountSaveInput) {
         InputDialog(
@@ -136,8 +141,8 @@ fun PresetDetailScreen(
     onBack: () -> Unit,
 ) {
     var cachedPreset by remember { mutableStateOf(preset) }
-    if (preset != null) {
-        cachedPreset = preset
+    LaunchedEffect(preset) {
+        if (preset != null) cachedPreset = preset
     }
     val displayPreset = preset ?: cachedPreset
 

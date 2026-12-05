@@ -502,8 +502,8 @@ fun EqEditorContent(
     }
 
     var lastDeletePresetId by remember { mutableStateOf<Long?>(null) }
-    if (deletePresetId != null) {
-        lastDeletePresetId = deletePresetId
+    LaunchedEffect(deletePresetId) {
+        if (deletePresetId != null) lastDeletePresetId = deletePresetId
     }
 
     lastDeletePresetId?.let { targetId ->

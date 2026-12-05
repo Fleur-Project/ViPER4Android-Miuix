@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,8 +119,8 @@ fun DeviceDetailScreen(
     onBack: () -> Unit,
 ) {
     var cachedDevice by remember { mutableStateOf(device) }
-    if (device != null) {
-        cachedDevice = device
+    LaunchedEffect(device) {
+        if (device != null) cachedDevice = device
     }
     val displayDevice = device ?: cachedDevice
 

@@ -60,8 +60,8 @@ fun SettingsUpdateDialogs(
     }
 
     var lastRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
-    if (updateState.release != null) {
-        lastRelease = updateState.release
+    LaunchedEffect(updateState.release) {
+        if (updateState.release != null) lastRelease = updateState.release
     }
 
     lastRelease?.let { release ->

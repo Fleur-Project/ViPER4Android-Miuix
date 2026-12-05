@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -220,8 +221,8 @@ fun LabeledDropdown(
     }
 
     var lastDeleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
-    if (deleteTarget != null) {
-        lastDeleteTarget = deleteTarget
+    LaunchedEffect(deleteTarget) {
+        if (deleteTarget != null) lastDeleteTarget = deleteTarget
     }
 
     lastDeleteTarget?.let { (index, name) ->

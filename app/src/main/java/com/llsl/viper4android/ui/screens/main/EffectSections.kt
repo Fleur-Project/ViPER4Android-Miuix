@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1256,12 +1257,12 @@ fun DynamicEqSection(
     val safeTab = if (bandCount > 0) selectedTab.coerceIn(0, bandCount - 1) else 0
     var deleteBandIndex by remember { mutableIntStateOf(-1) }
     var lastDeleteBandIndex by remember { mutableIntStateOf(0) }
-    if (deleteBandIndex >= 0) {
-        lastDeleteBandIndex = deleteBandIndex
-    }
     var mountDeleteBandDialog by remember { mutableStateOf(false) }
-    if (deleteBandIndex >= 0) {
-        mountDeleteBandDialog = true
+    LaunchedEffect(deleteBandIndex) {
+        if (deleteBandIndex >= 0) {
+            lastDeleteBandIndex = deleteBandIndex
+            mountDeleteBandDialog = true
+        }
     }
 
     fun formatFreq(hz: Int): String =
@@ -2125,8 +2126,8 @@ fun DynamicSystemSection(
     }
 
     var lastDeletePresetId by remember { mutableStateOf<Long?>(null) }
-    if (deletePresetId != null) {
-        lastDeletePresetId = deletePresetId
+    LaunchedEffect(deletePresetId) {
+        if (deletePresetId != null) lastDeletePresetId = deletePresetId
     }
 
     lastDeletePresetId?.let { targetId ->
