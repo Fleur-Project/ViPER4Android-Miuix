@@ -2,38 +2,37 @@ package com.llsl.viper4android.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.window.Dialog
 import com.llsl.viper4android.R
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -60,36 +59,54 @@ fun LabeledSlider(
     var showEditDialog by remember { mutableStateOf(false) }
     val canEdit = enabled && edit != null
 
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = UiDimens.XSmall)) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = UiDimens.XSmall),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.body2,
+                color =
+                    if (enabled) {
+                        MiuixTheme.colorScheme.onSurface
+                    } else {
+                        MiuixTheme.colorScheme.disabledOnSurface
+                    },
                 modifier = Modifier.weight(1f),
             )
             val valueModifier =
                 if (canEdit) {
-                    Modifier.clickable { showEditDialog = true }
+                    Modifier
+                        .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = label,
+                        ) { showEditDialog = true }
                 } else {
                     Modifier
                 }.padding(horizontal = UiDimens.Medium, vertical = UiDimens.XSmall)
-            Text(
-                text = valueLabel ?: value.roundToInt().toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color =
-                    if (canEdit) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+            Box(
                 modifier = valueModifier,
-            )
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    text = valueLabel ?: value.roundToInt().toString(),
+                    style = MiuixTheme.textStyles.body2,
+                    color =
+                        if (canEdit) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                )
+            }
         }
-        val hideTicks = steps == 0 || steps >= 10
         Slider(
             value = value,
             onValueChange = onValueChange,
@@ -97,24 +114,14 @@ fun LabeledSlider(
             steps = steps,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
-            colors =
-                if (hideTicks) {
-                    SliderDefaults.colors(
-                        activeTickColor = Color.Transparent,
-                        inactiveTickColor = Color.Transparent,
-                        disabledActiveTickColor = Color.Transparent,
-                        disabledInactiveTickColor = Color.Transparent,
-                    )
-                } else {
-                    SliderDefaults.colors()
-                },
         )
     }
 
-    if (showEditDialog && edit != null) {
+    if (edit != null) {
         NumberInputDialog(
             label = label,
             edit = edit,
+            show = showEditDialog,
             onDismiss = { showEditDialog = false },
         )
     }
@@ -125,6 +132,7 @@ fun NumberInputDialog(
     label: String,
     edit: SliderEdit,
     onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
     val min = edit.displayRange.start
     val max = edit.displayRange.endInclusive
@@ -136,7 +144,16 @@ fun NumberInputDialog(
             String.format(Locale.US, "%.${edit.decimals}f", v)
         }
 
-    var text by remember { mutableStateOf(fmt(edit.displayValue)) }
+    val initialText = fmt(edit.displayValue)
+    val state = remember { TextFieldState(initialText) }
+
+    LaunchedEffect(show, initialText) {
+        if (show) {
+            state.setTextAndPlaceCursorAtEnd(initialText)
+        }
+    }
+
+    val text = state.text.toString()
     val parsed = text.trim().toDoubleOrNull()
     val isValid = parsed != null
 
@@ -152,63 +169,52 @@ fun NumberInputDialog(
             stringResource(R.string.dialog_value_range, fmt(min), fmt(max))
         }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(UiDimens.DialogCornerRadius),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = UiDimens.Compact,
-        ) {
-            Column(modifier = Modifier.padding(UiDimens.IconLarge)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = null)
-                    }
-                }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    isError = !isValid,
-                    suffix = if (edit.unit.isNotEmpty()) ({ Text(edit.unit) }) else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { Text(rangeHint) },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = UiDimens.Standard, bottom = UiDimens.IconLarge),
+    OverlayDialog(
+        show = show,
+        title = label,
+        onDismissRequest = onDismiss,
+    ) {
+        Column {
+            TextField(
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = edit.unit,
+                useLabelAsPlaceholder = edit.unit.isNotEmpty(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(UiDimens.Medium))
+            Text(
+                text = rangeHint,
+                style = MiuixTheme.textStyles.footnote1,
+                color =
+                    if (isValid) {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    } else {
+                        MiuixTheme.colorScheme.error
+                    },
+            )
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            ) {
+                TextButton(
+                    text = stringResource(android.R.string.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    FilledTonalButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                    Spacer(modifier = Modifier.width(UiDimens.Medium))
-                    Button(
-                        onClick = {
-                            val clamped = parsed!!.coerceIn(min, max)
-                            edit.onCommit(clamped)
-                            onDismiss()
-                        },
-                        enabled = isValid,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(android.R.string.ok))
-                    }
-                }
+                TextButton(
+                    text = stringResource(android.R.string.ok),
+                    onClick = {
+                        val clamped = parsed!!.coerceIn(min, max)
+                        edit.onCommit(clamped)
+                        onDismiss()
+                    },
+                    enabled = isValid,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }

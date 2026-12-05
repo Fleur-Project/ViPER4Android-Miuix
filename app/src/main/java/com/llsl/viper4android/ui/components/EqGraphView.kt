@@ -1,34 +1,23 @@
 package com.llsl.viper4android.ui.components
 
-import android.graphics.Color.argb
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,18 +27,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.EqPreset
 import com.llsl.viper4android.effect.BuiltinPresets
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -64,11 +63,13 @@ fun EqCurveGraph(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     bandCount: Int = 10,
+    clickable: Boolean = true,
 ) {
     val freqLabels = BuiltinPresets.eqGraphLabelsForCount(bandCount)
-    val primary = MaterialTheme.colorScheme.primary
-    val surfaceDark = MaterialTheme.colorScheme.surfaceContainerHighest
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val primary = MiuixTheme.colorScheme.primary
+    val surfaceDark = MiuixTheme.colorScheme.surfaceContainerHighest
+    val onSurfaceVariant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val dividerColor = MiuixTheme.colorScheme.dividerLine
     val density = LocalDensity.current
 
     val graphModifier =
@@ -80,15 +81,27 @@ fun EqCurveGraph(
             modifier.fillMaxWidth()
         }
 
-    Surface(
+    val editEqDesc = stringResource(R.string.section_equalizer)
+
+    Box(
         modifier =
             graphModifier
-                .clip(RoundedCornerShape(UiDimens.Large))
-                .clickable { onClick() },
-        color = surfaceDark,
-        shape = RoundedCornerShape(UiDimens.Large),
+                .squircleSurface(
+                    color = surfaceDark,
+                    cornerRadius = UiDimens.Large,
+                ).then(
+                    if (clickable) {
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = editEqDesc,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val paddingLeft = UiDimens.ChipHeight.toPx()
             val paddingRight = UiDimens.Standard.toPx()
             val paddingTop = UiDimens.IconLarge.toPx()
@@ -99,14 +112,14 @@ fun EqCurveGraph(
 
             val gridPaint =
                 Paint().apply {
-                    color = argb(25, 255, 255, 255)
+                    color = dividerColor.toArgb()
                     strokeWidth = 1f
                     style = Paint.Style.STROKE
                 }
 
             val freqTextPaint =
                 Paint().apply {
-                    color = onSurfaceVariant.hashCode()
+                    color = onSurfaceVariant.toArgb()
                     textSize =
                         with(density) {
                             (if (bandCount > 15) UiDimens.GraphLabelSmall else UiDimens.GraphLabel).toPx()
@@ -118,63 +131,78 @@ fun EqCurveGraph(
 
             val dbLabelPaint =
                 Paint().apply {
-                    color = argb(120, 255, 255, 255)
-                    textSize = with(density) { UiDimens.Medium.toPx() }
+                    color = onSurfaceVariant.toArgb()
+                    textSize = with(density) { UiDimens.GraphLabel.toPx() }
                     textAlign = Paint.Align.RIGHT
                     isAntiAlias = true
                     typeface = Typeface.DEFAULT
                 }
 
-            val valuePaint =
-                Paint().apply {
-                    color = primary.hashCode()
-                    textSize = with(density) { UiDimens.Medium.toPx() }
-                    textAlign = Paint.Align.CENTER
-                    isAntiAlias = true
-                    typeface = Typeface.DEFAULT_BOLD
-                }
-
-            for (db in DB_GRID_LINES) {
+            DB_GRID_LINES.forEach { db ->
                 val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
-                drawContext.canvas.nativeCanvas.drawLine(
-                    paddingLeft,
-                    y,
-                    size.width - paddingRight,
-                    y,
-                    gridPaint,
-                )
+                if (db == 0f) {
+                    drawLine(
+                        color = onSurfaceVariant.copy(alpha = 0.35f),
+                        start = Offset(paddingLeft, y),
+                        end = Offset(size.width - paddingRight, y),
+                        strokeWidth = 1.5f,
+                    )
+                } else {
+                    drawContext.canvas.nativeCanvas.drawLine(
+                        paddingLeft,
+                        y,
+                        size.width - paddingRight,
+                        y,
+                        gridPaint,
+                    )
+                }
                 val label =
                     when {
-                        db > 0 -> "+${db.toInt()}"
-                        db == 0f -> "0"
-                        else -> "${db.toInt()}"
+                        db > 0f -> "+${db.toInt()}"
+                        db < 0f -> "${db.toInt()}"
+                        else -> "0"
                     }
                 drawContext.canvas.nativeCanvas.drawText(
                     label,
                     paddingLeft - UiDimens.XSmall.toPx(),
-                    y + with(density) { UiDimens.Mini.toPx() },
+                    y + UiDimens.Mini.toPx(),
                     dbLabelPaint,
                 )
             }
 
-            if (bands.size < bandCount) return@Canvas
+            if (bands.isEmpty()) return@Canvas
+
+            val stepX = if (bandCount > 1) graphWidth / (bandCount - 1) else graphWidth
 
             val points =
-                bands.take(bandCount).mapIndexed { i, db ->
-                    val x = paddingLeft + graphWidth * i / (bandCount - 1).toFloat()
-                    val y =
-                        paddingTop + graphHeight * (
-                            1f - (
-                                db.coerceIn(
-                                    DB_MIN,
-                                    DB_MAX,
-                                ) - DB_MIN
-                            ) / (DB_MAX - DB_MIN)
-                        )
+                List(bandCount) { i ->
+                    val x = paddingLeft + i * stepX
+                    val db = bands.getOrElse(i) { 0f }.coerceIn(DB_MIN, DB_MAX)
+                    val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
                     Offset(x, y)
                 }
 
-            val curvePath = buildSplinePath(points)
+            for (i in 0 until bandCount) {
+                val x = paddingLeft + i * stepX
+                drawContext.canvas.nativeCanvas.drawLine(
+                    x,
+                    paddingTop,
+                    x,
+                    paddingTop + graphHeight,
+                    gridPaint,
+                )
+                val label = freqLabels.getOrElse(i) { "" }
+                if (label.isNotEmpty()) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        x,
+                        size.height - UiDimens.Medium.toPx(),
+                        freqTextPaint,
+                    )
+                }
+            }
+
+            val curvePath = buildSmoothCurvePath(points)
 
             val fillPath =
                 Path().apply {
@@ -183,12 +211,11 @@ fun EqCurveGraph(
                     lineTo(points.first().x, paddingTop + graphHeight)
                     close()
                 }
-
             drawPath(
                 path = fillPath,
                 brush =
                     Brush.verticalGradient(
-                        colors = listOf(primary.copy(alpha = 0.35f), Color.Transparent),
+                        colors = listOf(primary.copy(alpha = 0.25f), Color.Transparent),
                         startY = paddingTop,
                         endY = paddingTop + graphHeight,
                     ),
@@ -200,46 +227,19 @@ fun EqCurveGraph(
                 style = Stroke(width = UiDimens.Tiny.toPx()),
             )
 
-            val labelStep =
-                when (bandCount) {
-                    31 -> 5
-                    25 -> 4
-                    15 -> 2
-                    else -> 1
-                }
-            val showValues = bandCount <= 15
-
-            points.forEachIndexed { i, pt ->
+            val dotRadius = (if (bandCount > 15) UiDimens.Mini else UiDimens.XSmall).toPx()
+            points.forEach { pt ->
                 drawCircle(
                     color = primary,
-                    radius = (if (bandCount > 15) UiDimens.Tiny else UiDimens.Mini).toPx(),
+                    radius = dotRadius,
                     center = pt,
                 )
-
-                if (i % labelStep == 0) {
-                    drawContext.canvas.nativeCanvas.drawText(
-                        freqLabels.getOrElse(i) { "" },
-                        pt.x,
-                        paddingTop + graphHeight + with(density) { UiDimens.XLarge.toPx() },
-                        freqTextPaint,
-                    )
-                }
-
-                if (showValues) {
-                    val valText = "%.1f".format(bands[i])
-                    drawContext.canvas.nativeCanvas.drawText(
-                        valText,
-                        pt.x,
-                        pt.y - with(density) { UiDimens.Compact.toPx() },
-                        valuePaint,
-                    )
-                }
             }
         }
     }
 }
 
-private fun buildSplinePath(points: List<Offset>): Path {
+private fun buildSmoothCurvePath(points: List<Offset>): Path {
     val path = Path()
     val n = points.size
     if (n == 0) return path
@@ -280,7 +280,7 @@ private fun buildSplinePath(points: List<Offset>): Path {
 }
 
 @Composable
-fun EqEditDialog(
+fun EqEditorContent(
     bands: List<Float>,
     onBandsChange: (List<Double>) -> Unit,
     presetId: Long?,
@@ -289,8 +289,8 @@ fun EqEditDialog(
     onPresetAdd: (String) -> Unit,
     onPresetDelete: (Long) -> Unit,
     onReset: () -> Unit,
-    onDismiss: () -> Unit,
     bandCount: Int = 10,
+    scrollableBands: Boolean = false,
 ) {
     val localBands =
         remember(bandCount) {
@@ -308,167 +308,168 @@ fun EqEditDialog(
     var showSaveDialog by remember { mutableStateOf(false) }
     var deletePresetId by remember { mutableStateOf<Long?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.section_equalizer),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        },
-        text = {
-            Column {
-                EqCurveGraph(
-                    bands = localBands.toList(),
-                    onClick = {},
-                    modifier = Modifier.height(UiDimens.EqEditGraphHeight),
-                    bandCount = bandCount,
-                )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        EqCurveGraph(
+            bands = localBands.toList(),
+            onClick = {},
+            clickable = false,
+            modifier = Modifier.height(UiDimens.EqEditGraphHeight),
+            bandCount = bandCount,
+        )
 
-                Spacer(modifier = Modifier.height(UiDimens.Large))
+        Spacer(modifier = Modifier.height(UiDimens.Large))
 
-                val presetNames = presets.map { resolvePresetName(it) }
-                val selectedPresetName =
-                    presets.find { it.id == presetId }?.let { resolvePresetName(it) }
-                        ?: stringResource(R.string.label_custom)
+        val presetNames = presets.map { resolvePresetName(it) }
+        val selectedPresetName =
+            presets.find { it.id == presetId }?.let { resolvePresetName(it) }
+                ?: stringResource(R.string.label_custom)
 
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall)) {
                 LabeledDropdown(
                     label = stringResource(R.string.label_preset),
                     selectedValue = selectedPresetName,
                     options = presetNames,
                     onOptionSelected = { index, _ -> onPresetSelect(presets[index].id) },
                 )
+            }
+        }
 
-                Spacer(modifier = Modifier.height(UiDimens.XSmall))
+        Spacer(modifier = Modifier.height(UiDimens.Medium))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
-                ) {
-                    TextButton(onClick = { showSaveDialog = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(UiDimens.Standard),
-                        )
-                        Spacer(modifier = Modifier.width(UiDimens.XSmall))
-                        Text(stringResource(R.string.action_save))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
+        ) {
+            TextButton(
+                text = stringResource(R.string.action_save),
+                onClick = { showSaveDialog = true },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            TextButton(
+                text = stringResource(R.string.action_delete),
+                onClick = { deletePresetId = presetId },
+                enabled = presetId != null,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = stringResource(R.string.action_reset),
+                onClick = {
+                    for (i in localBands.indices) {
+                        localBands[i] = 0f
                     }
-                    TextButton(
-                        onClick = { deletePresetId = presetId },
-                        enabled = presetId != null,
-                    ) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            modifier = Modifier.size(UiDimens.Standard),
-                        )
-                        Spacer(modifier = Modifier.width(UiDimens.XSmall))
-                        Text(stringResource(R.string.action_delete))
-                    }
-                    TextButton(onClick = {
-                        for (i in localBands.indices) {
-                            localBands[i] = 0f
+                    onReset()
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(UiDimens.Medium))
+
+        val bandLabels = BuiltinPresets.eqBandLabelsForCount(bandCount)
+        val bandContainerModifier =
+            if (scrollableBands) {
+                Modifier
+                    .heightIn(max = UiDimens.EqBandListMaxHeight)
+                    .verticalScroll(rememberScrollState())
+            } else {
+                Modifier.fillMaxWidth()
+            }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.defaultColors(),
+        ) {
+            Column(
+                modifier =
+                    bandContainerModifier.padding(
+                        horizontal = UiDimens.Standard,
+                        vertical = UiDimens.Medium,
+                    ),
+            ) {
+                bandLabels.forEachIndexed { index, label ->
+                    if (index < localBands.size) {
+                        var showBandEdit by remember { mutableStateOf(false) }
+
+                        val applyBandChange = { newVal: Float ->
+                            localBands[index] = newVal.coerceIn(DB_MIN, DB_MAX)
+                            val list =
+                                localBands.map { String.format(Locale.US, "%.1f", it).toDouble() }
+                            onBandsChange(list)
                         }
-                        onReset()
-                    }) {
-                        Icon(
-                            Icons.Default.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(UiDimens.Standard),
-                        )
-                        Spacer(modifier = Modifier.width(UiDimens.XSmall))
-                        Text(stringResource(R.string.action_reset))
-                    }
-                }
 
-                Spacer(modifier = Modifier.height(UiDimens.Medium))
-
-                val bandLabels = BuiltinPresets.eqBandLabelsForCount(bandCount)
-
-                Column(
-                    modifier = Modifier.heightIn(max = UiDimens.EqBandListMaxHeight).verticalScroll(rememberScrollState()),
-                ) {
-                    bandLabels.forEachIndexed { index, label ->
-                        if (index < localBands.size) {
-                            var showBandEdit by remember { mutableStateOf(false) }
-
-                            val applyBandChange = { newVal: Float ->
-                                localBands[index] = newVal.coerceIn(DB_MIN, DB_MAX)
-                                val list =
-                                    localBands.map { String.format(Locale.US, "%.1f", it).toDouble() }
-                                onBandsChange(list)
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(UiDimens.ListRowHeight),
-                                verticalAlignment = Alignment.CenterVertically,
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = UiDimens.ListRowHeight),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.width(UiDimens.SwitchSlotHeight),
+                            )
+                            Slider(
+                                value = localBands[index],
+                                onValueChange = { applyBandChange(it) },
+                                valueRange = DB_MIN..DB_MAX,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(UiDimens.Medium))
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .width(UiDimens.ValueColumnWidth)
+                                        .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClickLabel = label,
+                                        ) { showBandEdit = true },
+                                contentAlignment = Alignment.CenterEnd,
                             ) {
                                 Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.width(UiDimens.SwitchSlotHeight),
-                                )
-                                Slider(
-                                    value = localBands[index],
-                                    onValueChange = { applyBandChange(it) },
-                                    valueRange = DB_MIN..DB_MAX,
-                                    modifier = Modifier.weight(1f),
-                                    colors =
-                                        SliderDefaults.colors(
-                                            activeTickColor = Color.Transparent,
-                                            inactiveTickColor = Color.Transparent,
-                                        ),
-                                )
-                                Spacer(modifier = Modifier.width(UiDimens.Large))
-                                Text(
                                     text = "${"%.1f".format(localBands[index])}dB",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.width(UiDimens.ValueColumnWidth).clickable { showBandEdit = true },
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.primary,
                                     maxLines = 1,
                                 )
                             }
-
-                            if (showBandEdit) {
-                                NumberInputDialog(
-                                    label = label,
-                                    edit =
-                                        SliderEdit(
-                                            displayValue = localBands[index].toDouble(),
-                                            displayRange = DB_MIN.toDouble()..DB_MAX.toDouble(),
-                                            decimals = 1,
-                                            unit = "dB",
-                                            onCommit = { applyBandChange(it.toFloat()) },
-                                        ),
-                                    onDismiss = { showBandEdit = false },
-                                )
-                            }
                         }
+
+                        NumberInputDialog(
+                            label = label,
+                            edit =
+                                SliderEdit(
+                                    displayValue = localBands[index].toDouble(),
+                                    displayRange = DB_MIN.toDouble()..DB_MAX.toDouble(),
+                                    decimals = 1,
+                                    unit = "dB",
+                                    onCommit = { applyBandChange(it.toFloat()) },
+                                ),
+                            show = showBandEdit,
+                            onDismiss = { showBandEdit = false },
+                        )
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-    )
-
-    if (showSaveDialog) {
-        InputDialog(
-            title = stringResource(R.string.preset_save_title),
-            initialValue = "",
-            confirmLabel = stringResource(android.R.string.ok),
-            onConfirm = { name ->
-                onPresetAdd(name)
-                showSaveDialog = false
-            },
-            onDismiss = { showSaveDialog = false },
-            placeholder = stringResource(R.string.preset_name_hint),
-        )
+        }
     }
+
+    InputDialog(
+        title = stringResource(R.string.preset_save_title),
+        initialValue = "",
+        confirmLabel = stringResource(android.R.string.ok),
+        onConfirm = { name ->
+            onPresetAdd(name)
+            showSaveDialog = false
+        },
+        onDismiss = { showSaveDialog = false },
+        placeholder = stringResource(R.string.preset_name_hint),
+        show = showSaveDialog,
+    )
 
     deletePresetId?.let { targetId ->
         val targetName =
@@ -485,5 +486,47 @@ fun EqEditDialog(
             },
             onDismiss = { deletePresetId = null },
         )
+    }
+}
+
+@Composable
+fun EqEditDialog(
+    bands: List<Float>,
+    onBandsChange: (List<Double>) -> Unit,
+    presetId: Long?,
+    presets: List<EqPreset>,
+    onPresetSelect: (Long) -> Unit,
+    onPresetAdd: (String) -> Unit,
+    onPresetDelete: (Long) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    bandCount: Int = 10,
+) {
+    OverlayDialog(
+        show = true,
+        title = stringResource(R.string.section_equalizer),
+        onDismissRequest = onDismiss,
+    ) {
+        Column {
+            EqEditorContent(
+                bands = bands,
+                onBandsChange = onBandsChange,
+                presetId = presetId,
+                presets = presets,
+                onPresetSelect = onPresetSelect,
+                onPresetAdd = onPresetAdd,
+                onPresetDelete = onPresetDelete,
+                onReset = onReset,
+                bandCount = bandCount,
+                scrollableBands = true,
+            )
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            TextButton(
+                text = stringResource(android.R.string.ok),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
     }
 }

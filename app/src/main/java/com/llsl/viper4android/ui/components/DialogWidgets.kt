@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,27 +16,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-private val DialogCardCornerRadius = UiDimens.Standard
 private val DialogButtonSpacing = UiDimens.Medium
 private val DialogDividerPadding = UiDimens.Standard
 private val DialogEmptyVerticalPadding = UiDimens.IconLarge
@@ -46,39 +50,23 @@ private val DialogLeadingIconSize = UiDimens.IconLarge
 private val DialogListMaxHeight = UiDimens.DialogListMaxHeight
 private val DialogRowHorizontalPadding = UiDimens.Standard
 private val DialogListItemVerticalPadding = UiDimens.Medium
-private val DialogRowVerticalPadding = UiDimens.Large
-private val DialogRowValueSpacing = UiDimens.Standard
 private val DialogRowIconSpacing = UiDimens.Large
 private val DialogSmallIconSize = UiDimens.IconMedium
-private val DialogSectionStartPadding = UiDimens.Medium
-private val DialogSectionTopPadding = UiDimens.Standard
-private val DialogSectionBottomPadding = UiDimens.Compact
 
 @Composable
 fun DialogSectionLabel(label: String) {
-    Text(
+    SmallTitle(
         text = label,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier =
-            Modifier.padding(
-                start = DialogSectionStartPadding,
-                top = DialogSectionTopPadding,
-                bottom = DialogSectionBottomPadding,
-            ),
+        modifier = Modifier.padding(top = UiDimens.Medium),
     )
 }
 
 @Composable
-fun DialogCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(DialogCardCornerRadius),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-    ) {
+fun DialogCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Column { content() }
     }
 }
@@ -99,7 +87,10 @@ fun DialogList(
     content: LazyListScope.() -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.heightIn(max = maxHeight),
+        modifier =
+            Modifier
+                .heightIn(max = maxHeight)
+                .overScrollVertical(),
         content = content,
     )
 }
@@ -108,13 +99,13 @@ fun DialogList(
 fun DialogEmptyState(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         textAlign = TextAlign.Center,
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = DialogEmptyVerticalPadding),
+                .padding(vertical = DialogEmptyVerticalPadding, horizontal = DialogRowHorizontalPadding),
     )
 }
 
@@ -149,8 +140,14 @@ fun DialogListItemRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogListItemVerticalPadding),
+                .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                ).padding(horizontal = DialogRowHorizontalPadding, vertical = DialogListItemVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DialogRowIconSpacing),
         content = content,
@@ -160,8 +157,7 @@ fun DialogListItemRow(
 @Composable
 fun RowDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = DialogDividerPadding, end = DialogDividerPadding),
-        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = DialogDividerPadding),
     )
 }
 
@@ -171,34 +167,15 @@ fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     subtitle: String? = null,
+    enabled: Boolean = true,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogRowVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(DialogRowValueSpacing))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+    SwitchPreference(
+        title = label,
+        summary = subtitle,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -209,53 +186,58 @@ fun NavRow(
     leadingIcon: ImageVector? = null,
     statusColor: Color? = null,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogRowVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        leadingIcon?.let {
-            Icon(
-                imageVector = it,
+    ArrowPreference(
+        title = label,
+        summary = subtitle,
+        startAction =
+            when {
+                leadingIcon != null -> {
+                    {
+                        Icon(
+                            imageVector = leadingIcon,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.size(DialogLeadingIconSize),
+                        )
+                    }
+                }
+
+                statusColor != null -> {
+                    {
+                        Canvas(modifier = Modifier.size(DialogIndicatorSize)) {
+                            drawCircle(statusColor)
+                        }
+                    }
+                }
+
+                else -> null
+            },
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun NavRow(
+    label: String,
+    onClick: () -> Unit,
+    leadingSymbol: VariableSymbol,
+    subtitle: String? = null,
+    statusColor: Color? = null,
+) {
+    ArrowPreference(
+        title = label,
+        summary = subtitle,
+        startAction = {
+            Symbol(
+                symbol = leadingSymbol,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                weight = SymbolWeights.Regular,
+                tint = statusColor ?: MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.size(DialogLeadingIconSize),
             )
-            Spacer(modifier = Modifier.width(DialogRowIconSpacing))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                statusColor?.let {
-                    Canvas(modifier = Modifier.size(DialogIndicatorSize)) {
-                        drawCircle(it)
-                    }
-                    Spacer(modifier = Modifier.width(DialogSectionBottomPadding))
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -263,39 +245,54 @@ fun ActionRow(
     label: String,
     subtitle: String,
     onClick: () -> Unit,
-    icon: ImageVector = Icons.Default.Download,
+    icon: ImageVector? = null,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogRowVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(DialogSmallIconSize),
-        )
-        Spacer(modifier = Modifier.width(DialogRowIconSpacing))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    BasicComponent(
+        title = label,
+        summary = subtitle,
+        startAction = {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(DialogSmallIconSize),
+                )
+            } else {
+                Symbol(
+                    symbol = top.yukonga.miuix.kmp.icon.MiuixIcons.Symbol.Download,
+                    contentDescription = null,
+                    weight = SymbolWeights.Medium,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(DialogSmallIconSize),
+                )
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun ActionRow(
+    label: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    symbol: VariableSymbol,
+) {
+    BasicComponent(
+        title = label,
+        summary = subtitle,
+        startAction = {
+            Symbol(
+                symbol = symbol,
+                contentDescription = null,
+                weight = SymbolWeights.Medium,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.size(DialogSmallIconSize),
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -305,56 +302,47 @@ fun InfoRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogRowVerticalPadding),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(.6f),
-        )
-        Spacer(modifier = Modifier.width(DialogRowValueSpacing))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(.4f),
-            textAlign = TextAlign.End,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    BasicComponent(
+        title = label,
+        endActions = {
+            Text(
+                text = value,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @Composable
 fun IndicatorInfoRow(
     label: String,
     indicatorColor: Color,
+    statusLabel: String? = null,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DialogRowHorizontalPadding, vertical = DialogRowVerticalPadding),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Canvas(modifier = Modifier.size(DialogIndicatorSize)) {
-            drawCircle(indicatorColor)
-        }
-    }
+    BasicComponent(
+        title = label,
+        endActions = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (statusLabel != null) {
+                    Text(
+                        text = statusLabel,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(modifier = Modifier.width(UiDimens.Medium))
+                }
+                Canvas(modifier = Modifier.size(DialogIndicatorSize)) {
+                    drawCircle(indicatorColor)
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -364,17 +352,49 @@ fun IconActionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tint: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
         modifier =
             modifier
-                .clickable(enabled = enabled) { onClick() }
+                .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
+                .clickable(enabled = enabled, role = Role.Button) { onClick() }
                 .padding(DialogIconActionPadding),
     ) {
         Icon(icon, contentDescription = label, modifier = Modifier.size(DialogSmallIconSize), tint = tint)
         Spacer(modifier = Modifier.height(DialogIconActionSpacing))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
+        Text(label, style = MiuixTheme.textStyles.footnote1, color = tint)
+    }
+}
+
+@Composable
+fun IconActionItem(
+    symbol: VariableSymbol,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier =
+            modifier
+                .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
+                .clickable(enabled = enabled, role = Role.Button) { onClick() }
+                .padding(DialogIconActionPadding),
+    ) {
+        Symbol(
+            symbol = symbol,
+            contentDescription = label,
+            weight = SymbolWeights.Medium,
+            tint = tint,
+            modifier = Modifier.size(DialogSmallIconSize),
+        )
+        Spacer(modifier = Modifier.height(DialogIconActionSpacing))
+        Text(label, style = MiuixTheme.textStyles.footnote1, color = tint)
     }
 }

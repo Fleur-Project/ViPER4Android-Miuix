@@ -5,28 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.Dialog
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 @Composable
 fun InputDialog(
@@ -38,67 +29,49 @@ fun InputDialog(
     dismissLabel: String = stringResource(android.R.string.cancel),
     body: String? = null,
     placeholder: String = "",
+    show: Boolean = true,
 ) {
-    var value by remember { mutableStateOf(initialValue) }
+    val state = remember { TextFieldState(initialValue) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(UiDimens.DialogCornerRadius),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = UiDimens.Compact,
-        ) {
-            Column(modifier = Modifier.padding(UiDimens.IconLarge)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = null)
-                    }
-                }
-                body?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = UiDimens.Medium),
-                    )
-                }
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = UiDimens.Standard, bottom = UiDimens.IconLarge),
-                    placeholder = { Text(placeholder) },
-                    singleLine = true,
+    LaunchedEffect(show, initialValue) {
+        if (show) {
+            state.setTextAndPlaceCursorAtEnd(initialValue)
+        }
+    }
+
+    val text = state.text.toString()
+
+    OverlayDialog(
+        show = show,
+        title = title,
+        summary = body,
+        onDismissRequest = onDismiss,
+    ) {
+        Column {
+            TextField(
+                state = state,
+                label = placeholder,
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            ) {
+                TextButton(
+                    text = dismissLabel,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    FilledTonalButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(dismissLabel)
-                    }
-                    Spacer(modifier = Modifier.width(UiDimens.Medium))
-                    Button(
-                        onClick = { if (value.isNotBlank()) onConfirm(value.trim()) },
-                        enabled = value.isNotBlank(),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(confirmLabel)
-                    }
-                }
+                TextButton(
+                    text = confirmLabel,
+                    onClick = { if (text.isNotBlank()) onConfirm(text.trim()) },
+                    enabled = text.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }

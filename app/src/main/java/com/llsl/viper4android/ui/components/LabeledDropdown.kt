@@ -2,20 +2,19 @@ package com.llsl.viper4android.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +23,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.RadioButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LabeledDropdown(
     label: String,
@@ -38,64 +54,152 @@ fun LabeledDropdown(
     onDeleteOption: ((Int, String) -> Unit)? = null,
     isOptionDeletable: (Int, String) -> Boolean = { _, _ -> onDeleteOption != null },
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val selectedIndex = options.indexOf(selectedValue)
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { if (enabled) expanded = it },
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(vertical = UiDimens.XSmall),
-    ) {
-        OutlinedTextField(
-            value = selectedValue,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier =
-                Modifier
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
+    if (onDeleteOption == null && options.isNotEmpty()) {
+        OverlayDropdownPreference(
+            items = options,
+            selectedIndex = selectedIndex,
+            title = label,
+            summary = if (selectedIndex < 0 && selectedValue.isNotEmpty()) selectedValue else null,
+            showValue = selectedIndex >= 0,
             enabled = enabled,
-            singleLine = true,
+            insideMargin = PaddingValues(horizontal = UiDimens.None, vertical = UiDimens.Large),
+            onSelectedIndexChange = { index ->
+                if (index in options.indices) {
+                    onOptionSelected(index, options[index])
+                }
+            },
+            modifier = modifier,
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+    } else {
+        BasicComponent(
+            title = label,
+            endActions = {
+                if (selectedValue.isNotEmpty()) {
+                    Text(
+                        text = selectedValue,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(UiDimens.ValueColumnWidth * 2),
+                    )
+                    Spacer(modifier = Modifier.width(UiDimens.Compact))
+                }
+                Symbol(
+                    symbol = MiuixIcons.Symbol.ChevronForward,
+                    contentDescription = null,
+                    weight = SymbolWeights.Medium,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    modifier = Modifier.size(UiDimens.IconSmall),
+                )
+            },
+            insideMargin = PaddingValues(horizontal = UiDimens.None, vertical = UiDimens.Large),
+            onClick = { if (enabled) showSheet = true },
+            enabled = enabled,
+            modifier = modifier,
+        )
+
+        OverlayBottomSheet(
+            show = showSheet,
+            title = label,
+            onDismissRequest = { showSheet = false },
         ) {
-            options.forEachIndexed { index, option ->
-                val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
-                if (canDelete) {
-                    Box(
+            if (options.isEmpty()) {
+                DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
+            } else {
+                Card(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = UiDimens.Standard),
+                ) {
+                    LazyColumn(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = UiDimens.SwitchSlotHeight)
-                                .combinedClickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(),
-                                    onClick = {
-                                        onOptionSelected(index, option)
-                                        expanded = false
-                                    },
-                                    onLongClick = {
-                                        deleteTarget = index to option
-                                        expanded = false
-                                    },
-                                ).padding(horizontal = UiDimens.Standard),
-                        contentAlignment = Alignment.CenterStart,
-                    ) { Text(option, style = MaterialTheme.typography.bodyLarge) }
-                } else {
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = {
-                            onOptionSelected(index, option)
-                            expanded = false
-                        },
-                    )
+                                .heightIn(max = UiDimens.DialogListMaxHeight)
+                                .overScrollVertical(),
+                    ) {
+                        itemsIndexed(options) { index, option ->
+                            val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
+                            val isSelected = index == selectedIndex || option == selectedValue
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                                        .combinedClickable(
+                                            role = Role.Button,
+                                            onClick = {
+                                                onOptionSelected(index, option)
+                                                showSheet = false
+                                            },
+                                            onLongClick =
+                                                if (canDelete) {
+                                                    {
+                                                        deleteTarget = index to option
+                                                        showSheet = false
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                        ).padding(
+                                            horizontal = UiDimens.Standard,
+                                            vertical = UiDimens.Large,
+                                        ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = option,
+                                    style = MiuixTheme.textStyles.body1,
+                                    color =
+                                        if (isSelected) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurface
+                                        },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSelected) {
+                                    RadioButton(
+                                        selected = true,
+                                        onClick = {
+                                            onOptionSelected(index, option)
+                                            showSheet = false
+                                        },
+                                    )
+                                }
+                                if (canDelete) {
+                                    Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                    IconButton(
+                                        onClick = {
+                                            deleteTarget = index to option
+                                            showSheet = false
+                                        },
+                                    ) {
+                                        Symbol(
+                                            symbol = MiuixIcons.Symbol.Delete,
+                                            contentDescription = stringResource(R.string.action_delete),
+                                            tint = MiuixTheme.colorScheme.error,
+                                            modifier = Modifier.size(UiDimens.IconMedium),
+                                        )
+                                    }
+                                }
+                            }
+                            if (index < options.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = UiDimens.Standard),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
