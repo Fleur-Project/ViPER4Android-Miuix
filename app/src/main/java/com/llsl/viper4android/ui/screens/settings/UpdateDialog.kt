@@ -231,8 +231,7 @@ private fun BlockView(
                         .squircleSurface(
                             color = accent.copy(alpha = 0.14f),
                             cornerRadius = UiDimens.Compact,
-                        )
-                        .padding(vertical = UiDimens.Compact, horizontal = UiDimens.ListItemGap),
+                        ).padding(vertical = UiDimens.Compact, horizontal = UiDimens.ListItemGap),
             ) {
                 block.alert?.let {
                     Text(
