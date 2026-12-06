@@ -238,6 +238,7 @@
     <string name="preset_save_title">Save Preset</string>
     <string name="preset_rename_title">Rename Preset</string>
     <string name="preset_name_hint">Preset name</string>
+    <string name="preset_loading">Loading presets\u2026</string>
     <string name="preset_empty">No saved presets</string>
     <string name="preset_save_current">Save Current</string>
     <string name="preset_clear_all">Clear All</string>
@@ -325,6 +326,7 @@
     <string name="device_label_type">Type</string>
     <string name="device_label_address">Address</string>
     <string name="device_label_last_conn">Last Connected</string>
+    <string name="device_loading">Loading devices\u2026</string>
     <string name="device_no_devices">No saved devices</string>
     <string name="device_rename_title">Rename Device</string>
     <string name="device_rename_hint">Device name</string>

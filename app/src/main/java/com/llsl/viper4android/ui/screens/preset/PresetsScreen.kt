@@ -29,6 +29,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
+import com.llsl.viper4android.ui.components.centeredLoadingItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -41,7 +42,7 @@ import java.util.Locale
 
 @Composable
 fun PresetsTabContent(
-    presets: List<Preset>,
+    presets: List<Preset>?,
     lastLoadedName: String?,
     contentPadding: PaddingValues,
     onSelectPreset: (Long) -> Unit,
@@ -55,15 +56,23 @@ fun PresetsTabContent(
         verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
         modifier = modifier,
     ) {
-        if (presets.isEmpty()) {
-            centeredEmptyItem(R.string.preset_empty)
-        } else {
-            items(presets, key = { preset -> preset.id }) { preset ->
-                PresetCard(
-                    preset = preset,
-                    lastLoaded = preset.name == lastLoadedName,
-                    onClick = { onSelectPreset(preset.id) },
-                )
+        when {
+            presets == null -> {
+                centeredLoadingItem(R.string.preset_loading)
+            }
+
+            presets.isEmpty() -> {
+                centeredEmptyItem(R.string.preset_empty)
+            }
+
+            else -> {
+                items(presets, key = { preset -> preset.id }) { preset ->
+                    PresetCard(
+                        preset = preset,
+                        lastLoaded = preset.name == lastLoadedName,
+                        onClick = { onSelectPreset(preset.id) },
+                    )
+                }
             }
         }
     }

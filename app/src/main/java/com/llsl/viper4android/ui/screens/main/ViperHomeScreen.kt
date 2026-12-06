@@ -280,7 +280,7 @@ fun ViperHomeScreen(
                         }
 
                         TAB_PRESETS -> {
-                            if (presets.isNotEmpty()) {
+                            if (!presets.isNullOrEmpty()) {
                                 ViperTopBarIconButton(
                                     symbol = MiuixIcons.Symbol.Delete,
                                     contentDescription = stringResource(R.string.preset_clear_all),
@@ -331,7 +331,7 @@ fun ViperHomeScreen(
             }
 
             PresetsTabDialogs(
-                presetsCount = presets.size,
+                presetsCount = presets?.size ?: 0,
                 showSaveInput = showSavePresetInput,
                 showClearAllConfirm = showClearAllPresetsConfirm,
                 onSave = viewModel::savePreset,

@@ -135,11 +135,11 @@ class MainViewModel
                 .distinctUntilChanged()
                 .stateIn(viewModelScope, SharingStarted.Eagerly, selector(uiState.value))
 
-        val presetList: StateFlow<List<Preset>> =
-            repository.getAllPresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        val presetList: StateFlow<List<Preset>?> =
+            repository.getAllPresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-        val deviceSettingsList: StateFlow<List<DeviceSettings>> =
-            repository.getAllDeviceSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        val deviceSettingsList: StateFlow<List<DeviceSettings>?> =
+            repository.getAllDeviceSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
         val driverStatus: StateFlow<DriverStatus>
             field: MutableStateFlow<DriverStatus> = MutableStateFlow(DriverStatus())

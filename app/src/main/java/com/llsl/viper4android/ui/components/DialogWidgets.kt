@@ -34,6 +34,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -150,6 +151,32 @@ fun LazyListScope.centeredEmptyItem(
             contentAlignment = Alignment.Center,
         ) {
             DialogEmptyState(text = stringResource(textRes))
+        }
+    }
+}
+
+/** Centered scrollable loading-state item filling the lazy list viewport. */
+fun LazyListScope.centeredLoadingItem(
+    @StringRes textRes: Int,
+) {
+    item {
+        Box(
+            modifier = Modifier.fillParentMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                modifier = Modifier.padding(horizontal = DialogRowHorizontalPadding),
+            ) {
+                InfiniteProgressIndicator()
+                Text(
+                    text = stringResource(textRes),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

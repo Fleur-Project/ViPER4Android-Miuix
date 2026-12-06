@@ -31,6 +31,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
+import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
@@ -48,7 +49,7 @@ private val BUILTIN_DEVICE_IDS = setOf("speaker", "wired_headphone")
 
 @Composable
 fun DevicesTabContent(
-    devices: List<DeviceSettings>,
+    devices: List<DeviceSettings>?,
     activeDeviceId: String,
     contentPadding: PaddingValues,
     onSelectDevice: (String) -> Unit,
@@ -57,14 +58,10 @@ fun DevicesTabContent(
 ) {
     val sorted =
         remember(devices, activeDeviceId) {
-            if (devices.isEmpty()) {
-                emptyList()
-            } else {
-                devices.sortedWith(
-                    compareByDescending<DeviceSettings> { it.deviceId == activeDeviceId }
-                        .thenByDescending { it.lastConnected },
-                )
-            }
+            devices?.sortedWith(
+                compareByDescending<DeviceSettings> { it.deviceId == activeDeviceId }
+                    .thenByDescending { it.lastConnected },
+            )
         }
 
     LazyColumn(
@@ -73,34 +70,42 @@ fun DevicesTabContent(
         overscrollEffect = null,
         modifier = modifier,
     ) {
-        if (sorted.isEmpty()) {
-            centeredEmptyItem(R.string.device_no_devices)
-        } else {
-            itemsIndexed(sorted, key = { _, device -> device.deviceId }) { index, device ->
-                val isActive = device.deviceId == activeDeviceId
-                GroupedCardRow(
-                    isFirst = index == 0,
-                    isLast = index == sorted.lastIndex,
-                ) {
-                    NavRow(
-                        label = device.deviceName,
-                        subtitle =
-                            if (isActive) {
-                                stringResource(R.string.status_active)
-                            } else {
-                                DateUtils
-                                    .getRelativeTimeSpanString(
-                                        device.lastConnected,
-                                        System.currentTimeMillis(),
-                                        DateUtils.MINUTE_IN_MILLIS,
-                                    ).toString()
-                            },
-                        onClick = { onSelectDevice(device.deviceId) },
-                        leadingSymbol = deviceSymbol(device),
-                        statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
-                    )
-                    if (index != sorted.lastIndex) {
-                        RowDivider()
+        when {
+            sorted == null -> {
+                centeredLoadingItem(R.string.device_loading)
+            }
+
+            sorted.isEmpty() -> {
+                centeredEmptyItem(R.string.device_no_devices)
+            }
+
+            else -> {
+                itemsIndexed(sorted, key = { _, device -> device.deviceId }) { index, device ->
+                    val isActive = device.deviceId == activeDeviceId
+                    GroupedCardRow(
+                        isFirst = index == 0,
+                        isLast = index == sorted.lastIndex,
+                    ) {
+                        NavRow(
+                            label = device.deviceName,
+                            subtitle =
+                                if (isActive) {
+                                    stringResource(R.string.status_active)
+                                } else {
+                                    DateUtils
+                                        .getRelativeTimeSpanString(
+                                            device.lastConnected,
+                                            System.currentTimeMillis(),
+                                            DateUtils.MINUTE_IN_MILLIS,
+                                        ).toString()
+                                },
+                            onClick = { onSelectDevice(device.deviceId) },
+                            leadingSymbol = deviceSymbol(device),
+                            statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
+                        )
+                        if (index != sorted.lastIndex) {
+                            RowDivider()
+                        }
                     }
                 }
             }
