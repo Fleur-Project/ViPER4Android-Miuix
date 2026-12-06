@@ -1,6 +1,5 @@
 package com.llsl.viper4android.ui.screens.main
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -44,9 +43,11 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
 import com.llsl.viper4android.ui.screens.home.HomePage
@@ -373,6 +374,7 @@ fun ViperHomeScreen(
             }
         },
         overlay = {
+            val snackbarHostState = LocalViperSnackbarHostState.current
             if (mountDriverStatusDialog) {
                 DriverStatusDialog(
                     driverStatus = driverStatus,
@@ -394,7 +396,7 @@ fun ViperHomeScreen(
                         notificationTitle = clearAllProgressStr,
                         successStr = clearedStr,
                     ) { count ->
-                        Toast.makeText(context, "$clearedStr: $count", Toast.LENGTH_SHORT).show()
+                        coroutineScope.showViperSnackbar(snackbarHostState, "$clearedStr: $count")
                     }
                 },
                 onDismissSave = { showSavePresetInput = false },
@@ -407,6 +409,7 @@ fun ViperHomeScreen(
                 onDownloadInstallUpdate = { release, onNoApk ->
                     viewModel.downloadAndInstall(release, onNoApk)
                 },
+                onCancelDownload = viewModel::cancelDownload,
                 onDismissUpdate = viewModel::dismissUpdate,
             )
 
@@ -550,7 +553,8 @@ private fun SettingsPage(
     onOpenAppFilter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
     val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
     val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
@@ -572,7 +576,7 @@ private fun SettingsPage(
             if (uris.isNotEmpty()) {
                 viewModel.importPresetFiles(uris, notificationTitle = importPresetStr, successStr = importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
             }
         }
@@ -584,7 +588,7 @@ private fun SettingsPage(
             if (uris.isNotEmpty()) {
                 viewModel.importKernels(uris, notificationTitle = importKernelStr, successStr = importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
             }
         }
@@ -596,7 +600,7 @@ private fun SettingsPage(
             if (uris.isNotEmpty()) {
                 viewModel.importVdcs(uris, notificationTitle = importVdcStr, successStr = importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
             }
         }

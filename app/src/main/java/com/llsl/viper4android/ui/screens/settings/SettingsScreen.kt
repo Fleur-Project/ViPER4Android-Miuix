@@ -1,7 +1,9 @@
 package com.llsl.viper4android.ui.screens.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -12,10 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository
@@ -24,13 +29,16 @@ import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.IndicatorInfoRow
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
+import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
@@ -42,22 +50,30 @@ fun SettingsUpdateDialogs(
     appVersionName: String,
     updateState: UpdateState,
     onDownloadInstallUpdate: (ReleaseInfo, () -> Unit) -> Unit,
+    onCancelDownload: () -> Unit,
     onDismissUpdate: () -> Unit,
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
     val updateCheckingStr = stringResource(R.string.update_checking)
     val updateNoApkStr = stringResource(R.string.update_no_apk_asset)
     val updateCheckFailedFmt = stringResource(R.string.update_check_failed)
+    val updateOpenLinkFailedStr = stringResource(R.string.update_open_link_failed)
 
     LaunchedEffect(updateState.checking) {
         if (updateState.checking) {
-            Toast.makeText(context, updateCheckingStr, Toast.LENGTH_SHORT).show()
+            coroutineScope.showViperSnackbar(snackbarHostState, updateCheckingStr)
         }
     }
     LaunchedEffect(updateState.error) {
         val err = updateState.error
         if (err != null) {
-            Toast.makeText(context, updateCheckFailedFmt.format(err), Toast.LENGTH_LONG).show()
+            coroutineScope.showViperSnackbar(
+                hostState = snackbarHostState,
+                message = updateCheckFailedFmt.format(err),
+                duration = SnackbarDuration.Long,
+            )
             onDismissUpdate()
         }
     }
@@ -76,11 +92,20 @@ fun SettingsUpdateDialogs(
             downloadProgress = updateState.downloadProgress,
             onDownloadInstall = {
                 onDownloadInstallUpdate(release) {
-                    Toast.makeText(context, updateNoApkStr, Toast.LENGTH_SHORT).show()
+                    onDismissUpdate()
+                    coroutineScope.showViperSnackbar(snackbarHostState, updateNoApkStr)
                 }
             },
+            onCancelDownload = onCancelDownload,
             onViewOnGithub = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
+                openReleaseUrlOrCopy(
+                    context = context,
+                    release = release,
+                    onOpenFailed = {
+                        onDismissUpdate()
+                        coroutineScope.showViperSnackbar(snackbarHostState, updateOpenLinkFailedStr)
+                    },
+                )
             },
             onDismiss = onDismissUpdate,
             show = updateState.release != null,
@@ -88,6 +113,22 @@ fun SettingsUpdateDialogs(
                 if (updateState.release == null) lastRelease = null
             },
         )
+    }
+}
+
+private fun openReleaseUrlOrCopy(
+    context: Context,
+    release: ReleaseInfo,
+    onOpenFailed: () -> Unit,
+) {
+    val launched =
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
+        }.isSuccess
+    if (!launched) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(release.name, release.htmlUrl))
+        onOpenFailed()
     }
 }
 
@@ -116,7 +157,8 @@ fun SettingsTabContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
     val tapCount = remember { mutableIntStateOf(0) }
     val debugModeEnabledStr = stringResource(R.string.debug_mode_enabled)
     val debugAlreadyEnabledStr = stringResource(R.string.debug_already_enabled)
@@ -127,8 +169,11 @@ fun SettingsTabContent(
         overscrollEffect = null,
         modifier = modifier,
     ) {
-        item {
-            DialogSectionLabel(label = stringResource(R.string.settings_general_section))
+        item(key = "general", contentType = "section_card") {
+            DialogSectionLabel(
+                label = stringResource(R.string.settings_general_section),
+                modifier = Modifier,
+            )
             DialogCard {
                 ToggleRow(
                     label = stringResource(R.string.settings_auto_start),
@@ -143,24 +188,23 @@ fun SettingsTabContent(
                     checked = globalModeEnabled,
                     onCheckedChange = onGlobalModeChanged,
                 )
-                if (!globalModeEnabled) {
-                    RowDivider()
-                    val isIncludeMode = appFilterMode == ViperRepository.FILTER_MODE_INCLUDE
-                    NavRow(
-                        label = stringResource(R.string.settings_per_app_filter),
-                        subtitle =
-                            if (isIncludeMode) {
-                                stringResource(R.string.per_app_filter_include_summary, includedAppsCount)
-                            } else {
-                                stringResource(R.string.per_app_filter_exclude_summary, excludedAppsCount)
-                            },
-                        onClick = onOpenAppFilter,
-                    )
-                }
+                RowDivider()
+                val isIncludeMode = appFilterMode == ViperRepository.FILTER_MODE_INCLUDE
+                NavRow(
+                    label = stringResource(R.string.settings_per_app_filter),
+                    subtitle =
+                        when {
+                            globalModeEnabled -> stringResource(R.string.per_app_filter_global_disabled)
+                            isIncludeMode -> stringResource(R.string.per_app_filter_include_summary, includedAppsCount)
+                            else -> stringResource(R.string.per_app_filter_exclude_summary, excludedAppsCount)
+                        },
+                    enabled = !globalModeEnabled,
+                    onClick = onOpenAppFilter,
+                )
             }
         }
 
-        item {
+        item(key = "files", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.settings_files_section))
             DialogCard {
                 ActionRow(
@@ -186,7 +230,7 @@ fun SettingsTabContent(
             }
         }
 
-        item {
+        item(key = "about", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.settings_about_section))
             DialogCard {
                 InfoRow(
@@ -194,13 +238,13 @@ fun SettingsTabContent(
                     value = if (driverStatus.installed) driverStatus.versionName else "-",
                     onClick = {
                         if (debugModeEnabled) {
-                            Toast.makeText(context, debugAlreadyEnabledStr, Toast.LENGTH_SHORT).show()
+                            coroutineScope.showViperSnackbar(snackbarHostState, debugAlreadyEnabledStr)
                         } else {
                             tapCount.intValue++
                             if (tapCount.intValue >= 7) {
                                 tapCount.intValue = 0
                                 onDebugUnlocked()
-                                Toast.makeText(context, debugModeEnabledStr, Toast.LENGTH_SHORT).show()
+                                coroutineScope.showViperSnackbar(snackbarHostState, debugModeEnabledStr)
                             }
                         }
                     },
@@ -233,6 +277,9 @@ fun SettingsTabContent(
                             text = appVersionName,
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     onClick = onCheckUpdate,

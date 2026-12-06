@@ -34,8 +34,10 @@ import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -48,21 +50,32 @@ fun UpdateDialog(
     downloading: Boolean,
     downloadProgress: Int,
     onDownloadInstall: () -> Unit,
+    onCancelDownload: () -> Unit,
     onViewOnGithub: () -> Unit,
     onDismiss: () -> Unit,
     show: Boolean = true,
     onDismissFinished: (() -> Unit)? = null,
 ) {
+    val backdrop = LocalViperBackdrop.current
     val bodyColor = MiuixTheme.colorScheme.onSurface
     val headingColor = MiuixTheme.colorScheme.primary
-    val codeColor = bodyColor.copy(alpha = 0.85f)
+    val codeColor = MiuixTheme.colorScheme.onSurfaceSecondary
     val semanticColors = ViperThemeTokens.semanticColors
     val blocks = remember(release.body) { parseBlocks(release.body) }
+    val cardColors =
+        if (backdrop == null || !isRuntimeShaderSupported()) {
+            GlassCardDefaults.colors(color = MiuixTheme.colorScheme.secondaryContainer)
+        } else {
+            GlassCardDefaults.colors()
+        }
 
     GlassDialog(
-        onDismissRequest = { if (!downloading) onDismiss() },
+        onDismissRequest = {
+            if (downloading) onCancelDownload()
+            onDismiss()
+        },
         show = show,
-        backdrop = LocalViperBackdrop.current,
+        backdrop = backdrop,
         title =
             stringResource(
                 if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title,
@@ -86,7 +99,13 @@ fun UpdateDialog(
                 modifier = Modifier.padding(bottom = UiDimens.Medium),
             )
             if (blocks.isNotEmpty()) {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                GlassCard(
+                    colors = cardColors,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false),
+                ) {
                     CompositionLocalProvider(LocalOverscrollFactory provides null) {
                         Column(
                             modifier =
@@ -120,31 +139,37 @@ fun UpdateDialog(
                 )
             }
             Spacer(modifier = Modifier.height(UiDimens.Standard))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
-            ) {
+            if (downloading) {
                 ViperGlassDialogButton(
-                    text = stringResource(R.string.update_view_on_github),
-                    onClick = onViewOnGithub,
-                    enabled = !downloading,
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(android.R.string.cancel),
+                    onClick = onCancelDownload,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                if (!upToDate) {
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                ) {
                     ViperGlassDialogButton(
-                        text = stringResource(R.string.update_download_install),
-                        onClick = onDownloadInstall,
-                        enabled = !downloading,
+                        text = stringResource(R.string.update_view_on_github),
+                        onClick = onViewOnGithub,
                         modifier = Modifier.weight(1f),
-                        role = GlassDialogButtonRole.Primary,
                     )
-                } else {
-                    ViperGlassDialogButton(
-                        text = stringResource(R.string.action_close),
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        role = GlassDialogButtonRole.Primary,
-                    )
+                    if (!upToDate) {
+                        ViperGlassDialogButton(
+                            text = stringResource(R.string.update_download_install),
+                            onClick = onDownloadInstall,
+                            modifier = Modifier.weight(1f),
+                            role = GlassDialogButtonRole.Primary,
+                        )
+                    } else {
+                        ViperGlassDialogButton(
+                            text = stringResource(R.string.action_close),
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            role = GlassDialogButtonRole.Primary,
+                        )
+                    }
                 }
             }
         }
