@@ -265,6 +265,7 @@
     <string name="preset_label_updated">Last Updated</string>
     <string name="preset_search">Search presets</string>
     <string name="preset_search_empty">No matching presets</string>
+    <string name="preset_fast_scroller_desc">Alphabetical preset index</string>
 
     <!-- Driver Status -->
     <string name="driver_not_found">Driver not found</string>

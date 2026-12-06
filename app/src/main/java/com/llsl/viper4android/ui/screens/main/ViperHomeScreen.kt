@@ -595,6 +595,15 @@ fun ViperHomeScreen(
                             listState = listStates[page],
                             contentPadding = listContentPadding,
                             onSelectPreset = onOpenPresetDetail,
+                            onJumpScroll = { isAtTop ->
+                                val barState = presetsScrollBehavior.state
+                                if (isAtTop) {
+                                    barState.heightOffset = 0f
+                                    barState.contentOffset = 0f
+                                } else {
+                                    barState.heightOffset = barState.heightOffsetLimit
+                                }
+                            },
                             modifier = pageScrollModifier,
                         )
                     }

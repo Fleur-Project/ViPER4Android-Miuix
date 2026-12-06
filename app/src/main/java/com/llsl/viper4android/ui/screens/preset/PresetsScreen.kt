@@ -1,9 +1,11 @@
 package com.llsl.viper4android.ui.screens.preset
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -11,17 +13,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.ui.components.AlphabetFastScroller
+import com.llsl.viper4android.ui.components.AlphabetScrollerContentEndReserve
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogIconActionRow
@@ -36,6 +42,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.showViperSnackbar
@@ -45,8 +52,24 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
+
+private const val MIN_PRESETS_FOR_FAST_SCROLLER = 8
+
+@Composable
+private fun rememberPresetComparator(): Comparator<Preset> {
+    val locale = LocalLocale.current.platformLocale
+    return remember(locale) {
+        val collator =
+            Collator.getInstance(locale).apply {
+                strength = Collator.SECONDARY
+            }
+        compareBy<Preset, String>(collator) { it.name }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+    }
+}
 
 @Composable
 fun PresetsTabContent(
@@ -56,30 +79,67 @@ fun PresetsTabContent(
     onSelectPreset: (Long) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onJumpScroll: ((isAtTop: Boolean) -> Unit)? = null,
 ) {
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        overscrollEffect = null,
-        verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
-        modifier = modifier,
-    ) {
-        when {
-            presets == null -> {
-                centeredLoadingItem(R.string.preset_loading)
-            }
+    val layoutDirection = LocalLayoutDirection.current
+    val comparator = rememberPresetComparator()
+    val indexed =
+        remember(presets, comparator) {
+            presets?.let { buildAlphabetIndex(items = it, comparator = comparator, nameSelector = { p -> p.name }) }
+        }
+    val showFastScroller by remember(indexed, listState) {
+        derivedStateOf {
+            (indexed?.sortedItems?.size ?: 0) >= MIN_PRESETS_FOR_FAST_SCROLLER &&
+                (listState.canScrollForward || listState.canScrollBackward)
+        }
+    }
+    val listContentPadding =
+        if (showFastScroller) {
+            PaddingValues(
+                start = contentPadding.calculateStartPadding(layoutDirection),
+                end = contentPadding.calculateEndPadding(layoutDirection) + AlphabetScrollerContentEndReserve,
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding(),
+            )
+        } else {
+            contentPadding
+        }
 
-            presets.isEmpty() -> {
-                centeredEmptyItem(R.string.preset_empty)
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            contentPadding = listContentPadding,
+            overscrollEffect = null,
+            verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
+            modifier = modifier,
+        ) {
+            when {
+                indexed == null -> {
+                    centeredLoadingItem(R.string.preset_loading)
+                }
 
-            else -> {
-                presetListItems(
-                    presets = presets,
-                    lastLoadedName = lastLoadedName,
-                    onSelectPreset = onSelectPreset,
-                )
+                indexed.sortedItems.isEmpty() -> {
+                    centeredEmptyItem(R.string.preset_empty)
+                }
+
+                else -> {
+                    presetListItems(
+                        presets = indexed.sortedItems,
+                        lastLoadedName = lastLoadedName,
+                        onSelectPreset = onSelectPreset,
+                    )
+                }
             }
+        }
+        if (showFastScroller && indexed != null) {
+            AlphabetFastScroller(
+                listState = listState,
+                sectionFirstIndex = indexed.sectionFirstIndex,
+                indexToSection = indexed.indexToSection,
+                contentPadding = contentPadding,
+                onJumpScroll = onJumpScroll,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
         }
     }
 }
@@ -111,18 +171,21 @@ fun PresetSearchOverlay(
     onSelectPreset: (Long) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val comparator = rememberPresetComparator()
     ViperSearchOverlay(
         expanded = expanded,
         label = stringResource(R.string.preset_search),
         onDismissRequest = onDismissRequest,
     ) { contentPadding, listModifier, listState, query ->
         val filtered =
-            remember(presets, query) {
-                if (query.isEmpty()) {
-                    presets
-                } else {
-                    presets.filter { preset -> preset.name.contains(query, ignoreCase = true) }
-                }
+            remember(presets, query, comparator) {
+                val matched =
+                    if (query.isEmpty()) {
+                        presets
+                    } else {
+                        presets.filter { preset -> preset.name.contains(query, ignoreCase = true) }
+                    }
+                matched.sortedWith(comparator)
             }
         LazyColumn(
             state = listState,

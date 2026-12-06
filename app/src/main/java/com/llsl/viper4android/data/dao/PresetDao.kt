@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PresetDao {
-    @Query("SELECT * FROM presets ORDER BY name ASC")
+    @Query("SELECT * FROM presets ORDER BY name COLLATE NOCASE ASC")
     fun getAll(): Flow<List<Preset>>
 
     @Query("SELECT * FROM presets WHERE id = :id")
