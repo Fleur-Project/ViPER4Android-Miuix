@@ -134,6 +134,7 @@ fun EffectSection(
     descriptionRes: Int,
     modifier: Modifier = Modifier,
     icon: VariableSymbol? = null,
+    summary: String? = null,
     hasEnableSwitch: Boolean = true,
     toggleOnly: Boolean = false,
     initiallyExpanded: Boolean = false,
@@ -172,8 +173,7 @@ fun EffectSection(
                             if (!toggleOnly) {
                                 stateDescription = if (expanded) expandedLabel else collapsedLabel
                             }
-                        }
-                        .combinedClickable(
+                        }.combinedClickable(
                             role = if (toggleOnly) Role.Switch else Role.Button,
                             onClick =
                                 if (toggleOnly) {
@@ -191,6 +191,7 @@ fun EffectSection(
             ) {
                 BasicComponent(
                     title = title,
+                    summary = summary,
                     startAction =
                         if (icon != null) {
                             {
@@ -1130,6 +1131,7 @@ fun DdcSection(
         onEnabledChange = viewModel::setDdcEnabled,
         descriptionRes = R.string.effect_desc_ddc,
         icon = MiuixIcons.Symbol.Earphones,
+        summary = device.takeIf { it.isNotBlank() },
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_ddc_device),
@@ -1219,6 +1221,7 @@ fun EqualizerSection(
         onEnabledChange = onEnabledChange,
         descriptionRes = R.string.effect_desc_equalizer,
         icon = MiuixIcons.Symbol.Tune,
+        summary = stringResource(R.string.label_eq_n_bands, bandCount),
     ) {
         val bandCounts = listOf(10, 15, 25, 31)
         val bandCountOptions = bandCounts.map { stringResource(R.string.label_eq_n_bands, it) }
@@ -1523,6 +1526,7 @@ fun ConvolverSection(
         onEnabledChange = viewModel::setConvolverEnabled,
         descriptionRes = R.string.effect_desc_convolver,
         icon = MiuixIcons.Symbol.File,
+        summary = kernel.takeIf { it.isNotBlank() },
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_convolver_kernel),

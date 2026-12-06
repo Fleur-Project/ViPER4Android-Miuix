@@ -78,7 +78,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         }
     }
 
-    fun returnToEffectsHome() {
+    fun returnToHome() {
         homePagerState.requestScrollToPage(0)
         while (backStack.size > 1) {
             backStack.removeLastOrNull()
@@ -128,7 +128,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onRename = viewModel::renameDevice,
                 onLoad = { deviceId ->
                     viewModel.loadDevicePreset(deviceId)
-                    returnToEffectsHome()
+                    returnToHome()
                 },
                 onUpdate = viewModel::saveDevicePreset,
                 onDelete = { deviceId ->
@@ -150,7 +150,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onRename = viewModel::renamePreset,
                 onLoad = { id ->
                     viewModel.loadPreset(id)
-                    returnToEffectsHome()
+                    returnToHome()
                 },
                 onUpdate = viewModel::updatePreset,
                 onDelete = { id ->

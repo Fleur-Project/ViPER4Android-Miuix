@@ -1,9 +1,10 @@
 package com.llsl.viper4android.ui.screens.preset
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,12 +19,11 @@ import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogIconActionRow
-import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.InputDialog
 import com.llsl.viper4android.ui.components.MiuixBackButton
-import com.llsl.viper4android.ui.components.NavRow
+import com.llsl.viper4android.ui.components.PresetCard
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
@@ -42,6 +42,7 @@ import java.util.Locale
 @Composable
 fun PresetsTabContent(
     presets: List<Preset>,
+    lastLoadedName: String?,
     contentPadding: PaddingValues,
     onSelectPreset: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -51,25 +52,18 @@ fun PresetsTabContent(
         state = listState,
         contentPadding = contentPadding,
         overscrollEffect = null,
+        verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
         modifier = modifier,
     ) {
         if (presets.isEmpty()) {
             centeredEmptyItem(R.string.preset_empty)
         } else {
-            itemsIndexed(presets, key = { _, preset -> preset.id }) { index, preset ->
-                GroupedCardRow(
-                    isFirst = index == 0,
-                    isLast = index == presets.lastIndex,
-                ) {
-                    NavRow(
-                        label = preset.name,
-                        subtitle = stringResource(R.string.preset_tap_for_details),
-                        onClick = { onSelectPreset(preset.id) },
-                    )
-                    if (index != presets.lastIndex) {
-                        RowDivider()
-                    }
-                }
+            items(presets, key = { preset -> preset.id }) { preset ->
+                PresetCard(
+                    preset = preset,
+                    lastLoaded = preset.name == lastLoadedName,
+                    onClick = { onSelectPreset(preset.id) },
+                )
             }
         }
     }

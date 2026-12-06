@@ -15,7 +15,29 @@
     <string name="menu_presets">预设</string>
     <string name="menu_settings">设置</string>
     <string name="menu_devices">设备</string>
-    <string name="tab_effects">音效</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_tune">Tune</string>
+
+    <!-- Home -->
+    <string name="home_signal_path">Signal path</string>
+    <string name="home_stage_count">%1$d of %2$d active</string>
+    <string name="home_last_loaded">Last loaded</string>
+    <string name="home_none_loaded">No preset loaded</string>
+    <string name="home_save_current">Save current</string>
+    <string name="home_save_current_desc">Store the current effects as a preset</string>
+    <string name="home_open_presets">Open presets</string>
+    <string name="home_open_presets_desc">Browse and load saved presets</string>
+    <string name="home_quick_controls">Quick controls</string>
+    <string name="home_master_off">Master is off. Turn it on from Home.</string>
+    <string name="home_driver_idle">Idle</string>
+    <string name="home_sampling_rate">%1$d Hz</string>
+
+    <!-- Tune categories -->
+    <string name="tune_category_all">All</string>
+    <string name="tune_category_dynamics">Dynamics</string>
+    <string name="tune_category_tone">Tone</string>
+    <string name="tune_category_space">Space</string>
+    <string name="tune_category_output">Output</string>
 
     <!-- Common -->
     <string name="label_max_gain">最大增益</string>
@@ -227,7 +249,6 @@
     <string name="preset_load_confirm">确定加载 "%1$s"? 当前设置将被替换.</string>
     <string name="preset_delete_title">删除预设</string>
     <string name="preset_delete_confirm">确定删除 "%1$s"? 此操作不可逆.</string>
-    <string name="preset_tap_for_details">点击查看详情</string>
     <string name="preset_label_created">已创建</string>
     <string name="preset_label_updated">最后更新</string>
 

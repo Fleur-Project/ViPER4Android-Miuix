@@ -177,6 +177,9 @@ class MainViewModel
         val updateState: StateFlow<UpdateState>
             field: MutableStateFlow<UpdateState> = MutableStateFlow(UpdateState())
 
+        val lastLoadedName: StateFlow<String?>
+            field: MutableStateFlow<String?> = MutableStateFlow(null)
+
         private var viperService: ViperService? = null
         private var serviceBound = false
         private val audioOutputDetector = AudioOutputDetector(application)
@@ -1136,6 +1139,7 @@ class MainViewModel
                 val json = JSONObject(saved.settingsJson)
                 uiState.update { deserializeEffectPrefs(json, it) }
                 saveEffectPrefs(repository, uiState.value)
+                lastLoadedName.value = saved.deviceName
                 dispatchFullState()
             }
         }
@@ -1457,6 +1461,7 @@ class MainViewModel
                 val json = JSONObject(preset.settingsJson)
                 uiState.update { deserializeEffectPrefs(json, it) }
                 saveEffectPrefs(repository, uiState.value)
+                lastLoadedName.value = preset.name
                 dispatchFullState()
             }
         }

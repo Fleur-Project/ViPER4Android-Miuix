@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,17 +28,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.constrainWidth
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,50 +46,43 @@ import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
+import com.llsl.viper4android.ui.screens.home.HomePage
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
-import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
-import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Device
+import top.yukonga.miuix.kmp.icon.symbol.HomeButton
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
-import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
-import top.yukonga.miuix.kmp.material.GlassColorBlendMode
-import top.yukonga.miuix.kmp.material.GlassColorLayer
-import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import kotlin.time.Duration.Companion.milliseconds
 
-const val HOME_PAGE_COUNT = 4
-private const val TAB_EFFECTS = 0
-private const val TAB_DEVICES = 1
-private const val TAB_PRESETS = 2
-private const val TAB_SETTINGS = 3
+const val HOME_PAGE_COUNT = 5
+private const val TAB_HOME = 0
+private const val TAB_TUNE = 1
+private const val TAB_DEVICES = 2
+private const val TAB_PRESETS = 3
+private const val TAB_SETTINGS = 4
 
 @Composable
 fun ViperHomeScreen(
@@ -113,6 +101,7 @@ fun ViperHomeScreen(
 
     val coroutineScope = rememberCoroutineScope()
     var pendingTabTarget by remember { mutableStateOf<Int?>(null) }
+    var tuneCategory by rememberSaveable { mutableStateOf(TuneCategory.All) }
 
     fun scrollToTab(target: Int) {
         coroutineScope.launch {
@@ -130,21 +119,21 @@ fun ViperHomeScreen(
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isTopRoute && pagerState.currentPage != TAB_EFFECTS,
-        onBackCompleted = { scrollToTab(TAB_EFFECTS) },
+        isBackEnabled = isTopRoute && pagerState.currentPage != TAB_HOME,
+        onBackCompleted = { scrollToTab(TAB_HOME) },
     )
 
     LaunchedEffect(pagerState.settledPage) {
-        if (pagerState.settledPage == TAB_SETTINGS) {
+        if (pagerState.settledPage == TAB_HOME || pagerState.settledPage == TAB_SETTINGS) {
             viewModel.queryDriverStatus()
         }
     }
 
-    val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
     val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
+    val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
@@ -173,63 +162,72 @@ fun ViperHomeScreen(
 
     val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
     val clearedStr = stringResource(R.string.preset_cleared)
-    val effectsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val homeScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val tuneScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val devicesScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val presetsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val settingsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     val scrollBehaviors =
         remember(
-            effectsScrollBehavior,
+            homeScrollBehavior,
+            tuneScrollBehavior,
             devicesScrollBehavior,
             presetsScrollBehavior,
             settingsScrollBehavior,
         ) {
             listOf(
-                effectsScrollBehavior,
+                homeScrollBehavior,
+                tuneScrollBehavior,
                 devicesScrollBehavior,
                 presetsScrollBehavior,
                 settingsScrollBehavior,
             )
         }
-    val effectsListState = rememberLazyListState()
+    val homeListState = rememberLazyListState()
+    val tuneListState = rememberLazyListState()
     val devicesListState = rememberLazyListState()
     val presetsListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
     val listStates =
-        remember(effectsListState, devicesListState, presetsListState, settingsListState) {
-            listOf(effectsListState, devicesListState, presetsListState, settingsListState)
+        remember(homeListState, tuneListState, devicesListState, presetsListState, settingsListState) {
+            listOf(homeListState, tuneListState, devicesListState, presetsListState, settingsListState)
         }
     val currentPage = pagerState.currentPage
     val isContentScrolled by remember(currentPage, listStates) {
         derivedStateOf { listStates[currentPage].canScrollBackward }
     }
-    val semanticColors = ViperThemeTokens.semanticColors
 
-    val effectsLabel = stringResource(R.string.tab_effects)
+    val tuneLabel = stringResource(R.string.tab_tune)
+    val homeLabel = stringResource(R.string.tab_home)
     val devicesLabel = stringResource(R.string.menu_devices)
     val presetsLabel = stringResource(R.string.menu_presets)
     val settingsLabel = stringResource(R.string.menu_settings)
     val navItems =
-        remember(effectsLabel, devicesLabel, presetsLabel, settingsLabel) {
+        remember(homeLabel, tuneLabel, devicesLabel, presetsLabel, settingsLabel) {
             listOf(
                 GlassNavigationItem(
+                    icon = MiuixIcons.Symbol.HomeButton.toImageVector(weight = SymbolWeights.Medium),
+                    label = homeLabel,
+                    contentDescription = homeLabel,
+                ),
+                GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Tune.toImageVector(weight = SymbolWeights.Medium),
-                    label = null,
-                    contentDescription = effectsLabel,
+                    label = tuneLabel,
+                    contentDescription = tuneLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Device.toImageVector(weight = SymbolWeights.Medium),
-                    label = null,
+                    label = devicesLabel,
                     contentDescription = devicesLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Playlist.toImageVector(weight = SymbolWeights.Medium),
-                    label = null,
+                    label = presetsLabel,
                     contentDescription = presetsLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Medium),
-                    label = null,
+                    label = settingsLabel,
                     contentDescription = settingsLabel,
                 ),
             )
@@ -237,12 +235,14 @@ fun ViperHomeScreen(
 
     val topBarTitle =
         when (currentPage) {
+            TAB_HOME -> stringResource(R.string.app_name)
+            TAB_TUNE -> stringResource(R.string.tab_tune)
             TAB_DEVICES -> stringResource(R.string.device_dialog_title)
             TAB_PRESETS -> stringResource(R.string.menu_presets)
             TAB_SETTINGS -> stringResource(R.string.menu_settings)
             else -> stringResource(R.string.app_name)
         }
-    val topBarSubtitle = if (currentPage == TAB_EFFECTS) activeDeviceName else ""
+    val topBarSubtitle = if (currentPage == TAB_TUNE) activeDeviceName else ""
 
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
@@ -262,7 +262,9 @@ fun ViperHomeScreen(
                 scrollBehavior = scrollBehaviors[currentPage],
                 actions = {
                     when (currentPage) {
-                        TAB_EFFECTS -> {
+                        TAB_HOME,
+                        TAB_TUNE,
+                        -> {
                             ViperTopBarIconButton(
                                 symbol = MiuixIcons.Symbol.Info,
                                 contentDescription = stringResource(R.string.menu_driver_status),
@@ -303,7 +305,6 @@ fun ViperHomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                val navItemCount = navItems.size
                 GlassNavigationBar(
                     items = navItems,
                     selectedIndex = pendingTabTarget ?: currentPage,
@@ -316,32 +317,7 @@ fun ViperHomeScreen(
                                     .union(WindowInsets.displayCutout)
                                     .only(WindowInsetsSides.Horizontal),
                             ).padding(horizontal = UiDimens.NavBarHorizontalPadding)
-                            .layout { measurable, constraints ->
-                                val actionWidth =
-                                    (GlassNavigationBarDefaults.Height + GlassNavigationBarDefaults.ActionSpacing).roundToPx()
-                                val destinationGap =
-                                    (UiDimens.ListItemGap * (navItemCount - 1) - UiDimens.Compact).roundToPx()
-                                val available = constraints.maxWidth - actionWidth + destinationGap
-                                val width =
-                                    if (constraints.hasBoundedWidth &&
-                                        available > UiDimens.NavBarWideBreakpoint.roundToPx()
-                                    ) {
-                                        constraints.constrainWidth(UiDimens.NavBarMaxContentWidth.roundToPx() + actionWidth)
-                                    } else {
-                                        constraints.maxWidth
-                                    }
-                                val placeable =
-                                    measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                                layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-                            },
-                    trailingAction = {
-                        MasterPowerGlassButton(
-                            masterOn = masterEnable,
-                            semanticColors = semanticColors,
-                            backdrop = contentBackdrop,
-                            onToggle = { viewModel.setMasterEnabled(!masterEnable) },
-                        )
-                    },
+                            .widthIn(max = UiDimens.NavBarMaxContentWidth),
                 )
             }
         },
@@ -408,9 +384,31 @@ fun ViperHomeScreen(
         ) { page ->
             val pageScrollModifier = Modifier.viperPageScroll(scrollBehaviors[page])
             when (page) {
-                TAB_EFFECTS -> {
-                    EffectsPage(
+                TAB_HOME -> {
+                    HomePage(
                         viewModel = viewModel,
+                        listState = listStates[page],
+                        contentPadding =
+                            PaddingValues(
+                                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+                            ),
+                        onOpenTuneCategory = { category ->
+                            tuneCategory = category
+                            coroutineScope.launch { listStates[TAB_TUNE].scrollToItem(0) }
+                            scrollToTab(TAB_TUNE)
+                        },
+                        onSaveCurrent = { showSavePresetInput = true },
+                        onOpenPresets = { scrollToTab(TAB_PRESETS) },
+                        modifier = pageScrollModifier,
+                    )
+                }
+
+                TAB_TUNE -> {
+                    TunePage(
+                        viewModel = viewModel,
+                        category = tuneCategory,
+                        onCategoryChange = { tuneCategory = it },
                         listState = listStates[page],
                         contentPadding =
                             PaddingValues(
@@ -435,6 +433,7 @@ fun ViperHomeScreen(
                 TAB_PRESETS -> {
                     PresetsTabContent(
                         presets = presets,
+                        lastLoadedName = lastLoadedName,
                         listState = listStates[page],
                         contentPadding = listContentPadding,
                         onSelectPreset = onOpenPresetDetail,
@@ -460,25 +459,6 @@ fun ViperHomeScreen(
 }
 
 @Composable
-private fun EffectsPage(
-    viewModel: MainViewModel,
-    listState: LazyListState,
-    contentPadding: PaddingValues,
-    onOpenEqEditor: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    EffectList(
-        state = state,
-        viewModel = viewModel,
-        contentPadding = contentPadding,
-        onOpenEqEditor = onOpenEqEditor,
-        listState = listState,
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun DevicesPage(
     viewModel: MainViewModel,
     listState: LazyListState,
@@ -496,62 +476,6 @@ private fun DevicesPage(
         listState = listState,
         modifier = modifier,
     )
-}
-
-@Composable
-private fun MasterPowerGlassButton(
-    masterOn: Boolean,
-    semanticColors: com.llsl.viper4android.ui.theme.ViperSemanticColors,
-    backdrop: Backdrop?,
-    onToggle: () -> Unit,
-) {
-    val masterStateDesc =
-        stringResource(
-            if (masterOn) R.string.status_active else R.string.status_inactive,
-        )
-    val containerColor =
-        if (masterOn) {
-            semanticColors.masterOnContainer
-        } else {
-            MiuixTheme.colorScheme.errorContainer
-        }
-    val onContainerColor =
-        if (masterOn) {
-            semanticColors.masterOnContent
-        } else {
-            MiuixTheme.colorScheme.onErrorContainer
-        }
-    val baseButtonMaterial = GlassTopAppBarDefaults.buttonMaterial()
-    val fabMaterial =
-        remember(baseButtonMaterial, containerColor) {
-            baseButtonMaterial.copy(
-                third =
-                    GlassColorLayer(
-                        color = containerColor.copy(alpha = 0.88f),
-                        mode = GlassColorBlendMode.SrcOver,
-                    ),
-            )
-        }
-    GlassFloatingActionButton(
-        onClick = onToggle,
-        backdrop = backdrop,
-        size = GlassNavigationBarDefaults.Height,
-        material = fabMaterial,
-        fill = containerColor,
-        modifier =
-            Modifier.semantics {
-                toggleableState = ToggleableState(masterOn)
-                stateDescription = masterStateDesc
-            },
-    ) {
-        Symbol(
-            symbol = MiuixIcons.Symbol.Power,
-            contentDescription = stringResource(R.string.master_enable),
-            weight = SymbolWeights.Medium,
-            tint = onContainerColor,
-            modifier = Modifier.size(UiDimens.IconLarge),
-        )
-    }
 }
 
 @Composable
