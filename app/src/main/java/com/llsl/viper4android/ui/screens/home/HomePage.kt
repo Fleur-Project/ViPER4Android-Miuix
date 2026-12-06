@@ -223,7 +223,7 @@ private fun MasterHero(
                     style = MiuixTheme.textStyles.body2,
                     color =
                         if (masterOn) {
-                            MiuixTheme.colorScheme.primary
+                            MiuixTheme.colorScheme.onSurface
                         } else {
                             MiuixTheme.colorScheme.onSurfaceVariantSummary
                         },

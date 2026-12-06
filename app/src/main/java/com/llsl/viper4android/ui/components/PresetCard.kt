@@ -73,11 +73,11 @@ fun PresetCard(
                             Text(
                                 text = stringResource(R.string.home_last_loaded),
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onPrimaryContainer,
+                                color = MiuixTheme.colorScheme.onSurfaceContainerHighest,
                                 modifier =
                                     Modifier
                                         .clip(RoundedCornerShape(percent = 50))
-                                        .background(MiuixTheme.colorScheme.primaryContainer)
+                                        .background(MiuixTheme.colorScheme.surfaceContainerHighest)
                                         .padding(
                                             horizontal = UiDimens.Compact,
                                             vertical = UiDimens.Tiny,
