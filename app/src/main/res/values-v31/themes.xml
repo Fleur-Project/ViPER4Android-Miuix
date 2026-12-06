@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.ViPER4Android" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.ViPER4Android" parent="Theme.ViPER4Android.Base">
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_animated</item>
         <item name="android:windowSplashScreenAnimationDuration">1200</item>
