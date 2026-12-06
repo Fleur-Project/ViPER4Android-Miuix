@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -192,9 +195,10 @@ fun ViperHomeScreen(
             listOf(homeListState, tuneListState, devicesListState, presetsListState, settingsListState)
         }
     val currentPage = pagerState.currentPage
-    val isContentScrolled by remember(currentPage, listStates, scrollBehaviors) {
+    val isContentScrolled by remember(pagerState, listStates, scrollBehaviors) {
         derivedStateOf {
-            listStates[currentPage].canScrollBackward || scrollBehaviors[currentPage].state.overscrollOffset < -1f
+            val page = pagerState.currentPage
+            listStates[page].canScrollBackward || scrollBehaviors[page].state.overscrollOffset < -1f
         }
     }
 
@@ -379,11 +383,21 @@ fun ViperHomeScreen(
             )
         },
     ) { paddingValues ->
+        val layoutDirection = LocalLayoutDirection.current
+        val horizontalInsetStart = paddingValues.calculateStartPadding(layoutDirection)
+        val horizontalInsetEnd = paddingValues.calculateEndPadding(layoutDirection)
         val listContentPadding =
             PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
+                start = horizontalInsetStart + UiDimens.Standard,
+                end = horizontalInsetEnd + UiDimens.Standard,
                 top = paddingValues.calculateTopPadding() + UiDimens.Large,
+                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+            )
+        val tuneContentPadding =
+            PaddingValues(
+                start = horizontalInsetStart,
+                end = horizontalInsetEnd,
+                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
@@ -407,11 +421,7 @@ fun ViperHomeScreen(
                     HomePage(
                         viewModel = viewModel,
                         listState = listStates[page],
-                        contentPadding =
-                            PaddingValues(
-                                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                            ),
+                        contentPadding = listContentPadding,
                         onOpenTuneCategory = { category ->
                             tuneCategory = category
                             coroutineScope.launch { listStates[TAB_TUNE].scrollToItem(0) }
@@ -428,11 +438,7 @@ fun ViperHomeScreen(
                         viewModel = viewModel,
                         category = tuneCategory,
                         listState = listStates[page],
-                        contentPadding =
-                            PaddingValues(
-                                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                            ),
+                        contentPadding = tuneContentPadding,
                         onOpenHome = { scrollToTab(TAB_HOME) },
                         onOpenEqEditor = onOpenEqEditor,
                         modifier = pageScrollModifier,
