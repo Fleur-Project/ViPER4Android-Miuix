@@ -63,9 +63,40 @@ sealed interface CloudCatalogFetchResult {
 }
 
 @Immutable
+data class CloudCompanionAsset(
+    val kind: CloudResourceKind,
+    val name: String,
+    val sizeBytes: Long,
+    val availableInRepo: Boolean,
+    val alreadyInstalled: Boolean,
+)
+
+@Immutable
+data class CloudPresetPreview(
+    val presetSizeBytes: Long,
+    val companions: List<CloudCompanionAsset>,
+) {
+    val missingDownloadBytes: Long
+        get() =
+            presetSizeBytes +
+                companions
+                    .filter { it.availableInRepo && !it.alreadyInstalled }
+                    .sumOf { it.sizeBytes }
+
+    val totalBundledBytes: Long
+        get() =
+            presetSizeBytes +
+                companions
+                    .filter { it.availableInRepo }
+                    .sumOf { it.sizeBytes }
+}
+
+@Immutable
 data class CloudSingleDownloadResult(
     val itemName: String,
     val companionCount: Int,
+    val companionNames: List<String> = emptyList(),
+    val totalDownloadedBytes: Long = 0L,
     val savedPresetId: Long? = null,
 )
 
@@ -74,6 +105,7 @@ data class CloudBatchDownloadSummary(
     val requestedCount: Int,
     val succeededCount: Int,
     val companionCount: Int,
+    val totalDownloadedBytes: Long = 0L,
     val failedCount: Int,
 )
 
@@ -98,6 +130,54 @@ class CloudPresetRepository
         }
 
         private val cacheLock = Any()
+        private val previewJsonCache = LinkedHashMap<String, String>(32, 0.75f, true)
+
+        suspend fun inspectPreset(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+        ): CloudPresetPreview =
+            withContext(Dispatchers.IO) {
+                val rawJson = fetchPresetJsonCached(item)
+                val parsed = deserializeEffectPrefs(JSONObject(rawJson), EffectState())
+                val companions =
+                    buildList {
+                        val rawDdc = stripVdcExtension(parsed.ddc.device.trim())
+                        if (parsed.ddc.enable && rawDdc.isNotEmpty()) {
+                            val match = findMatchingDdc(catalog, rawDdc)
+                            val displayName = match?.fileName ?: "$rawDdc.vdc"
+                            val installedName = sanitizeFileName(displayName)
+                            val exists = File(getFilesDir("DDC"), installedName).exists()
+                            add(
+                                CloudCompanionAsset(
+                                    kind = CloudResourceKind.DDC,
+                                    name = displayName,
+                                    sizeBytes = match?.sizeBytes ?: 0L,
+                                    availableInRepo = match != null,
+                                    alreadyInstalled = exists,
+                                ),
+                            )
+                        }
+                        val rawKernel = parsed.convolver.kernelFile.trim()
+                        if (parsed.convolver.enable && rawKernel.isNotEmpty()) {
+                            val match = findMatchingKernel(catalog, rawKernel)
+                            val fileName = sanitizeFileName(match?.fileName ?: rawKernel)
+                            val exists = File(getFilesDir("Kernel"), fileName).exists()
+                            add(
+                                CloudCompanionAsset(
+                                    kind = CloudResourceKind.KERNEL,
+                                    name = match?.fileName ?: fileName,
+                                    sizeBytes = match?.sizeBytes ?: 0L,
+                                    availableInRepo = match != null,
+                                    alreadyInstalled = exists,
+                                ),
+                            )
+                        }
+                    }
+                CloudPresetPreview(
+                    presetSizeBytes = item.sizeBytes,
+                    companions = companions,
+                )
+            }
 
         suspend fun fetchCatalog(forceRefresh: Boolean = false): CloudCatalogFetchResult =
             withContext(Dispatchers.IO) {
@@ -168,12 +248,20 @@ class CloudPresetRepository
                     CloudResourceKind.PRESET -> downloadPresetWithDependencies(item, catalog)
                     CloudResourceKind.DDC -> {
                         downloadFileToDir(item.path, getFilesDir("DDC"), sanitizeFileName(item.fileName))
-                        CloudSingleDownloadResult(item.displayName, companionCount = 0)
+                        CloudSingleDownloadResult(
+                            itemName = item.displayName,
+                            companionCount = 0,
+                            totalDownloadedBytes = item.sizeBytes,
+                        )
                     }
 
                     CloudResourceKind.KERNEL -> {
                         downloadFileToDir(item.path, getFilesDir("Kernel"), sanitizeFileName(item.fileName))
-                        CloudSingleDownloadResult(item.displayName, companionCount = 0)
+                        CloudSingleDownloadResult(
+                            itemName = item.displayName,
+                            companionCount = 0,
+                            totalDownloadedBytes = item.sizeBytes,
+                        )
                     }
                 }
             }
@@ -186,6 +274,7 @@ class CloudPresetRepository
             withContext(Dispatchers.IO) {
                 var succeeded = 0
                 var companions = 0
+                var totalBytes = 0L
                 var failed = 0
                 val total = items.size
                 items.forEachIndexed { index, item ->
@@ -195,6 +284,7 @@ class CloudPresetRepository
                         val result = downloadItem(item, catalog)
                         succeeded++
                         companions += result.companionCount
+                        totalBytes += result.totalDownloadedBytes
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -207,6 +297,7 @@ class CloudPresetRepository
                     requestedCount = total,
                     succeededCount = succeeded,
                     companionCount = companions,
+                    totalDownloadedBytes = totalBytes,
                     failedCount = failed,
                 )
             }
@@ -233,10 +324,11 @@ class CloudPresetRepository
             item: CloudRepoItem,
             catalog: CloudIndexCatalog,
         ): CloudSingleDownloadResult {
-            val rawJson = fetchRawText(item.path)
+            val rawJson = fetchPresetJsonCached(item)
             val obj = JSONObject(rawJson)
             val parsed = deserializeEffectPrefs(obj, EffectState())
-            var companionCount = 0
+            val downloadedCompanions = mutableListOf<String>()
+            var totalBytes = item.sizeBytes
 
             // Normalize legacy `.vdc` suffix so ViperService.applyDdcDevice("$name.vdc") resolves cleanly.
             var resolvedDdcName = stripVdcExtension(parsed.ddc.device.trim())
@@ -249,7 +341,8 @@ class CloudPresetRepository
                     if (!destFile.exists()) {
                         try {
                             downloadFileToDir(matchedDdc.path, getFilesDir("DDC"), safeDdcFile)
-                            companionCount++
+                            downloadedCompanions.add(matchedDdc.fileName)
+                            totalBytes += matchedDdc.sizeBytes
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -268,7 +361,8 @@ class CloudPresetRepository
                     if (!destFile.exists()) {
                         try {
                             downloadFileToDir(matchedKernel.path, getFilesDir("Kernel"), resolvedKernelName)
-                            companionCount++
+                            downloadedCompanions.add(matchedKernel.fileName)
+                            totalBytes += matchedKernel.sizeBytes
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -315,9 +409,27 @@ class CloudPresetRepository
 
             return CloudSingleDownloadResult(
                 itemName = presetName,
-                companionCount = companionCount,
+                companionCount = downloadedCompanions.size,
+                companionNames = downloadedCompanions,
+                totalDownloadedBytes = totalBytes,
                 savedPresetId = savedPresetId,
             )
+        }
+
+        private fun fetchPresetJsonCached(item: CloudRepoItem): String {
+            val cacheKey = item.sha.ifBlank { item.path }
+            synchronized(previewJsonCache) {
+                previewJsonCache[cacheKey]?.let { return it }
+            }
+            val text = fetchRawText(item.path)
+            synchronized(previewJsonCache) {
+                if (previewJsonCache.size >= 32) {
+                    val oldestKey = previewJsonCache.keys.firstOrNull()
+                    if (oldestKey != null) previewJsonCache.remove(oldestKey)
+                }
+                previewJsonCache[cacheKey] = text
+            }
+            return text
         }
 
         private fun findMatchingDdc(

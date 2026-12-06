@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.llsl.viper4android.data.remote.CloudBatchDownloadSummary
 import com.llsl.viper4android.data.remote.CloudCatalogFetchResult
 import com.llsl.viper4android.data.remote.CloudIndexCatalog
+import com.llsl.viper4android.data.remote.CloudPresetPreview
 import com.llsl.viper4android.data.remote.CloudPresetRepository
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
@@ -47,10 +48,25 @@ data class CloudBatchProgress(
     val currentName: String,
 )
 
+sealed interface CloudPresetPreviewUiState {
+    data object Idle : CloudPresetPreviewUiState
+
+    data object Loading : CloudPresetPreviewUiState
+
+    data class Loaded(
+        val preview: CloudPresetPreview,
+    ) : CloudPresetPreviewUiState
+
+    data class Failed(
+        val message: String,
+    ) : CloudPresetPreviewUiState
+}
+
 sealed interface CloudUiEvent {
     data class SingleDownloaded(
         val name: String,
-        val companionCount: Int,
+        val companionNames: List<String> = emptyList(),
+        val totalDownloadedBytes: Long = 0L,
         val applied: Boolean = false,
     ) : CloudUiEvent
 
@@ -94,6 +110,9 @@ class CloudPresetsViewModel
         private val _batchProgress = MutableStateFlow<CloudBatchProgress?>(null)
         val batchProgress: StateFlow<CloudBatchProgress?> = _batchProgress.asStateFlow()
 
+        private val _presetPreviewState = MutableStateFlow<CloudPresetPreviewUiState>(CloudPresetPreviewUiState.Idle)
+        val presetPreviewState: StateFlow<CloudPresetPreviewUiState> = _presetPreviewState.asStateFlow()
+
         val installedPresetNames: StateFlow<Set<String>> =
             viperRepository
                 .getAllPresets()
@@ -110,6 +129,7 @@ class CloudPresetsViewModel
         val events = _events.receiveAsFlow()
 
         private var batchJob: Job? = null
+        private var previewJob: Job? = null
 
         init {
             refreshLocalInventory()
@@ -168,6 +188,30 @@ class CloudPresetsViewModel
             _selectedPaths.value = emptySet()
         }
 
+        fun inspectPreset(item: CloudRepoItem) {
+            val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
+            previewJob?.cancel()
+            _presetPreviewState.value = CloudPresetPreviewUiState.Loading
+            previewJob =
+                viewModelScope.launch {
+                    try {
+                        val preview = cloudRepository.inspectPreset(item, catalog)
+                        _presetPreviewState.value = CloudPresetPreviewUiState.Loaded(preview)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _presetPreviewState.value =
+                            CloudPresetPreviewUiState.Failed(e.message ?: "Inspection failed")
+                    }
+                }
+        }
+
+        fun clearPresetPreview() {
+            previewJob?.cancel()
+            previewJob = null
+            _presetPreviewState.value = CloudPresetPreviewUiState.Idle
+        }
+
         fun downloadSingle(
             item: CloudRepoItem,
             onLocalFilesChanged: () -> Unit,
@@ -189,7 +233,8 @@ class CloudPresetsViewModel
                     _events.trySend(
                         CloudUiEvent.SingleDownloaded(
                             name = result.itemName,
-                            companionCount = result.companionCount,
+                            companionNames = result.companionNames,
+                            totalDownloadedBytes = result.totalDownloadedBytes,
                             applied = applied,
                         ),
                     )

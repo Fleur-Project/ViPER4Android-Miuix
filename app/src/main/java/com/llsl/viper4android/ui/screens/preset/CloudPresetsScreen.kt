@@ -85,6 +85,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
@@ -98,6 +99,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -108,6 +110,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTabRow
@@ -204,6 +207,7 @@ fun CloudPresetsScreen(
     val installedPresets by viewModel.installedPresetNames.collectAsStateWithLifecycle()
     val installedDdcs by viewModel.installedDdcNames.collectAsStateWithLifecycle()
     val installedKernels by viewModel.installedKernelNames.collectAsStateWithLifecycle()
+    val presetPreviewState by viewModel.presetPreviewState.collectAsStateWithLifecycle()
 
     val pagerState = rememberPagerState(pageCount = { CLOUD_PAGE_COUNT })
     val tabCoordinator = remember(pagerState, scope) { CloudTabCoordinator(pagerState, scope) }
@@ -413,6 +417,7 @@ fun CloudPresetsScreen(
                 CloudPresetActionDialog(
                     item = pendingPreset,
                     installed = presetActionInstalled,
+                    previewState = presetPreviewState,
                     show = showPresetActionDialog,
                     onDownloadAndApply = {
                         showPresetActionDialog = false
@@ -435,6 +440,7 @@ fun CloudPresetsScreen(
                         if (!showPresetActionDialog) {
                             mountPresetActionDialog = false
                             presetActionTarget = null
+                            viewModel.clearPresetPreview()
                         }
                     },
                 )
@@ -485,36 +491,42 @@ fun CloudPresetsScreen(
                 val message =
                     when (event) {
                         is CloudUiEvent.SingleDownloaded -> {
+                            val sizeLabel = Formatter.formatShortFileSize(context, event.totalDownloadedBytes)
+                            val assetsLabel = event.companionNames.joinToString(", ")
                             when {
-                                event.applied && event.companionCount > 0 ->
+                                event.applied && event.companionNames.isNotEmpty() ->
                                     context.getString(
                                         R.string.cloud_downloaded_applied_companions,
                                         event.name,
-                                        event.companionCount,
+                                        sizeLabel,
+                                        assetsLabel,
                                     )
 
                                 event.applied ->
-                                    context.getString(R.string.cloud_downloaded_applied, event.name)
+                                    context.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
 
-                                event.companionCount > 0 ->
+                                event.companionNames.isNotEmpty() ->
                                     context.getString(
                                         R.string.cloud_downloaded_with_companions,
                                         event.name,
-                                        event.companionCount,
+                                        sizeLabel,
+                                        assetsLabel,
                                     )
 
                                 else ->
-                                    context.getString(R.string.cloud_downloaded_single, event.name)
+                                    context.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
                             }
                         }
 
                         is CloudUiEvent.BatchFinished -> {
                             val summary = event.summary
+                            val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
                             if (summary.companionCount > 0) {
                                 context.getString(
                                     R.string.cloud_batch_done_companions,
                                     summary.succeededCount,
                                     summary.requestedCount,
+                                    sizeLabel,
                                     summary.companionCount,
                                 )
                             } else {
@@ -522,6 +534,7 @@ fun CloudPresetsScreen(
                                     R.string.cloud_batch_done,
                                     summary.succeededCount,
                                     summary.requestedCount,
+                                    sizeLabel,
                                 )
                             }
                         }
@@ -687,6 +700,7 @@ fun CloudPresetsScreen(
                                         presetActionInstalled = installed
                                         mountPresetActionDialog = true
                                         showPresetActionDialog = true
+                                        viewModel.inspectPreset(item)
                                     }
 
                                     installed -> {
@@ -1095,6 +1109,7 @@ private fun CloudSelectionBottomBar(
 private fun CloudPresetActionDialog(
     item: CloudRepoItem,
     installed: Boolean,
+    previewState: CloudPresetPreviewUiState,
     show: Boolean,
     onDownloadAndApply: () -> Unit,
     onDownloadOnly: () -> Unit,
@@ -1102,15 +1117,16 @@ private fun CloudPresetActionDialog(
     onDismissFinished: () -> Unit,
 ) {
     val context = LocalContext.current
-    val formattedSize =
+    val semanticColors = ViperThemeTokens.semanticColors
+    val presetSizeLabel =
         remember(item.sizeBytes, context) {
             Formatter.formatShortFileSize(context, item.sizeBytes)
         }
     val summary =
         if (installed) {
-            stringResource(R.string.cloud_preset_action_installed, formattedSize)
+            stringResource(R.string.cloud_preset_action_installed)
         } else {
-            formattedSize
+            null
         }
 
     GlassDialog(
@@ -1122,6 +1138,125 @@ private fun CloudPresetActionDialog(
         onDismissFinished = onDismissFinished,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Large)) {
+            GlassCard(
+                colors = viperGlassDialogCardColors(),
+                insideMargin = PaddingValues(UiDimens.Large),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.cloud_preset_item_label),
+                            style = MiuixTheme.textStyles.body2,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = presetSizeLabel,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+
+                    when (previewState) {
+                        CloudPresetPreviewUiState.Idle,
+                        CloudPresetPreviewUiState.Loading,
+                        -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                InfiniteProgressIndicator(
+                                    color = MiuixTheme.colorScheme.primary,
+                                    size = UiDimens.IconSmall,
+                                )
+                                Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                Text(
+                                    text = stringResource(R.string.cloud_checking_assets),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+
+                        is CloudPresetPreviewUiState.Failed -> {
+                            Text(
+                                text = stringResource(R.string.cloud_check_assets_failed),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = semanticColors.logLevelError,
+                            )
+                        }
+
+                        is CloudPresetPreviewUiState.Loaded -> {
+                            val preview = previewState.preview
+                            if (preview.companions.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.cloud_no_bundled_assets),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            } else {
+                                preview.companions.forEach { asset ->
+                                    val kindLabel =
+                                        when (asset.kind) {
+                                            CloudResourceKind.DDC -> stringResource(R.string.cloud_tab_ddc)
+                                            CloudResourceKind.KERNEL -> stringResource(R.string.cloud_tab_kernels)
+                                            CloudResourceKind.PRESET -> stringResource(R.string.cloud_tab_presets)
+                                        }
+                                    val assetSize =
+                                        remember(asset.sizeBytes, context) {
+                                            Formatter.formatShortFileSize(context, asset.sizeBytes)
+                                        }
+                                    val statusText =
+                                        when {
+                                            !asset.availableInRepo -> stringResource(R.string.cloud_asset_unavailable)
+                                            asset.alreadyInstalled -> stringResource(R.string.cloud_asset_saved_size, assetSize)
+                                            else -> assetSize
+                                        }
+                                    val statusColor =
+                                        when {
+                                            !asset.availableInRepo -> semanticColors.logLevelError
+                                            asset.alreadyInstalled -> semanticColors.statusActiveGreen
+                                            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "$kindLabel · ${asset.name}",
+                                            style = MiuixTheme.textStyles.body2,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                        Text(
+                                            text = statusText,
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = statusColor,
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider()
+                            val totalLabel =
+                                remember(preview.missingDownloadBytes, context) {
+                                    Formatter.formatShortFileSize(context, preview.missingDownloadBytes)
+                                }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.cloud_total_download_size),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = totalLabel,
+                                    style = MiuixTheme.textStyles.body2,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             ViperGlassDialogButton(
                 text = stringResource(R.string.cloud_action_download_apply),
                 onClick = onDownloadAndApply,
