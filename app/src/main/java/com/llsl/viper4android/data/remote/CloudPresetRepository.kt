@@ -11,10 +11,15 @@ import com.llsl.viper4android.utils.FileLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
@@ -101,6 +106,17 @@ data class CloudPresetPreview(
 }
 
 @Immutable
+data class CloudBatchCompanionSummary(
+    val companionsToDownload: List<CloudCompanionAsset>,
+    val alreadySavedCount: Int,
+    val unavailableNames: List<String>,
+    val failedPresetCount: Int,
+) {
+    val missingDownloadBytes: Long
+        get() = companionsToDownload.sumOf { it.sizeBytes }
+}
+
+@Immutable
 data class CloudSingleDownloadResult(
     val itemName: String,
     val companionCount: Int,
@@ -156,47 +172,130 @@ class CloudPresetRepository
             catalog: CloudIndexCatalog,
         ): CloudPresetPreview =
             withContext(Dispatchers.IO) {
-                val rawJson = fetchPresetJsonCached(item)
-                val parsed = deserializeEffectPrefs(JSONObject(rawJson), EffectState())
-                val companions =
-                    buildList {
-                        val rawDdc = stripVdcExtension(parsed.ddc.device.trim())
-                        if (parsed.ddc.enable && rawDdc.isNotEmpty()) {
-                            val match = findMatchingDdc(catalog, rawDdc)
-                            val displayName = match?.fileName ?: "$rawDdc.vdc"
-                            val installedName = sanitizeFileName(displayName)
-                            val exists = File(getFilesDir("DDC"), installedName).exists()
-                            add(
-                                CloudCompanionAsset(
-                                    kind = CloudResourceKind.DDC,
-                                    name = displayName,
-                                    sizeBytes = match?.sizeBytes ?: 0L,
-                                    availableInRepo = match != null,
-                                    alreadyInstalled = exists,
-                                ),
-                            )
-                        }
-                        val rawKernel = parsed.convolver.kernelFile.trim()
-                        if (parsed.convolver.enable && rawKernel.isNotEmpty()) {
-                            val match = findMatchingKernel(catalog, rawKernel)
-                            val fileName = sanitizeFileName(match?.fileName ?: rawKernel)
-                            val exists = File(getFilesDir("Kernel"), fileName).exists()
-                            add(
-                                CloudCompanionAsset(
-                                    kind = CloudResourceKind.KERNEL,
-                                    name = match?.fileName ?: fileName,
-                                    sizeBytes = match?.sizeBytes ?: 0L,
-                                    availableInRepo = match != null,
-                                    alreadyInstalled = exists,
-                                ),
-                            )
-                        }
-                    }
                 CloudPresetPreview(
                     presetSizeBytes = item.sizeBytes,
-                    companions = companions,
+                    companions = resolvePresetCompanions(item, catalog),
                 )
             }
+
+        suspend fun inspectBatch(
+            items: List<CloudRepoItem>,
+            catalog: CloudIndexCatalog,
+        ): CloudBatchCompanionSummary =
+            withContext(Dispatchers.IO) {
+                val presetItems = items.filter { it.kind == CloudResourceKind.PRESET }
+                val explicitDdcKeys =
+                    items
+                        .asSequence()
+                        .filter { it.kind == CloudResourceKind.DDC }
+                        .mapTo(HashSet()) { sanitizeFileName(it.fileName).lowercase() }
+                val explicitKernelKeys =
+                    items
+                        .asSequence()
+                        .filter { it.kind == CloudResourceKind.KERNEL }
+                        .mapTo(HashSet()) { sanitizeFileName(it.fileName).lowercase() }
+
+                val gate = Semaphore(4)
+                var failedPresetCount = 0
+                val discovered = LinkedHashMap<Pair<CloudResourceKind, String>, CloudCompanionAsset>()
+
+                val results =
+                    coroutineScope {
+                        presetItems
+                            .map { preset ->
+                                async {
+                                    gate.withPermit {
+                                        try {
+                                            resolvePresetCompanions(preset, catalog)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            FileLogger.w(TAG, "Batch inspect failed for ${preset.path}: ${e.message}")
+                                            null
+                                        }
+                                    }
+                                }
+                            }.awaitAll()
+                    }
+
+                results.forEach { companions ->
+                    if (companions == null) {
+                        failedPresetCount++
+                    } else {
+                        companions.forEach { asset ->
+                            val normalizedKey = sanitizeFileName(asset.name).lowercase()
+                            val alreadySelectedExplicitly =
+                                when (asset.kind) {
+                                    CloudResourceKind.DDC -> normalizedKey in explicitDdcKeys
+                                    CloudResourceKind.KERNEL -> normalizedKey in explicitKernelKeys
+                                    CloudResourceKind.PRESET -> false
+                                }
+                            if (!alreadySelectedExplicitly) {
+                                discovered.putIfAbsent(asset.kind to normalizedKey, asset)
+                            }
+                        }
+                    }
+                }
+
+                val toDownload = mutableListOf<CloudCompanionAsset>()
+                var alreadySavedCount = 0
+                val unavailableNames = mutableListOf<String>()
+                discovered.values.forEach { asset ->
+                    when {
+                        !asset.availableInRepo -> unavailableNames.add(asset.name)
+                        asset.alreadyInstalled -> alreadySavedCount++
+                        else -> toDownload.add(asset)
+                    }
+                }
+
+                CloudBatchCompanionSummary(
+                    companionsToDownload = toDownload,
+                    alreadySavedCount = alreadySavedCount,
+                    unavailableNames = unavailableNames,
+                    failedPresetCount = failedPresetCount,
+                )
+            }
+
+        private suspend fun resolvePresetCompanions(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+        ): List<CloudCompanionAsset> {
+            val rawJson = fetchPresetJsonCached(item)
+            val parsed = deserializeEffectPrefs(JSONObject(rawJson), EffectState())
+            return buildList {
+                val rawDdc = stripVdcExtension(parsed.ddc.device.trim())
+                if (parsed.ddc.enable && rawDdc.isNotEmpty()) {
+                    val match = findMatchingDdc(catalog, rawDdc)
+                    val displayName = match?.fileName ?: "$rawDdc.vdc"
+                    val installedName = sanitizeFileName(displayName)
+                    val exists = File(getFilesDir("DDC"), installedName).exists()
+                    add(
+                        CloudCompanionAsset(
+                            kind = CloudResourceKind.DDC,
+                            name = displayName,
+                            sizeBytes = match?.sizeBytes ?: 0L,
+                            availableInRepo = match != null,
+                            alreadyInstalled = exists,
+                        ),
+                    )
+                }
+                val rawKernel = parsed.convolver.kernelFile.trim()
+                if (parsed.convolver.enable && rawKernel.isNotEmpty()) {
+                    val match = findMatchingKernel(catalog, rawKernel)
+                    val fileName = sanitizeFileName(match?.fileName ?: rawKernel)
+                    val exists = File(getFilesDir("Kernel"), fileName).exists()
+                    add(
+                        CloudCompanionAsset(
+                            kind = CloudResourceKind.KERNEL,
+                            name = match?.fileName ?: fileName,
+                            sizeBytes = match?.sizeBytes ?: 0L,
+                            availableInRepo = match != null,
+                            alreadyInstalled = exists,
+                        ),
+                    )
+                }
+            }
+        }
 
         suspend fun fetchCatalog(forceRefresh: Boolean = false): CloudCatalogFetchResult =
             withContext(Dispatchers.IO) {

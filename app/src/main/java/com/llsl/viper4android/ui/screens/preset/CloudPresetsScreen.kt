@@ -94,10 +94,8 @@ import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -135,7 +133,7 @@ import java.text.Collator
 
 private const val CLOUD_PAGE_COUNT = 3
 private const val MIN_ITEMS_FOR_FAST_SCROLLER = 8
-private const val BATCH_CONFIRM_THRESHOLD_BYTES = 5L * 1024L * 1024L
+private const val MAX_BATCH_PREVIEW_COMPANIONS = 4
 
 private sealed interface CloudActiveOverlay {
     val sessionId: Long
@@ -153,10 +151,7 @@ private sealed interface CloudActiveOverlay {
 
     data class BatchConfirm(
         override val sessionId: Long,
-        val count: Int,
-        val sizeLabel: String,
-        val overwriteCount: Int,
-        val presetCount: Int,
+        val draft: CloudBatchConfirmDraft,
     ) : CloudActiveOverlay
 }
 
@@ -233,6 +228,7 @@ fun CloudPresetsScreen(
     val installedDdcs by viewModel.installedDdcNames.collectAsStateWithLifecycle()
     val installedKernels by viewModel.installedKernelNames.collectAsStateWithLifecycle()
     val presetPreviewState by viewModel.presetPreviewState.collectAsStateWithLifecycle()
+    val batchPreviewState by viewModel.batchPreviewState.collectAsStateWithLifecycle()
 
     val pagerState = rememberPagerState(pageCount = { CLOUD_PAGE_COUNT })
     val tabCoordinator = remember(pagerState, scope) { CloudTabCoordinator(pagerState, scope) }
@@ -517,40 +513,11 @@ fun CloudPresetsScreen(
                             isPreparingBatch = true
                             scope.launch {
                                 try {
-                                    val snapshotPaths = selectedPaths.toList()
-                                    val snapshotPresets = installedPresets
-                                    val snapshotDdcs = installedDdcs
-                                    val snapshotKernels = installedKernels
-                                    val snapshotLookup = selectedItemsLookup
-                                    val (totalBytes, overwriteCount, presetCount) =
-                                        withContext(Dispatchers.Default) {
-                                            var bytes = 0L
-                                            var overwrites = 0
-                                            var presets = 0
-                                            for (path in snapshotPaths) {
-                                                val item = snapshotLookup[path] ?: continue
-                                                bytes += item.sizeBytes
-                                                if (item.kind == CloudResourceKind.PRESET) presets++
-                                                if (isItemInstalled(item, snapshotPresets, snapshotDdcs, snapshotKernels)) {
-                                                    overwrites++
-                                                }
-                                            }
-                                            Triple(bytes, overwrites, presets)
-                                        }
-                                    if (totalBytes >= BATCH_CONFIRM_THRESHOLD_BYTES || overwriteCount > 0) {
-                                        val sizeLabel = Formatter.formatShortFileSize(context, totalBytes)
-                                        openOverlay { sessionId ->
-                                            CloudActiveOverlay.BatchConfirm(
-                                                sessionId = sessionId,
-                                                count = snapshotPaths.size,
-                                                sizeLabel = sizeLabel,
-                                                overwriteCount = overwriteCount,
-                                                presetCount = presetCount,
-                                            )
-                                        }
-                                    } else {
-                                        viewModel.downloadSelected(onLocalFilesChanged)
+                                    val draft = viewModel.buildBatchConfirmDraft() ?: return@launch
+                                    openOverlay { sessionId ->
+                                        CloudActiveOverlay.BatchConfirm(sessionId = sessionId, draft = draft)
                                     }
+                                    viewModel.inspectBatchSelection()
                                 } finally {
                                     isPreparingBatch = false
                                 }
@@ -621,47 +588,21 @@ fun CloudPresetsScreen(
                     }
 
                     is CloudActiveOverlay.BatchConfirm -> {
-                        val confirmLines =
-                            buildList {
-                                add(
-                                    stringResource(
-                                        R.string.cloud_batch_confirm_body,
-                                        currentOverlay.count,
-                                        currentOverlay.sizeLabel,
-                                    ),
-                                )
-                                if (currentOverlay.overwriteCount > 0) {
-                                    add(
-                                        stringResource(
-                                            R.string.cloud_batch_confirm_overwrite_note,
-                                            currentOverlay.overwriteCount,
-                                        ),
-                                    )
-                                }
-                                if (currentOverlay.presetCount > 0) {
-                                    add(
-                                        stringResource(
-                                            R.string.cloud_batch_confirm_preset_note,
-                                            currentOverlay.presetCount,
-                                        ),
-                                    )
-                                }
-                            }
-                        ConfirmDialog(
-                            title = stringResource(R.string.cloud_batch_confirm_title),
-                            body = confirmLines.joinToString("\n"),
-                            confirmLabel = stringResource(R.string.cloud_action_download),
+                        CloudBatchConfirmDialog(
+                            draft = currentOverlay.draft,
+                            previewState = batchPreviewState,
+                            show = activeOverlay == currentOverlay,
                             onConfirm = {
                                 activeOverlay = null
                                 viewModel.downloadSelected(onLocalFilesChanged)
                             },
                             onDismiss = { activeOverlay = null },
-                            show = activeOverlay == currentOverlay,
                             onDismissFinished = {
-                                if (activeOverlay?.sessionId != currentOverlay.sessionId &&
-                                    retainedOverlay?.sessionId == currentOverlay.sessionId
-                                ) {
-                                    retainedOverlay = null
+                                if (activeOverlay?.sessionId != currentOverlay.sessionId) {
+                                    if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
+                                        retainedOverlay = null
+                                    }
+                                    viewModel.clearBatchPreview()
                                 }
                             },
                         )
@@ -1395,12 +1336,7 @@ private fun CloudPresetActionDialog(
                                     )
                                 } else {
                                     preview.companions.forEach { asset ->
-                                        val kindLabel =
-                                            when (asset.kind) {
-                                                CloudResourceKind.DDC -> stringResource(R.string.cloud_tab_ddc)
-                                                CloudResourceKind.KERNEL -> stringResource(R.string.cloud_tab_kernels)
-                                                CloudResourceKind.PRESET -> stringResource(R.string.cloud_tab_presets)
-                                            }
+                                        val kindLabel = asset.kind.localizedLabel()
                                         val assetSize =
                                             remember(asset.sizeBytes, context) {
                                                 Formatter.formatShortFileSize(context, asset.sizeBytes)
@@ -1481,6 +1417,298 @@ private fun CloudPresetActionDialog(
         }
     }
 }
+
+@Composable
+private fun CloudBatchConfirmDialog(
+    draft: CloudBatchConfirmDraft,
+    previewState: CloudBatchPreviewUiState,
+    show: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val context = LocalContext.current
+    val semanticColors = ViperThemeTokens.semanticColors
+
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        show = show,
+        backdrop = LocalViperBackdrop.current,
+        title = stringResource(R.string.cloud_batch_confirm_title),
+        summary = stringResource(R.string.cloud_selected_count, draft.totalCount),
+        onDismissFinished = onDismissFinished,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Standard)) {
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            ) {
+                GlassCard(
+                    colors = viperGlassDialogCardColors(),
+                    insideMargin = PaddingValues(UiDimens.Large),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                        draft.categorySummaries.forEach { category ->
+                            val sizeLabel =
+                                remember(category.totalBytes, context) {
+                                    Formatter.formatShortFileSize(context, category.totalBytes)
+                                }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text =
+                                        stringResource(
+                                            R.string.cloud_batch_confirm_category_count,
+                                            category.kind.localizedLabel(),
+                                            category.count,
+                                        ),
+                                    style = MiuixTheme.textStyles.body2,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = sizeLabel,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+
+                        if (draft.overwriteCount > 0) {
+                            HorizontalDivider()
+                            Text(
+                                text = stringResource(R.string.cloud_batch_confirm_overwrite_summary, draft.overwriteCount),
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.Medium,
+                                color = semanticColors.logLevelError,
+                            )
+                            val joinedSamples = draft.overwriteSampleNames.joinToString(", ")
+                            if (joinedSamples.isNotEmpty()) {
+                                val remaining = draft.overwriteCount - draft.overwriteSampleNames.size
+                                val sampleText =
+                                    if (remaining > 0) {
+                                        stringResource(R.string.cloud_batch_confirm_overwrite_more, joinedSamples, remaining)
+                                    } else {
+                                        joinedSamples
+                                    }
+                                Text(
+                                    text = sampleText,
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                GlassCard(
+                    colors = viperGlassDialogCardColors(),
+                    insideMargin = PaddingValues(UiDimens.Large),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                        if (draft.presetCount > 0) {
+                            when (previewState) {
+                                CloudBatchPreviewUiState.Idle,
+                                is CloudBatchPreviewUiState.Loading,
+                                -> {
+                                    val count =
+                                        (previewState as? CloudBatchPreviewUiState.Loading)?.presetCount
+                                            ?: draft.presetCount
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        InfiniteProgressIndicator(
+                                            color = MiuixTheme.colorScheme.primary,
+                                            size = UiDimens.IconSmall,
+                                        )
+                                        Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                        Text(
+                                            text = stringResource(R.string.cloud_batch_checking_assets, count),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                }
+
+                                is CloudBatchPreviewUiState.SkippedLargeSelection -> {
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                R.string.cloud_batch_assets_scan_skipped,
+                                                previewState.presetCount,
+                                            ),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+
+                                is CloudBatchPreviewUiState.Failed -> {
+                                    Text(
+                                        text = stringResource(R.string.cloud_check_assets_failed),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = semanticColors.logLevelError,
+                                    )
+                                }
+
+                                is CloudBatchPreviewUiState.Loaded -> {
+                                    val summary = previewState.summary
+                                    val hasDetails =
+                                        summary.companionsToDownload.isNotEmpty() ||
+                                            summary.alreadySavedCount > 0 ||
+                                            summary.unavailableNames.isNotEmpty() ||
+                                            summary.failedPresetCount > 0
+                                    if (!hasDetails) {
+                                        Text(
+                                            text = stringResource(R.string.cloud_no_bundled_assets),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    } else {
+                                        if (summary.companionsToDownload.isNotEmpty()) {
+                                            val missingBytesLabel =
+                                                remember(summary.missingDownloadBytes, context) {
+                                                    Formatter.formatShortFileSize(context, summary.missingDownloadBytes)
+                                                }
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text =
+                                                        stringResource(
+                                                            R.string.cloud_batch_assets_to_download,
+                                                            summary.companionsToDownload.size,
+                                                        ),
+                                                    style = MiuixTheme.textStyles.body2,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Text(
+                                                    text = missingBytesLabel,
+                                                    style = MiuixTheme.textStyles.footnote1,
+                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                )
+                                            }
+                                            val shownCompanions = summary.companionsToDownload.take(MAX_BATCH_PREVIEW_COMPANIONS)
+                                            val joinedCompanions = shownCompanions.joinToString(", ") { it.name }
+                                            val remainingCompanions =
+                                                summary.companionsToDownload.size - shownCompanions.size
+                                            val companionLine =
+                                                if (remainingCompanions > 0) {
+                                                    stringResource(
+                                                        R.string.cloud_batch_confirm_overwrite_more,
+                                                        joinedCompanions,
+                                                        remainingCompanions,
+                                                    )
+                                                } else {
+                                                    joinedCompanions
+                                                }
+                                            Text(
+                                                text = companionLine,
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (summary.alreadySavedCount > 0) {
+                                            Text(
+                                                text =
+                                                    stringResource(
+                                                        R.string.cloud_batch_assets_saved_skipped,
+                                                        summary.alreadySavedCount,
+                                                    ),
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = semanticColors.statusActiveGreen,
+                                            )
+                                        }
+                                        if (summary.unavailableNames.isNotEmpty()) {
+                                            Text(
+                                                text =
+                                                    stringResource(
+                                                        R.string.cloud_batch_assets_unavailable,
+                                                        summary.unavailableNames.size,
+                                                    ),
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = semanticColors.logLevelError,
+                                            )
+                                        }
+                                        if (summary.failedPresetCount > 0) {
+                                            Text(
+                                                text =
+                                                    stringResource(
+                                                        R.string.cloud_batch_assets_partial_failed,
+                                                        summary.failedPresetCount,
+                                                    ),
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = semanticColors.logLevelError,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+
+                        val loadedSummary = (previewState as? CloudBatchPreviewUiState.Loaded)?.summary
+                        val exactResolved =
+                            draft.presetCount == 0 ||
+                                (loadedSummary != null && loadedSummary.failedPresetCount == 0)
+                        val companionBytes = loadedSummary?.missingDownloadBytes ?: 0L
+                        val rawTotalLabel =
+                            remember(draft.baseBytes, companionBytes, context) {
+                                Formatter.formatShortFileSize(context, draft.baseBytes + companionBytes)
+                            }
+                        val totalLabel =
+                            if (exactResolved) {
+                                rawTotalLabel
+                            } else {
+                                stringResource(R.string.cloud_batch_size_at_least, rawTotalLabel)
+                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.cloud_total_download_size),
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = totalLabel,
+                                style = MiuixTheme.textStyles.body2,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            ) {
+                ViperGlassDialogButton(
+                    text = stringResource(android.R.string.cancel),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                ViperGlassDialogButton(
+                    text = stringResource(R.string.cloud_action_download),
+                    onClick = onConfirm,
+                    role = GlassDialogButtonRole.Primary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloudResourceKind.localizedLabel(): String =
+    when (this) {
+        CloudResourceKind.PRESET -> stringResource(R.string.cloud_tab_presets)
+        CloudResourceKind.DDC -> stringResource(R.string.cloud_tab_ddc)
+        CloudResourceKind.KERNEL -> stringResource(R.string.cloud_tab_kernels)
+    }
 
 private fun isItemInstalled(
     item: CloudRepoItem,
