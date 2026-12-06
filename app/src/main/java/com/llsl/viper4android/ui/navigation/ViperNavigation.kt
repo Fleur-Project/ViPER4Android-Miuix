@@ -16,6 +16,7 @@ import com.llsl.viper4android.ui.screens.eq.EqEditorScreen
 import com.llsl.viper4android.ui.screens.main.HOME_PAGE_COUNT
 import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.screens.main.ViperHomeScreen
+import com.llsl.viper4android.ui.screens.main.rememberHomePagerCoordinator
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import kotlinx.serialization.Serializable
@@ -59,6 +60,7 @@ sealed interface ViperRoute : NavKey {
 fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     val backStack = rememberNavBackStack<ViperRoute>(ViperRoute.Home)
     val homePagerState = rememberPagerState(pageCount = { HOME_PAGE_COUNT })
+    val homePagerCoordinator = rememberHomePagerCoordinator(homePagerState)
     val swipeDismissDirection =
         if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
             NavSwipeDirection.RightToLeft
@@ -79,7 +81,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     }
 
     fun returnToHome() {
-        homePagerState.requestScrollToPage(0)
+        homePagerCoordinator.snapTo(0)
         while (backStack.size > 1) {
             backStack.removeLastOrNull()
         }
@@ -105,7 +107,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         entry<ViperRoute.Home> {
             ViperHomeScreen(
                 viewModel = viewModel,
-                pagerState = homePagerState,
+                pagerCoordinator = homePagerCoordinator,
                 isTopRoute = backStack.lastOrNull() == ViperRoute.Home,
                 onOpenDeviceDetail = { deviceId -> pushRoute(ViperRoute.DeviceDetail(deviceId)) },
                 onOpenPresetDetail = { presetId -> pushRoute(ViperRoute.PresetDetail(presetId)) },

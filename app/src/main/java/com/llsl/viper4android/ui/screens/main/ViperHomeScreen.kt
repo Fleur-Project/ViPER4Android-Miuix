@@ -22,8 +22,10 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -57,7 +58,10 @@ import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
@@ -85,6 +89,7 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
 const val HOME_PAGE_COUNT = 5
@@ -94,10 +99,81 @@ private const val TAB_DEVICES = 2
 private const val TAB_PRESETS = 3
 private const val TAB_SETTINGS = 4
 
+@Stable
+class HomePagerCoordinator(
+    val pagerState: PagerState,
+    private val scope: CoroutineScope,
+) {
+    var selectedPage by mutableIntStateOf(pagerState.currentPage)
+        private set
+
+    var isNavigating by mutableStateOf(false)
+        private set
+
+    private var navJob: Job? = null
+
+    fun select(target: Int) {
+        if (target !in 0 until pagerState.pageCount) return
+        if (target == selectedPage && !isNavigating) return
+
+        navJob?.cancel()
+        selectedPage = target
+        isNavigating = true
+        navJob =
+            scope.launch {
+                val activeJob = coroutineContext.job
+                try {
+                    if (abs(target - pagerState.currentPage) > 1) {
+                        pagerState.scrollToPage(target)
+                    } else {
+                        pagerState.springAnimateToPage(target)
+                    }
+                } finally {
+                    if (navJob == activeJob) {
+                        isNavigating = false
+                        selectedPage = pagerState.currentPage
+                        navJob = null
+                    }
+                }
+            }
+    }
+
+    fun cancelAndSync() {
+        navJob?.cancel()
+        navJob = null
+        isNavigating = false
+        selectedPage = pagerState.currentPage
+    }
+
+    fun snapTo(target: Int) {
+        if (target !in 0 until pagerState.pageCount) return
+        navJob?.cancel()
+        navJob = null
+        isNavigating = false
+        selectedPage = target
+        pagerState.requestScrollToPage(target)
+    }
+
+    fun syncFromPager() {
+        if (!isNavigating && selectedPage != pagerState.currentPage) {
+            selectedPage = pagerState.currentPage
+        }
+    }
+}
+
+@Composable
+fun rememberHomePagerCoordinator(
+    pagerState: PagerState,
+    scope: CoroutineScope = rememberCoroutineScope(),
+): HomePagerCoordinator =
+    remember(pagerState, scope) {
+        HomePagerCoordinator(pagerState, scope)
+    }
+
 @Composable
 fun ViperHomeScreen(
     viewModel: MainViewModel,
-    pagerState: PagerState,
+    pagerCoordinator: HomePagerCoordinator,
     isTopRoute: Boolean,
     onOpenDeviceDetail: (String) -> Unit,
     onOpenPresetDetail: (Long) -> Unit,
@@ -109,22 +185,9 @@ fun ViperHomeScreen(
         viewModel.saveSettingsOnBackground()
     }
 
+    val pagerState = pagerCoordinator.pagerState
     val coroutineScope = rememberCoroutineScope()
-    var pendingTabTarget by remember { mutableStateOf<Int?>(null) }
     var tuneCategory by rememberSaveable { mutableStateOf(TuneCategory.All) }
-
-    fun scrollToTab(target: Int) {
-        coroutineScope.launch {
-            pendingTabTarget = target
-            try {
-                pagerState.springAnimateToPage(target)
-            } finally {
-                if (pendingTabTarget == target) {
-                    pendingTabTarget = null
-                }
-            }
-        }
-    }
 
     var presetSearchExpanded by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
@@ -132,11 +195,12 @@ fun ViperHomeScreen(
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isTopRoute && !presetSearchExpanded && pagerState.currentPage != TAB_HOME,
-        onBackCompleted = { scrollToTab(TAB_HOME) },
+        isBackEnabled = isTopRoute && !presetSearchExpanded && pagerCoordinator.selectedPage != TAB_HOME,
+        onBackCompleted = { pagerCoordinator.select(TAB_HOME) },
     )
 
     LaunchedEffect(pagerState.currentPage) {
+        pagerCoordinator.syncFromPager()
         if (pagerState.currentPage != TAB_PRESETS) {
             presetSearchExpanded = false
         }
@@ -219,10 +283,10 @@ fun ViperHomeScreen(
         coroutineScope.launch { tuneListState.scrollToItem(0) }
     }
 
-    val currentPage = pagerState.currentPage
-    val isContentScrolled by remember(pagerState, listStates, scrollBehaviors) {
+    val currentPage = pagerCoordinator.selectedPage
+    val isContentScrolled by remember(pagerCoordinator, listStates, scrollBehaviors) {
         derivedStateOf {
-            val page = pagerState.currentPage
+            val page = pagerCoordinator.selectedPage
             listStates[page].canScrollBackward || scrollBehaviors[page].state.overscrollOffset < -1f
         }
     }
@@ -238,27 +302,22 @@ fun ViperHomeScreen(
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.HomeButton.toImageVector(weight = SymbolWeights.Medium),
                     label = homeLabel,
-                    contentDescription = homeLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Tune.toImageVector(weight = SymbolWeights.Medium),
                     label = tuneLabel,
-                    contentDescription = tuneLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Device.toImageVector(weight = SymbolWeights.Medium),
                     label = devicesLabel,
-                    contentDescription = devicesLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Playlist.toImageVector(weight = SymbolWeights.Medium),
                     label = presetsLabel,
-                    contentDescription = presetsLabel,
                 ),
                 GlassNavigationItem(
                     icon = MiuixIcons.Symbol.Settings.toImageVector(weight = SymbolWeights.Medium),
                     label = settingsLabel,
-                    contentDescription = settingsLabel,
                 ),
             )
         }
@@ -363,18 +422,15 @@ fun ViperHomeScreen(
         },
         bottomBar = { contentBackdrop ->
             Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = searchBarAlpha.value }
-                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassNavigationBar(
                     items = navItems,
-                    selectedIndex = pendingTabTarget ?: currentPage,
-                    onSelect = ::scrollToTab,
+                    selectedIndex = pagerCoordinator.selectedPage,
+                    onSelect = pagerCoordinator::select,
                     backdrop = contentBackdrop,
+                    visible = !presetSearchExpanded,
                     modifier =
                         Modifier
                             .padding(horizontal = UiDimens.NavBarHorizontalPadding)
@@ -451,8 +507,9 @@ fun ViperHomeScreen(
 
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = 0,
             userScrollEnabled = false,
+            overscrollEffect = null,
             flingBehavior = pagerFlingBehavior,
             pageNestedScrollConnection = PagerGestureNestedScrollConnection,
             modifier =
@@ -461,6 +518,7 @@ fun ViperHomeScreen(
                     .pagerGestureOverride(
                         pagerState = pagerState,
                         flingBehavior = pagerFlingBehavior,
+                        onTriggered = { pagerCoordinator.cancelAndSync() },
                     ).then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         ) { page ->
             val pageScrollModifier = Modifier.viperPageScroll(scrollBehaviors[page])
@@ -472,10 +530,10 @@ fun ViperHomeScreen(
                         contentPadding = listContentPadding,
                         onOpenTuneCategory = { category ->
                             selectTuneCategory(category)
-                            scrollToTab(TAB_TUNE)
+                            pagerCoordinator.select(TAB_TUNE)
                         },
                         onSaveCurrent = { showSavePresetInput = true },
-                        onOpenPresets = { scrollToTab(TAB_PRESETS) },
+                        onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
                         modifier = pageScrollModifier,
                     )
                 }
@@ -486,7 +544,7 @@ fun ViperHomeScreen(
                         category = tuneCategory,
                         listState = listStates[page],
                         contentPadding = tuneContentPadding,
-                        onOpenHome = { scrollToTab(TAB_HOME) },
+                        onOpenHome = { pagerCoordinator.select(TAB_HOME) },
                         onOpenEqEditor = onOpenEqEditor,
                         modifier = pageScrollModifier,
                     )
