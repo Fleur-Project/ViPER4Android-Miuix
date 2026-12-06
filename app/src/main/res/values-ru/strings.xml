@@ -374,6 +374,16 @@
     <string name="debug_jump_to_latest">Перейти к последним</string>
     <string name="debug_stream_error_app">Журнал приложения: %1$s</string>
     <string name="debug_stream_error_driver">Журнал драйвера: %1$s</string>
+    <string name="debug_clear_title">Clear logs</string>
+    <string name="debug_clear_confirm">Delete saved app logs and clear the driver log buffer?</string>
+    <string name="debug_cleared">Logs cleared</string>
+    <string name="debug_disable_confirm_title">Disable debug mode</string>
+    <string name="debug_disable_confirm_body">Stop recording debug logs and hide the Debug Log screen?</string>
+    <string name="debug_error_io">Failed to read log file</string>
+    <string name="debug_error_root_required">logcat unavailable (root required)</string>
+    <string name="debug_error_su_denied">Root access denied</string>
+    <string name="debug_log_copied">Log entry copied</string>
+    <string name="debug_log_copy_label">Log entry</string>
 
 
     <!-- Debug filters -->
