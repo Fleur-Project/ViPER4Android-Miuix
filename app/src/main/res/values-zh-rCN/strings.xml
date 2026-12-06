@@ -330,8 +330,10 @@
     <!-- Devices -->
     <string name="device_dialog_title">设备</string>
     <string name="device_type_bluetooth">蓝牙</string>
+    <string name="device_type_usb">USB Audio</string>
     <string name="device_type_wired">有线耳机</string>
     <string name="device_type_speaker">扬声器</string>
+    <string name="device_type_android_auto">Android Auto</string>
     <string name="device_mode_headphone">耳机</string>
     <string name="device_mode_speaker">扬声器</string>
     <string name="device_label_type">类型</string>
@@ -340,12 +342,14 @@
     <string name="device_loading">Loading devices\u2026</string>
     <string name="device_no_devices">无已保存设备</string>
     <string name="device_rename_title">重命名设备</string>
+    <string name="device_name_hint">Device name</string>
     <string name="device_update_title">更新设备预设</string>
     <string name="device_update_confirm">确定用当前设置覆盖 "%1$s"? 此操作无法撤销</string>
     <string name="device_load_title">加载设备预设</string>
     <string name="device_load_confirm">确定加载 "%1$s" 预设? 当前设置将被替换.</string>
     <string name="device_delete_title">删除设备预设</string>
     <string name="device_delete_confirm">确定删除为 "%1$s" 保存的预设? 此操作不可逆.</string>
+    <string name="device_delete_builtin_note">Built-in and active device presets cannot be deleted</string>
 
     <!-- Actions -->
     <string name="action_save">保存</string>
@@ -356,6 +360,7 @@
     <string name="action_reset">重置</string>
     <string name="action_load">加载</string>
     <string name="action_update">更新</string>
+    <string name="action_updated">Updated</string>
     <string name="action_delete">删除</string>
     <string name="action_clear">清除</string>
 

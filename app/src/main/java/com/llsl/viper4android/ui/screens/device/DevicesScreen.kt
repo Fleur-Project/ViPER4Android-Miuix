@@ -1,9 +1,13 @@
 package com.llsl.viper4android.ui.screens.device
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -13,12 +17,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
+import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogCard
@@ -27,6 +33,7 @@ import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.InputDialog
+import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
@@ -35,7 +42,9 @@ import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
+import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
@@ -48,7 +57,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 
-private val BUILTIN_DEVICE_IDS = setOf("speaker", "wired_headphone")
+private val BUILTIN_DEVICE_IDS =
+    setOf(AudioDevice.ID_SPEAKER, AudioDevice.ID_WIRED, AudioDevice.ID_ANDROID_AUTO)
 
 @Composable
 fun DevicesTabContent(
@@ -59,6 +69,8 @@ fun DevicesTabContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    val locale = LocalLocale.current.platformLocale
+    val nowMillis = remember(devices) { System.currentTimeMillis() }
     val sorted =
         remember(devices, activeDeviceId) {
             devices?.sortedWith(
@@ -93,19 +105,22 @@ fun DevicesTabContent(
                         isFirst = index == 0,
                         isLast = index == sorted.lastIndex,
                     ) {
-                        NavRow(
-                            label = device.deviceName,
-                            subtitle =
-                                if (isActive) {
-                                    stringResource(R.string.status_active)
-                                } else {
+                        val subtitle =
+                            if (isActive) {
+                                stringResource(R.string.status_active)
+                            } else {
+                                remember(device.lastConnected, nowMillis, locale) {
                                     DateUtils
                                         .getRelativeTimeSpanString(
                                             device.lastConnected,
-                                            System.currentTimeMillis(),
+                                            nowMillis,
                                             DateUtils.MINUTE_IN_MILLIS,
                                         ).toString()
-                                },
+                                }
+                            }
+                        NavRow(
+                            label = device.deviceName,
+                            subtitle = subtitle,
                             onClick = { onSelectDevice(device.deviceId) },
                             leadingSymbol = deviceSymbol(device),
                             statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
@@ -146,6 +161,8 @@ fun DeviceDetailScreen(
     var mountDeleteConfirm by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val updatedStr = stringResource(R.string.action_updated)
 
     ViperGlassScaffold(
         title = displayDevice?.deviceName ?: stringResource(R.string.device_dialog_title),
@@ -164,6 +181,7 @@ fun DeviceDetailScreen(
             }
         },
         dialogs = {
+            val snackbarHostState = LocalViperSnackbarHostState.current
             val dialogDevice = displayDevice
             if (dialogDevice != null) {
                 if (mountRenameDialog) {
@@ -176,6 +194,7 @@ fun DeviceDetailScreen(
                             showRenameDialog = false
                         },
                         onDismiss = { showRenameDialog = false },
+                        placeholder = stringResource(R.string.device_name_hint),
                         show = showRenameDialog,
                         onDismissFinished = {
                             if (!showRenameDialog) mountRenameDialog = false
@@ -191,6 +210,7 @@ fun DeviceDetailScreen(
                         onConfirm = {
                             onUpdate(dialogDevice.deviceId)
                             showUpdateConfirm = false
+                            scope.showViperSnackbar(snackbarHostState, updatedStr)
                         },
                         onDismiss = { showUpdateConfirm = false },
                         show = showUpdateConfirm,
@@ -290,59 +310,68 @@ private fun DeviceDetailCard(
     val canDelete = !isActive && !isBuiltIn
     val locale = LocalLocale.current.platformLocale
     val dateFormatter = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm", locale) }
-    DialogCard {
-        InfoRow(
-            label = stringResource(R.string.device_label_type),
-            value = deviceTypeName(device),
-        )
-        RowDivider()
-        InfoRow(
-            label = stringResource(R.string.device_label_address),
-            value = if (device.deviceId in BUILTIN_DEVICE_IDS) "-" else device.deviceId,
-        )
-        RowDivider()
-        InfoRow(
-            label = stringResource(R.string.label_mode),
-            value =
-                if (device.isHeadphone) {
-                    stringResource(R.string.device_mode_headphone)
-                } else {
-                    stringResource(R.string.device_mode_speaker)
-                },
-        )
-        RowDivider()
-        InfoRow(
-            label = stringResource(R.string.device_label_last_conn),
-            value =
-                if (isActive) {
-                    "-"
-                } else {
-                    dateFormatter.format(Date(device.lastConnected))
-                },
-        )
-        RowDivider()
-        DialogIconActionRow {
-            IconActionItem(
-                symbol = MiuixIcons.Symbol.PhoneBackupRestore,
-                label = stringResource(R.string.action_load),
-                onClick = onLoad,
+    Column {
+        DialogCard {
+            InfoRow(
+                label = stringResource(R.string.device_label_type),
+                value = deviceTypeName(device),
             )
-            IconActionItem(
-                symbol = MiuixIcons.Symbol.Save,
-                label = stringResource(R.string.action_update),
-                onClick = onUpdate,
+            RowDivider()
+            InfoRow(
+                label = stringResource(R.string.device_label_address),
+                value = if (isBuiltIn) "-" else device.deviceId,
             )
-            IconActionItem(
-                symbol = MiuixIcons.Symbol.Delete,
-                label = stringResource(R.string.action_delete),
-                onClick = onDelete,
-                enabled = canDelete,
-                tint =
-                    if (!canDelete) {
-                        MiuixTheme.colorScheme.disabledOnSurface
+            RowDivider()
+            InfoRow(
+                label = stringResource(R.string.label_mode),
+                value =
+                    if (device.isHeadphone) {
+                        stringResource(R.string.device_mode_headphone)
                     } else {
-                        MiuixTheme.colorScheme.error
+                        stringResource(R.string.device_mode_speaker)
                     },
+            )
+            RowDivider()
+            InfoRow(
+                label = stringResource(R.string.device_label_last_conn),
+                value =
+                    if (isActive) {
+                        "-"
+                    } else {
+                        dateFormatter.format(Date(device.lastConnected))
+                    },
+            )
+            RowDivider()
+            DialogIconActionRow {
+                IconActionItem(
+                    symbol = MiuixIcons.Symbol.PhoneBackupRestore,
+                    label = stringResource(R.string.action_load),
+                    onClick = onLoad,
+                    modifier = Modifier.weight(1f),
+                )
+                IconActionItem(
+                    symbol = MiuixIcons.Symbol.Save,
+                    label = stringResource(R.string.action_update),
+                    onClick = onUpdate,
+                    modifier = Modifier.weight(1f),
+                )
+                IconActionItem(
+                    symbol = MiuixIcons.Symbol.Delete,
+                    label = stringResource(R.string.action_delete),
+                    onClick = onDelete,
+                    enabled = canDelete,
+                    tint = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (!canDelete) {
+            Spacer(modifier = Modifier.height(UiDimens.Medium))
+            Text(
+                text = stringResource(R.string.device_delete_builtin_note),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = UiDimens.Standard),
             )
         }
     }
@@ -354,8 +383,10 @@ private fun deviceSymbol(device: DeviceSettings): VariableSymbol =
 @Composable
 private fun deviceTypeName(device: DeviceSettings): String =
     when {
-        device.deviceId == "speaker" -> stringResource(R.string.device_type_speaker)
-        device.deviceId == "wired_headphone" -> stringResource(R.string.device_type_wired)
+        device.deviceId == AudioDevice.ID_SPEAKER -> stringResource(R.string.device_type_speaker)
+        device.deviceId == AudioDevice.ID_ANDROID_AUTO -> stringResource(R.string.device_type_android_auto)
+        device.deviceId == AudioDevice.ID_WIRED -> stringResource(R.string.device_type_wired)
+        device.deviceId.startsWith("usb_") -> stringResource(R.string.device_type_usb)
         device.isHeadphone -> stringResource(R.string.device_type_bluetooth)
         else -> stringResource(R.string.device_type_speaker)
     }

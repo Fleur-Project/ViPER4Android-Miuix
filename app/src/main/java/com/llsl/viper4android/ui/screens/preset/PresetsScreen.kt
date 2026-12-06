@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -27,6 +28,7 @@ import com.llsl.viper4android.ui.components.DialogIconActionRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.InputDialog
+import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.PresetCard
 import com.llsl.viper4android.ui.components.RowDivider
@@ -36,6 +38,7 @@ import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
+import com.llsl.viper4android.ui.components.showViperSnackbar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -225,6 +228,8 @@ fun PresetDetailScreen(
     var mountDeleteConfirm by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val updatedStr = stringResource(R.string.action_updated)
 
     ViperGlassScaffold(
         title = displayPreset?.name ?: stringResource(R.string.menu_presets),
@@ -243,6 +248,7 @@ fun PresetDetailScreen(
             }
         },
         dialogs = {
+            val snackbarHostState = LocalViperSnackbarHostState.current
             val dialogPreset = displayPreset
             if (dialogPreset != null) {
                 if (mountRenameDialog) {
@@ -255,6 +261,7 @@ fun PresetDetailScreen(
                             showRenameDialog = false
                         },
                         onDismiss = { showRenameDialog = false },
+                        placeholder = stringResource(R.string.preset_name_hint),
                         show = showRenameDialog,
                         onDismissFinished = {
                             if (!showRenameDialog) mountRenameDialog = false
@@ -270,6 +277,7 @@ fun PresetDetailScreen(
                         onConfirm = {
                             onUpdate(dialogPreset.id)
                             showUpdateConfirm = false
+                            scope.showViperSnackbar(snackbarHostState, updatedStr)
                         },
                         onDismiss = { showUpdateConfirm = false },
                         show = showUpdateConfirm,
@@ -382,17 +390,20 @@ private fun PresetDetailCard(
                 symbol = MiuixIcons.Symbol.PhoneBackupRestore,
                 label = stringResource(R.string.action_load),
                 onClick = onLoad,
+                modifier = Modifier.weight(1f),
             )
             IconActionItem(
                 symbol = MiuixIcons.Symbol.Save,
                 label = stringResource(R.string.action_update),
                 onClick = onUpdate,
+                modifier = Modifier.weight(1f),
             )
             IconActionItem(
                 symbol = MiuixIcons.Symbol.Delete,
                 label = stringResource(R.string.action_delete),
                 onClick = onDelete,
                 tint = MiuixTheme.colorScheme.error,
+                modifier = Modifier.weight(1f),
             )
         }
     }
