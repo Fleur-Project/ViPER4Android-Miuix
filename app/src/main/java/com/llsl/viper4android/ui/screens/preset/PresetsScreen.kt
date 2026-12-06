@@ -2,6 +2,8 @@ package com.llsl.viper4android.ui.screens.preset
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -13,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
@@ -38,7 +42,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun PresetsTabContent(
@@ -66,7 +69,11 @@ fun PresetsTabContent(
             }
 
             else -> {
-                items(presets, key = { preset -> preset.id }) { preset ->
+                items(
+                    items = presets,
+                    key = { preset -> preset.id },
+                    contentType = { "preset" },
+                ) { preset ->
                     PresetCard(
                         preset = preset,
                         lastLoaded = preset.name == lastLoadedName,
@@ -250,10 +257,11 @@ fun PresetDetailScreen(
             }
         },
     ) { paddingValues, scrollModifier ->
+        val layoutDirection = LocalLayoutDirection.current
         val contentPadding =
             PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
+                start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
+                end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
                 top = paddingValues.calculateTopPadding() + UiDimens.Large,
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
@@ -267,7 +275,7 @@ fun PresetDetailScreen(
             if (displayPreset == null) {
                 centeredEmptyItem(R.string.preset_empty)
             } else {
-                item {
+                item(key = "preset_detail", contentType = "detail_card") {
                     PresetDetailCard(
                         preset = displayPreset,
                         onLoad = {
@@ -296,7 +304,8 @@ private fun PresetDetailCard(
     onUpdate: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val formatter = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+    val locale = LocalLocale.current.platformLocale
+    val formatter = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm", locale) }
 
     DialogCard {
         InfoRow(
