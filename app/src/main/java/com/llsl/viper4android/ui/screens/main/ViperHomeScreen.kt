@@ -32,9 +32,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +50,7 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
 import com.llsl.viper4android.ui.screens.home.HomePage
+import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
@@ -62,6 +65,8 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -70,6 +75,7 @@ import top.yukonga.miuix.kmp.icon.symbol.HomeButton
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -119,12 +125,21 @@ fun ViperHomeScreen(
         }
     }
 
+    var presetSearchExpanded by remember { mutableStateOf(false) }
+    val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
+
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isTopRoute && pagerState.currentPage != TAB_HOME,
+        isBackEnabled = isTopRoute && !presetSearchExpanded && pagerState.currentPage != TAB_HOME,
         onBackCompleted = { scrollToTab(TAB_HOME) },
     )
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage != TAB_PRESETS) {
+            presetSearchExpanded = false
+        }
+    }
 
     LaunchedEffect(pagerState.settledPage) {
         if (pagerState.settledPage == TAB_HOME || pagerState.settledPage == TAB_SETTINGS) {
@@ -263,6 +278,10 @@ fun ViperHomeScreen(
             GlassTopAppBar(
                 title = topBarTitle,
                 isContentScrolled = isContentScrolled,
+                contentModifier =
+                    Modifier
+                        .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha.value }
+                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
                 expandable = true,
                 progressiveBlur = contentBackdrop != null,
                 backdrop = contentBackdrop,
@@ -291,6 +310,11 @@ fun ViperHomeScreen(
 
                         TAB_PRESETS -> {
                             if (!presets.isNullOrEmpty()) {
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.Search,
+                                    contentDescription = stringResource(R.string.preset_search),
+                                    onClick = { presetSearchExpanded = true },
+                                )
                                 ViperTopBarIconButton(
                                     symbol = MiuixIcons.Symbol.Delete,
                                     contentDescription = stringResource(R.string.preset_clear_all),
@@ -329,7 +353,11 @@ fun ViperHomeScreen(
         },
         bottomBar = { contentBackdrop ->
             Box(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = searchBarAlpha.value }
+                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 GlassNavigationBar(
@@ -381,6 +409,14 @@ fun ViperHomeScreen(
                 },
                 onDismissUpdate = viewModel::dismissUpdate,
             )
+
+            PresetSearchOverlay(
+                expanded = presetSearchExpanded,
+                presets = presets.orEmpty(),
+                lastLoadedName = lastLoadedName,
+                onSelectPreset = onOpenPresetDetail,
+                onDismissRequest = { presetSearchExpanded = false },
+            )
         },
     ) { paddingValues ->
         val layoutDirection = LocalLayoutDirection.current
@@ -413,7 +449,7 @@ fun ViperHomeScreen(
                     .pagerGestureOverride(
                         pagerState = pagerState,
                         flingBehavior = pagerFlingBehavior,
-                    ),
+                    ).then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         ) { page ->
             val pageScrollModifier = Modifier.viperPageScroll(scrollBehaviors[page])
             when (page) {
