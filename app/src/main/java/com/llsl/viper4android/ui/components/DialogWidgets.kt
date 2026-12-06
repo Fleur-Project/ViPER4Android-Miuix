@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -94,6 +95,7 @@ fun MiuixBackButton(
 fun DialogSectionLabel(label: String) {
     SmallTitle(
         text = label,
+        insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
         modifier = Modifier.padding(top = UiDimens.Medium),
     )
 }
