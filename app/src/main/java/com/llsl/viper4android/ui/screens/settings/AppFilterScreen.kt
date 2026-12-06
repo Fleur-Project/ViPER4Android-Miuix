@@ -8,17 +8,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.graphics.drawable.toBitmap
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_EXCLUDE
@@ -45,24 +47,24 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.ViperSearchOverlay
+import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.screens.main.InstalledAppInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.symbol.Symbol
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private object AppIconCache {
@@ -101,13 +103,19 @@ fun AppFilterScreen(
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
-    val queryState = rememberTextFieldState()
-    val query = queryState.text.toString()
     var showSystemApps by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(false) }
+    val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
 
     val isIncludeMode = filterMode == FILTER_MODE_INCLUDE
     val activeSet = if (isIncludeMode) includedApps else excludedApps
     val onToggle = if (isIncludeMode) onToggleIncluded else onToggleExcluded
+
+    LaunchedEffect(loadFailed, installedApps) {
+        if (loadFailed || installedApps == null) {
+            searchExpanded = false
+        }
+    }
 
     LaunchedEffect(loadAttempt) {
         loadFailed = false
@@ -124,18 +132,80 @@ fun AppFilterScreen(
         )
     }
 
+    val baseApps =
+        remember(installedApps, activeSet, showSystemApps) {
+            val apps = installedApps ?: return@remember null
+            val missing =
+                activeSet
+                    .filter { pkg -> apps.none { it.packageName == pkg } }
+                    .map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
+            (apps + missing)
+                .filter { app -> showSystemApps || !app.isSystemApp }
+                .sortedBy { it.label.lowercase() }
+        }
+
     val listState = rememberLazyListState()
 
     ViperGlassScaffold(
         title = stringResource(R.string.per_app_filter_title),
         isContentScrolled = listState.canScrollBackward,
+        topBarContentModifier =
+            Modifier
+                .glassSearchBarTransition(searchExpanded) { searchBarAlpha.value }
+                .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         navigationIcon = { MiuixBackButton(onClick = onBack) },
+        actions = {
+            if (!loadFailed && baseApps != null) {
+                ViperTopBarIconButton(
+                    symbol = MiuixIcons.Symbol.Search,
+                    contentDescription = stringResource(R.string.per_app_filter_search),
+                    onClick = { searchExpanded = true },
+                )
+            }
+        },
+        overlay = {
+            ViperSearchOverlay(
+                expanded = searchExpanded,
+                label = stringResource(R.string.per_app_filter_search),
+                onDismissRequest = { searchExpanded = false },
+            ) { searchPadding, searchModifier, searchListState, query ->
+                val source = baseApps.orEmpty()
+                val searchFiltered =
+                    remember(source, query) {
+                        if (query.isEmpty()) {
+                            source
+                        } else {
+                            source.filter { app ->
+                                app.label.contains(query, ignoreCase = true) ||
+                                    app.packageName.contains(query, ignoreCase = true)
+                            }
+                        }
+                    }
+                LazyColumn(
+                    state = searchListState,
+                    contentPadding = searchPadding,
+                    overscrollEffect = null,
+                    modifier = searchModifier,
+                ) {
+                    if (searchFiltered.isEmpty()) {
+                        centeredEmptyItem(R.string.excluded_apps_empty)
+                    } else {
+                        appFilterListItems(
+                            apps = searchFiltered,
+                            activeSet = activeSet,
+                            onToggle = onToggle,
+                        )
+                    }
+                }
+            }
+        },
     ) { paddingValues, scrollModifier ->
         val backdrop = LocalViperBackdrop.current
+        val layoutDirection = LocalLayoutDirection.current
         val contentPadding =
             PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
+                start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
+                end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
                 top = paddingValues.calculateTopPadding() + UiDimens.Large,
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
@@ -144,31 +214,13 @@ fun AppFilterScreen(
         val includeLabel = stringResource(R.string.filter_mode_include)
         val modeOptions = remember(excludeLabel, includeLabel) { listOf(excludeLabel, includeLabel) }
 
-        val filtered =
-            remember(installedApps, activeSet, showSystemApps, query) {
-                val apps = installedApps ?: return@remember null
-                val missing =
-                    activeSet
-                        .filter { pkg -> apps.none { it.packageName == pkg } }
-                        .map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
-                (apps + missing)
-                    .filter { app ->
-                        (showSystemApps || !app.isSystemApp) &&
-                            (
-                                query.isBlank() ||
-                                    app.label.contains(query, ignoreCase = true) ||
-                                    app.packageName.contains(query, ignoreCase = true)
-                            )
-                    }.sortedBy { it.label.lowercase() }
-            }
-
         LazyColumn(
             state = listState,
             contentPadding = contentPadding,
             overscrollEffect = null,
-            modifier = scrollModifier,
+            modifier = scrollModifier.then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         ) {
-            item {
+            item(key = "mode_card", contentType = "mode_card") {
                 DialogCard {
                     GlassDropdownPreference(
                         items = modeOptions,
@@ -196,50 +248,14 @@ fun AppFilterScreen(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier =
                         Modifier.padding(
-                            horizontal = UiDimens.XSmall,
+                            horizontal = UiDimens.Standard,
                             vertical = UiDimens.Medium,
                         ),
                 )
             }
 
-            item {
-                TextField(
-                    state = queryState,
-                    label = stringResource(R.string.per_app_filter_search),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    leadingIcon = {
-                        Symbol(
-                            symbol = MiuixIcons.Symbol.Search,
-                            contentDescription = null,
-                            weight = SymbolWeights.Regular,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier =
-                                Modifier
-                                    .padding(start = UiDimens.Large)
-                                    .size(UiDimens.IconMedium),
-                        )
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { queryState.clearText() }) {
-                                Symbol(
-                                    symbol = MiuixIcons.Symbol.SearchBoxClear,
-                                    contentDescription = stringResource(R.string.action_clear),
-                                    weight = SymbolWeights.Regular,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.size(UiDimens.IconMedium),
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(UiDimens.Large))
-            }
-
             if (loadFailed) {
-                item {
+                item(key = "load_error", contentType = "error_state") {
                     Column(
                         modifier =
                             Modifier
@@ -260,8 +276,8 @@ fun AppFilterScreen(
                         )
                     }
                 }
-            } else if (filtered == null) {
-                item {
+            } else if (baseApps == null) {
+                item(key = "loading", contentType = "loading_state") {
                     Column(
                         modifier =
                             Modifier
@@ -279,7 +295,7 @@ fun AppFilterScreen(
                     }
                 }
             } else {
-                item {
+                item(key = "show_system", contentType = "toggle_card") {
                     DialogCard {
                         ToggleRow(
                             label = stringResource(R.string.per_app_filter_show_system),
@@ -290,30 +306,46 @@ fun AppFilterScreen(
                     Spacer(modifier = Modifier.height(UiDimens.Large))
                 }
 
-                if (filtered.isEmpty()) {
-                    item {
+                if (baseApps.isEmpty()) {
+                    item(key = "empty", contentType = "empty_state") {
                         DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
                     }
                 } else {
-                    itemsIndexed(filtered, key = { _, app -> app.packageName }) { index, app ->
-                        val isLast = index == filtered.lastIndex
-                        GroupedCardRow(
-                            isFirst = index == 0,
-                            isLast = isLast,
-                        ) {
-                            AppRow(
-                                app = app,
-                                checked = app.packageName in activeSet,
-                                onToggle = { checked -> onToggle(app.packageName, checked) },
-                            )
-                            if (!isLast) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = UiDimens.Standard),
-                                )
-                            }
-                        }
-                    }
+                    appFilterListItems(
+                        apps = baseApps,
+                        activeSet = activeSet,
+                        onToggle = onToggle,
+                    )
                 }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.appFilterListItems(
+    apps: List<InstalledAppInfo>,
+    activeSet: Set<String>,
+    onToggle: (String, Boolean) -> Unit,
+) {
+    itemsIndexed(
+        items = apps,
+        key = { _, app -> app.packageName },
+        contentType = { _, _ -> "app_row" },
+    ) { index, app ->
+        val isLast = index == apps.lastIndex
+        GroupedCardRow(
+            isFirst = index == 0,
+            isLast = isLast,
+        ) {
+            AppRow(
+                app = app,
+                checked = app.packageName in activeSet,
+                onToggle = { checked -> onToggle(app.packageName, checked) },
+            )
+            if (!isLast) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = UiDimens.Standard),
+                )
             }
         }
     }
@@ -341,7 +373,7 @@ private fun AppRow(
                     Modifier
                         .size(UiDimens.AppIcon)
                         .squircleSurface(
-                            color = MiuixTheme.colorScheme.surfaceVariant,
+                            color = MiuixTheme.colorScheme.surfaceContainerHighest,
                             cornerRadius = UiDimens.Small,
                         ),
                 contentAlignment = Alignment.Center,
