@@ -2,20 +2,8 @@ package com.llsl.viper4android.ui.screens.preset
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -44,22 +32,16 @@ import com.llsl.viper4android.ui.components.PresetCard
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
-import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Save
-import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -126,71 +108,25 @@ fun PresetSearchOverlay(
     onSelectPreset: (Long) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val searchListState = rememberLazyListState()
-    val horizontalInsets =
-        WindowInsets.navigationBars
-            .union(WindowInsets.displayCutout)
-            .only(WindowInsetsSides.Horizontal)
-    val topBarInsets =
-        WindowInsets.statusBars
-            .union(WindowInsets.displayCutout)
-            .only(WindowInsetsSides.Top)
-    val bottomClearanceInsets =
-        WindowInsets.navigationBars
-            .exclude(WindowInsets.ime)
-            .only(WindowInsetsSides.Bottom)
-    val searchBarSpace =
-        GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
-    val topClearance = topBarInsets.asPaddingValues().calculateTopPadding() + searchBarSpace + UiDimens.Medium
-    val bottomClearance = bottomClearanceInsets.asPaddingValues().calculateBottomPadding() + UiDimens.Standard
-
-    GlassSearchOverlay(
+    ViperSearchOverlay(
         expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + UiDimens.Medium,
         label = stringResource(R.string.preset_search),
-        scrollOffset = {
-            when {
-                searchListState.layoutInfo.totalItemsCount == 0 -> 0f
-                searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
-                else -> searchListState.firstVisibleItemScrollOffset.toFloat()
-            }
-        },
-        topInsets = topBarInsets,
-        horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
-        searchIcon = MiuixIcons.Symbol.Search.toImageVector(weight = SymbolWeights.Medium),
-        closeIcon = MiuixIcons.Symbol.Close1.toImageVector(weight = SymbolWeights.Medium),
-    ) { query ->
-        val trimmedQuery = query.trim()
+        onDismissRequest = onDismissRequest,
+    ) { contentPadding, listModifier, listState, query ->
         val filtered =
-            remember(presets, trimmedQuery) {
-                if (trimmedQuery.isEmpty()) {
+            remember(presets, query) {
+                if (query.isEmpty()) {
                     presets
                 } else {
-                    presets.filter { preset -> preset.name.contains(trimmedQuery, ignoreCase = true) }
+                    presets.filter { preset -> preset.name.contains(query, ignoreCase = true) }
                 }
             }
-        LaunchedEffect(trimmedQuery) {
-            if (searchListState.firstVisibleItemIndex != 0 || searchListState.firstVisibleItemScrollOffset != 0) {
-                searchListState.scrollToItem(0)
-            }
-        }
         LazyColumn(
-            state = searchListState,
-            contentPadding =
-                PaddingValues(
-                    start = UiDimens.Standard,
-                    end = UiDimens.Standard,
-                    top = topClearance,
-                    bottom = bottomClearance,
-                ),
+            state = listState,
+            contentPadding = contentPadding,
             overscrollEffect = null,
             verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(horizontalInsets)
-                    .overScrollVertical(),
+            modifier = listModifier,
         ) {
             if (filtered.isEmpty()) {
                 centeredEmptyItem(R.string.preset_search_empty)

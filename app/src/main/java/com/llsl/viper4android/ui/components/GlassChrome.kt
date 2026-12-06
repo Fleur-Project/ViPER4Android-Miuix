@@ -8,16 +8,23 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -45,14 +52,20 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -158,6 +171,7 @@ fun ViperGlassScaffold(
     subtitle: String = "",
     expandable: Boolean = false,
     isContentScrolled: Boolean? = null,
+    topBarContentModifier: Modifier = Modifier,
     scrollBehavior: ScrollBehavior? = MiuixScrollBehavior(rememberTopAppBarState()),
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -181,6 +195,7 @@ fun ViperGlassScaffold(
             GlassTopAppBar(
                 title = title,
                 isContentScrolled = contentScrolled,
+                contentModifier = topBarContentModifier,
                 subtitle = subtitle,
                 expandable = expandable,
                 progressiveBlur = contentBackdrop != null,
@@ -256,6 +271,76 @@ fun ViperTopBarIconButton(
             tint = MiuixTheme.colorScheme.onSurface,
             modifier = iconModifier.size(UiDimens.IconLarge),
         )
+    }
+}
+
+/** Shared glass search overlay managing safe insets, scroll fade threshold, and over-scroll modifier. */
+@Composable
+fun ViperSearchOverlay(
+    expanded: Boolean,
+    label: String,
+    onDismissRequest: () -> Unit,
+    content: @Composable (
+        contentPadding: PaddingValues,
+        listModifier: Modifier,
+        listState: LazyListState,
+        query: String,
+    ) -> Unit,
+) {
+    val searchListState = rememberLazyListState()
+    val horizontalInsets =
+        WindowInsets.navigationBars
+            .union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal)
+    val topBarInsets =
+        WindowInsets.statusBars
+            .union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Top)
+    val bottomClearanceInsets =
+        WindowInsets.navigationBars
+            .exclude(WindowInsets.ime)
+            .only(WindowInsetsSides.Bottom)
+    val searchBarSpace =
+        GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
+    val topClearance = topBarInsets.asPaddingValues().calculateTopPadding() + searchBarSpace + UiDimens.Medium
+    val bottomClearance = bottomClearanceInsets.asPaddingValues().calculateBottomPadding() + UiDimens.Standard
+
+    GlassSearchOverlay(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + UiDimens.Medium,
+        label = label,
+        scrollOffset = {
+            when {
+                searchListState.layoutInfo.totalItemsCount == 0 -> 0f
+                searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                else -> searchListState.firstVisibleItemScrollOffset.toFloat()
+            }
+        },
+        topInsets = topBarInsets,
+        horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
+        searchIcon = MiuixIcons.Symbol.Search.toImageVector(weight = SymbolWeights.Medium),
+        closeIcon = MiuixIcons.Symbol.Close1.toImageVector(weight = SymbolWeights.Medium),
+    ) { query ->
+        val trimmedQuery = query.trim()
+        LaunchedEffect(trimmedQuery) {
+            if (searchListState.firstVisibleItemIndex != 0 || searchListState.firstVisibleItemScrollOffset != 0) {
+                searchListState.scrollToItem(0)
+            }
+        }
+        val contentPadding =
+            PaddingValues(
+                start = UiDimens.Standard,
+                end = UiDimens.Standard,
+                top = topClearance,
+                bottom = bottomClearance,
+            )
+        val listModifier =
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(horizontalInsets)
+                .overScrollVertical()
+        content(contentPadding, listModifier, searchListState, trimmedQuery)
     }
 }
 
