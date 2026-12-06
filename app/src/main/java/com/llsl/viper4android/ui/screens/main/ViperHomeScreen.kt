@@ -3,6 +3,11 @@ package com.llsl.viper4android.ui.screens.main
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -187,8 +192,10 @@ fun ViperHomeScreen(
             listOf(homeListState, tuneListState, devicesListState, presetsListState, settingsListState)
         }
     val currentPage = pagerState.currentPage
-    val isContentScrolled by remember(currentPage, listStates) {
-        derivedStateOf { listStates[currentPage].canScrollBackward }
+    val isContentScrolled by remember(currentPage, listStates, scrollBehaviors) {
+        derivedStateOf {
+            listStates[currentPage].canScrollBackward || scrollBehaviors[currentPage].state.overscrollOffset < -1f
+        }
     }
 
     val tuneLabel = stringResource(R.string.tab_tune)
@@ -295,7 +302,11 @@ fun ViperHomeScreen(
                     }
                 },
                 bottomContent = {
-                    if (currentPage == TAB_TUNE) {
+                    AnimatedVisibility(
+                        visible = currentPage == TAB_TUNE,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
                         GlassScrollableTabRow(
                             tabs = tuneCategoryLabels,
                             selectedIndex = tuneCategory.ordinal,
