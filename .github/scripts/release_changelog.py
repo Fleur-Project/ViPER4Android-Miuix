@@ -9,7 +9,7 @@ import re
 import sys
 
 from release_common import (
-    UPSTREAM_REPOSITORY_RE,
+    REPOSITORY_RE,
     ReleaseError,
     ReleaseTag,
     git,
@@ -17,10 +17,15 @@ from release_common import (
     parse_tag,
     previous_release,
     require_upstream_tag,
+    resolve_github_repository,
 )
 
 TYPE_RE = re.compile(r"^(?P<type>[A-Za-z][A-Za-z0-9]*)(?:\([^)]*\))?!?:\s*")
 BREAKING_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:\([^)]*\))?!:")
+CO_AUTHOR_RE = re.compile(
+    r"^Co-authored-by:\s*(.+?)\s*<[^>]*>\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 GROUPS = [
     ("breaking", "Breaking Changes"),
@@ -35,6 +40,10 @@ GROUPS = [
 
 def upstream_url(repository: str, version: str) -> str:
     return f"https://github.com/{repository}/releases/tag/{version}"
+
+
+def commit_url(repository: str, sha: str) -> str:
+    return f"https://github.com/{repository}/commit/{sha}"
 
 
 def classify(subject: str, body: str) -> str:
@@ -73,17 +82,37 @@ def collect_commits(
     return [sha for sha in all_commits if sha not in upstream_commits]
 
 
-def commit_details(sha: str) -> tuple[str, str]:
-    subject = git("show", "-s", "--format=%s", sha)
-    body = git("show", "-s", "--format=%b", sha)
-    return subject, body
+def commit_details(sha: str) -> tuple[str, str, str]:
+    raw = git("show", "-s", "--format=%an%x00%s%x00%b", sha)
+    parts = raw.split("\x00", 2)
+    author = parts[0].strip() if len(parts) > 0 else ""
+    subject = parts[1].strip() if len(parts) > 1 else ""
+    body = parts[2].strip() if len(parts) > 2 else ""
+    return author, subject, body
 
 
-def render(target: ReleaseTag, upstream_repository: str) -> str:
-    if not UPSTREAM_REPOSITORY_RE.fullmatch(upstream_repository):
+def format_authors(author: str, body: str) -> str:
+    seen: set[str] = set()
+    names: list[str] = []
+    for candidate in [author, *CO_AUTHOR_RE.findall(body)]:
+        name = candidate.strip()
+        key = name.casefold()
+        if name and key not in seen:
+            seen.add(key)
+            names.append(name)
+    return ", ".join(names)
+
+
+def render(
+    target: ReleaseTag,
+    upstream_repository: str,
+    repository: str | None = None,
+) -> str:
+    if not REPOSITORY_RE.fullmatch(upstream_repository):
         raise ReleaseError(
             f"Invalid upstream repository '{upstream_repository}'. Expected owner/repo."
         )
+    target_repository = resolve_github_repository(repository)
 
     require_upstream_tag(target)
     if not is_ancestor(target.upstream_version, target.tag):
@@ -102,9 +131,16 @@ def render(target: ReleaseTag, upstream_repository: str) -> str:
 
     grouped: dict[str, list[str]] = {key: [] for key, _ in GROUPS}
     for sha in shas:
-        subject, body = commit_details(sha)
+        author, subject, body = commit_details(sha)
         key = classify(subject, body)
-        grouped[key].append(f"- {description(subject)} (`{sha[:7]}`)")
+        authors_text = format_authors(author, body)
+        commit_link = f"[{sha[:7]}]({commit_url(target_repository, sha)})"
+        entry = (
+            f"- {description(subject)} — {authors_text} ({commit_link})"
+            if authors_text
+            else f"- {description(subject)} ({commit_link})"
+        )
+        grouped[key].append(entry)
 
     lines = [f"## ViPER4Android {target.version_name}", ""]
     lines.append(
@@ -143,6 +179,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag")
     parser.add_argument(
+        "--repo",
+        default=os.environ.get("GITHUB_REPOSITORY"),
+        help="Target fork repository in owner/repo form (defaults to GITHUB_REPOSITORY or origin remote).",
+    )
+    parser.add_argument(
         "--upstream-repo",
         default=os.environ.get("UPSTREAM_REPOSITORY", "likelikeslike/ViPER4Android"),
         help="Upstream repository in owner/repo form.",
@@ -151,7 +192,7 @@ def main() -> int:
 
     try:
         target = parse_tag(args.tag)
-        print(render(target, args.upstream_repo), end="")
+        print(render(target, args.upstream_repo, args.repo), end="")
         return 0
     except ReleaseError as error:
         print(f"error: {error}", file=sys.stderr)

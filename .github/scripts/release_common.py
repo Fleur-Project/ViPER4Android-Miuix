@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -11,7 +12,12 @@ FORK_TAG_RE = re.compile(
     r"^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)\.(?P<revision>\d+)"
     r"(?:-rc\.(?P<rc>\d+))?$"
 )
-UPSTREAM_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+UPSTREAM_REPOSITORY_RE = REPOSITORY_RE
+GITHUB_REMOTE_RE = re.compile(
+    r"^(?:https?://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+    r"(?P<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+)
 
 MAX_VERSION_CODE = 2_100_000_000
 STABLE_BUILD = 99
@@ -146,6 +152,20 @@ def is_ancestor(ancestor: str, descendant: str) -> bool:
             f"git merge-base --is-ancestor {ancestor} {descendant} failed: {detail}"
         )
     return result.returncode == 0
+
+
+def resolve_github_repository(explicit: str | None = None) -> str:
+    candidate = (explicit or os.environ.get("GITHUB_REPOSITORY") or "").strip()
+    if not candidate:
+        remote_url = git("remote", "get-url", "origin", check=False)
+        match = GITHUB_REMOTE_RE.fullmatch(remote_url)
+        if match is not None:
+            candidate = match.group("repo")
+    if not candidate or not REPOSITORY_RE.fullmatch(candidate):
+        raise ReleaseError(
+            f"Invalid or missing target repository '{candidate}'. Expected owner/repo."
+        )
+    return candidate
 
 
 def require_upstream_tag(target: ReleaseTag) -> None:

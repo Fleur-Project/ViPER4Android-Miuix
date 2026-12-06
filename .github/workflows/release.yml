@@ -159,6 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 .github/scripts/release_changelog.py "$GITHUB_REF_NAME" \
+            --repo "${{ github.repository }}" \
             --upstream-repo "$UPSTREAM_REPOSITORY" > release-notes.md
           cat release-notes.md
 
