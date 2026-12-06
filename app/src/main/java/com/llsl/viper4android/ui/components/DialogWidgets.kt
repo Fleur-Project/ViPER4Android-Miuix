@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -49,6 +50,7 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val DialogDividerPadding = UiDimens.Standard
@@ -128,20 +130,22 @@ fun GroupedCardRow(
         } else {
             Modifier
         }
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .then(seamBleed)
-                .squircleSurface(
-                    color = color,
-                    topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
-                    topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
-                    bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
-                    bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
-                ),
-    ) {
-        content()
+    CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurfaceContainer) {
+        Box(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .then(seamBleed)
+                    .squircleSurface(
+                        color = color,
+                        topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                        topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                        bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                        bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+                    ),
+        ) {
+            content()
+        }
     }
 }
 
