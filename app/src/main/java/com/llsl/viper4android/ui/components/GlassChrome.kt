@@ -201,6 +201,7 @@ fun ViperGlassScaffold(
     scrollBehavior: ScrollBehavior? = MiuixScrollBehavior(rememberTopAppBarState()),
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    topBarBottomContent: @Composable (Backdrop?) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
@@ -229,6 +230,7 @@ fun ViperGlassScaffold(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
                 actions = actions,
+                bottomContent = { topBarBottomContent(contentBackdrop) },
             )
         },
         bottomBar = { bottomBar() },

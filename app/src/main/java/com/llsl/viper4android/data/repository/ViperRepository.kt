@@ -42,6 +42,8 @@ class ViperRepository
 
         suspend fun getPresetById(id: Long): Preset? = presetDao.getById(id)
 
+        suspend fun getPresetByName(name: String): Preset? = presetDao.getByName(name)
+
         suspend fun savePreset(preset: Preset): Long = presetDao.insert(preset)
 
         suspend fun updatePreset(preset: Preset) = presetDao.update(preset)

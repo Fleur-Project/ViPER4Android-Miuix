@@ -264,6 +264,36 @@
     <string name="preset_search">Search presets</string>
     <string name="preset_search_empty">No matching presets</string>
     <string name="preset_fast_scroller_desc">Alphabetical preset index</string>
+    <string name="cloud_presets_title">Cloud Repository</string>
+    <string name="cloud_tab_presets">Presets</string>
+    <string name="cloud_tab_ddc">DDC</string>
+    <string name="cloud_tab_kernels">Kernels</string>
+    <string name="cloud_search_hint">Search repository\u2026</string>
+    <string name="cloud_loading">Loading repository\u2026</string>
+    <string name="cloud_empty">No matching items</string>
+    <string name="cloud_load_failed">Failed to load repository: %1$s</string>
+    <string name="cloud_cached_warning">Showing cached index (%1$s)</string>
+    <string name="cloud_downloaded_single">Downloaded %1$s</string>
+    <string name="cloud_downloaded_with_companions">Downloaded %1$s (+%2$d assets)</string>
+    <string name="cloud_batch_done">Downloaded %1$d of %2$d</string>
+    <string name="cloud_batch_done_companions">Downloaded %1$d of %2$d (+%3$d assets)</string>
+    <string name="cloud_batch_cancelled">Cancelled (%1$d / %2$d completed)</string>
+    <string name="cloud_download_failed">Failed to download %1$s: %2$s</string>
+    <string name="cloud_overwrite_title">Replace Local File?</string>
+    <string name="cloud_overwrite_confirm">%1$s is already saved locally. Download and overwrite it?</string>
+    <string name="cloud_batch_confirm_title">Download Selected Files?</string>
+    <string name="cloud_batch_confirm_body">Download %1$d selected items (%2$s)?</string>
+    <string name="cloud_selected_count">%1$d selected</string>
+    <string name="cloud_downloading_progress">Downloading %1$d / %2$d · %3$s</string>
+    <string name="cloud_action_download">Download</string>
+    <string name="cloud_action_select_all">Select all</string>
+    <string name="cloud_action_multi_select">Select multiple</string>
+    <string name="cloud_action_refresh">Refresh</string>
+    <string name="cloud_refresh_pull">Pull down to refresh</string>
+    <string name="cloud_refresh_release">Release to refresh</string>
+    <string name="cloud_refresh_progress">Refreshing\u2026</string>
+    <string name="cloud_refresh_done">Refreshed</string>
+    <string name="cloud_installed_label">Saved</string>
 
     <!-- Driver Status -->
     <string name="driver_not_found">未找到驱动</string>

@@ -1,0 +1,544 @@
+package com.llsl.viper4android.data.remote
+
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.data.repository.ViperRepository
+import com.llsl.viper4android.effect.EffectState
+import com.llsl.viper4android.effect.deserializeEffectPrefs
+import com.llsl.viper4android.effect.serializeEffectPrefs
+import com.llsl.viper4android.utils.FileLogger
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
+
+enum class CloudResourceKind(
+    val folder: String,
+) {
+    PRESET("Preset"),
+    DDC("DDC"),
+    KERNEL("Kernel"),
+}
+
+@Immutable
+data class CloudRepoItem(
+    val path: String,
+    val fileName: String,
+    val displayName: String,
+    val kind: CloudResourceKind,
+    val sizeBytes: Long,
+    val sha: String,
+)
+
+@Immutable
+data class CloudIndexCatalog(
+    val presets: List<CloudRepoItem>,
+    val ddcs: List<CloudRepoItem>,
+    val kernels: List<CloudRepoItem>,
+    val fetchedAtMs: Long,
+    val fromCache: Boolean,
+)
+
+sealed interface CloudCatalogFetchResult {
+    data class Success(
+        val catalog: CloudIndexCatalog,
+        val staleError: String? = null,
+    ) : CloudCatalogFetchResult
+
+    data class Failure(
+        val message: String,
+    ) : CloudCatalogFetchResult
+}
+
+@Immutable
+data class CloudSingleDownloadResult(
+    val itemName: String,
+    val companionCount: Int,
+)
+
+@Immutable
+data class CloudBatchDownloadSummary(
+    val requestedCount: Int,
+    val succeededCount: Int,
+    val companionCount: Int,
+    val failedCount: Int,
+)
+
+@Singleton
+class CloudPresetRepository
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        private val client: OkHttpClient,
+        private val viperRepository: ViperRepository,
+    ) {
+        companion object {
+            private const val TAG = "CloudPresets"
+            private const val REPO_OWNER = "Fleur-Project"
+            private const val REPO_NAME = "ViPER4Android-Presets-Repository"
+            private const val REPO_BRANCH = "main"
+            private const val TREE_API_URL =
+                "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/git/trees/$REPO_BRANCH?recursive=1"
+            private const val CACHE_TREE_FILE = "cloud_presets_tree.json"
+            private const val CACHE_META_FILE = "cloud_presets_meta.json"
+            private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
+        }
+
+        private val cacheLock = Any()
+
+        suspend fun fetchCatalog(forceRefresh: Boolean = false): CloudCatalogFetchResult =
+            withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val cached = readCachedCatalog()
+                if (!forceRefresh && cached != null && (now - cached.second.fetchedAtMs) < CACHE_TTL_MS) {
+                    return@withContext CloudCatalogFetchResult.Success(cached.second.copy(fromCache = true))
+                }
+
+                try {
+                    val requestBuilder =
+                        Request
+                            .Builder()
+                            .url(TREE_API_URL)
+                            .header("Accept", "application/vnd.github+json")
+                    val cachedEtag = cached?.first
+                    if (!cachedEtag.isNullOrBlank()) {
+                        requestBuilder.header("If-None-Match", cachedEtag)
+                    }
+
+                    client.newCall(requestBuilder.build()).execute().use { response ->
+                        if (response.code == 304 && cached != null) {
+                            writeCacheMeta(cached.first, now)
+                            return@withContext CloudCatalogFetchResult.Success(
+                                cached.second.copy(fetchedAtMs = now, fromCache = false),
+                            )
+                        }
+                        if (!response.isSuccessful) {
+                            val err = "HTTP ${response.code}"
+                            return@withContext if (cached != null) {
+                                CloudCatalogFetchResult.Success(
+                                    catalog = cached.second.copy(fromCache = true),
+                                    staleError = err,
+                                )
+                            } else {
+                                CloudCatalogFetchResult.Failure(err)
+                            }
+                        }
+
+                        val body = response.body.string()
+                        val etag = response.header("ETag").orEmpty()
+                        val catalog = parseTreeJson(body, fetchedAtMs = now, fromCache = false)
+                        writeCache(body, etag, now)
+                        CloudCatalogFetchResult.Success(catalog)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    FileLogger.e(TAG, "Failed to fetch cloud tree", e)
+                    val msg = e.message ?: "Network error"
+                    if (cached != null) {
+                        CloudCatalogFetchResult.Success(
+                            catalog = cached.second.copy(fromCache = true),
+                            staleError = msg,
+                        )
+                    } else {
+                        CloudCatalogFetchResult.Failure(msg)
+                    }
+                }
+            }
+
+        suspend fun downloadItem(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+        ): CloudSingleDownloadResult =
+            withContext(Dispatchers.IO) {
+                when (item.kind) {
+                    CloudResourceKind.PRESET -> downloadPresetWithDependencies(item, catalog)
+                    CloudResourceKind.DDC -> {
+                        downloadFileToDir(item.path, getFilesDir("DDC"), sanitizeFileName(item.fileName))
+                        CloudSingleDownloadResult(item.displayName, companionCount = 0)
+                    }
+
+                    CloudResourceKind.KERNEL -> {
+                        downloadFileToDir(item.path, getFilesDir("Kernel"), sanitizeFileName(item.fileName))
+                        CloudSingleDownloadResult(item.displayName, companionCount = 0)
+                    }
+                }
+            }
+
+        suspend fun downloadBatch(
+            items: List<CloudRepoItem>,
+            catalog: CloudIndexCatalog,
+            onProgress: (completed: Int, total: Int, currentName: String) -> Unit,
+        ): CloudBatchDownloadSummary =
+            withContext(Dispatchers.IO) {
+                var succeeded = 0
+                var companions = 0
+                var failed = 0
+                val total = items.size
+                items.forEachIndexed { index, item ->
+                    coroutineContext.ensureActive()
+                    onProgress(index, total, item.displayName)
+                    try {
+                        val result = downloadItem(item, catalog)
+                        succeeded++
+                        companions += result.companionCount
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        FileLogger.e(TAG, "Batch item failed: ${item.path}", e)
+                        failed++
+                    }
+                    onProgress(index + 1, total, item.displayName)
+                }
+                CloudBatchDownloadSummary(
+                    requestedCount = total,
+                    succeededCount = succeeded,
+                    companionCount = companions,
+                    failedCount = failed,
+                )
+            }
+
+        fun getInstalledDdcNames(): Set<String> =
+            getFilesDir("DDC")
+                .listFiles()
+                ?.asSequence()
+                ?.filter { it.isFile && it.extension.equals("vdc", ignoreCase = true) }
+                ?.map { it.nameWithoutExtension }
+                ?.toSet()
+                ?: emptySet()
+
+        fun getInstalledKernelNames(): Set<String> =
+            getFilesDir("Kernel")
+                .listFiles()
+                ?.asSequence()
+                ?.filter { it.isFile }
+                ?.map { it.name }
+                ?.toSet()
+                ?: emptySet()
+
+        private suspend fun downloadPresetWithDependencies(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+        ): CloudSingleDownloadResult {
+            val rawJson = fetchRawText(item.path)
+            val obj = JSONObject(rawJson)
+            val parsed = deserializeEffectPrefs(obj, EffectState())
+            var companionCount = 0
+
+            // Normalize legacy `.vdc` suffix so ViperService.applyDdcDevice("$name.vdc") resolves cleanly.
+            var resolvedDdcName = stripVdcExtension(parsed.ddc.device.trim())
+            if (parsed.ddc.enable && resolvedDdcName.isNotEmpty()) {
+                val matchedDdc = findMatchingDdc(catalog, resolvedDdcName)
+                if (matchedDdc != null) {
+                    resolvedDdcName = matchedDdc.displayName
+                    val safeDdcFile = sanitizeFileName(matchedDdc.fileName)
+                    val destFile = File(getFilesDir("DDC"), safeDdcFile)
+                    if (!destFile.exists()) {
+                        try {
+                            downloadFileToDir(matchedDdc.path, getFilesDir("DDC"), safeDdcFile)
+                            companionCount++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            FileLogger.w(TAG, "Companion DDC failed: ${matchedDdc.path} (${e.message})")
+                        }
+                    }
+                }
+            }
+
+            var resolvedKernelName = parsed.convolver.kernelFile.trim()
+            if (parsed.convolver.enable && resolvedKernelName.isNotEmpty()) {
+                val matchedKernel = findMatchingKernel(catalog, resolvedKernelName)
+                if (matchedKernel != null) {
+                    resolvedKernelName = sanitizeFileName(matchedKernel.fileName)
+                    val destFile = File(getFilesDir("Kernel"), resolvedKernelName)
+                    if (!destFile.exists()) {
+                        try {
+                            downloadFileToDir(matchedKernel.path, getFilesDir("Kernel"), resolvedKernelName)
+                            companionCount++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            FileLogger.w(TAG, "Companion kernel failed: ${matchedKernel.path} (${e.message})")
+                        }
+                    }
+                }
+            }
+
+            val normalizedState =
+                parsed.copy(
+                    ddc = parsed.ddc.copy(device = resolvedDdcName),
+                    convolver = parsed.convolver.copy(kernelFile = resolvedKernelName),
+                )
+            val presetName = obj.optString("name", "").ifBlank { item.displayName }
+            val createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val roomJson = serializeEffectPrefs(normalizedState).toString()
+
+            val existing = viperRepository.getPresetByName(presetName)
+            if (existing != null) {
+                viperRepository.updatePreset(existing.copy(settingsJson = roomJson, updatedAt = now))
+            } else {
+                viperRepository.savePreset(
+                    Preset(
+                        name = presetName,
+                        settingsJson = roomJson,
+                        createdAt = createdAt,
+                        updatedAt = now,
+                    ),
+                )
+            }
+
+            val fileJson =
+                serializeEffectPrefs(
+                    normalizedState,
+                    name = presetName,
+                    createdAt = existing?.createdAt ?: createdAt,
+                ).toString()
+            val presetFile = File(getFilesDir("Preset"), "${sanitizeFileName(presetName)}.json")
+            writeTextAtomically(presetFile, fileJson)
+
+            return CloudSingleDownloadResult(itemName = presetName, companionCount = companionCount)
+        }
+
+        private fun findMatchingDdc(
+            catalog: CloudIndexCatalog,
+            rawName: String,
+        ): CloudRepoItem? {
+            val bare = stripVdcExtension(rawName)
+            return catalog.ddcs.firstOrNull { it.displayName.equals(bare, ignoreCase = true) }
+        }
+
+        private fun findMatchingKernel(
+            catalog: CloudIndexCatalog,
+            rawFileName: String,
+        ): CloudRepoItem? {
+            val clean = rawFileName.substringAfterLast('/').substringAfterLast('\\')
+            return catalog.kernels.firstOrNull { it.fileName.equals(clean, ignoreCase = true) }
+        }
+
+        private fun stripVdcExtension(name: String): String =
+            if (name.endsWith(".vdc", ignoreCase = true)) name.dropLast(4) else name
+
+        private fun fetchRawText(repoPath: String): String {
+            val request = Request.Builder().url(buildRawUrl(repoPath)).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $repoPath")
+                return response.body.string()
+            }
+        }
+
+        private fun downloadFileToDir(
+            repoPath: String,
+            destDir: File,
+            destFileName: String,
+        ) {
+            val destFile = File(destDir, destFileName)
+            val tmpFile = File(destDir, "$destFileName.downloading")
+            val request = Request.Builder().url(buildRawUrl(repoPath)).build()
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $repoPath")
+                    response.body.byteStream().use { input ->
+                        FileOutputStream(tmpFile).use { output ->
+                            input.copyTo(output)
+                            output.fd.sync()
+                        }
+                    }
+                }
+                if (destFile.exists() && !destFile.delete()) {
+                    throw IOException("Failed to replace existing file: ${destFile.name}")
+                }
+                if (!tmpFile.renameTo(destFile)) {
+                    throw IOException("Failed to rename temp file to ${destFile.name}")
+                }
+            } catch (e: Exception) {
+                tmpFile.delete()
+                throw e
+            }
+        }
+
+        private fun writeTextAtomically(
+            destFile: File,
+            text: String,
+        ) {
+            val tmpFile = File(destFile.parentFile, "${destFile.name}.writing")
+            try {
+                FileOutputStream(tmpFile).use { fos ->
+                    fos.write(text.toByteArray(Charsets.UTF_8))
+                    fos.fd.sync()
+                }
+                if (destFile.exists()) destFile.delete()
+                if (!tmpFile.renameTo(destFile)) {
+                    destFile.writeText(text, Charsets.UTF_8)
+                    tmpFile.delete()
+                }
+            } catch (e: Exception) {
+                tmpFile.delete()
+                throw e
+            }
+        }
+
+        private fun buildRawUrl(repoPath: String): HttpUrl =
+            HttpUrl
+                .Builder()
+                .scheme("https")
+                .host("raw.githubusercontent.com")
+                .addPathSegment(REPO_OWNER)
+                .addPathSegment(REPO_NAME)
+                .addPathSegment(REPO_BRANCH)
+                .apply {
+                    repoPath
+                        .split('/')
+                        .filter { it.isNotEmpty() }
+                        .forEach(::addPathSegment)
+                }.build()
+
+        private fun sanitizeFileName(name: String): String {
+            val leaf = name.substringAfterLast('/').substringAfterLast('\\')
+            return leaf.replace("..", "_").ifBlank { "cloud_file" }
+        }
+
+        private fun getFilesDir(subDir: String): File {
+            val dir = File(context.getExternalFilesDir(null), subDir)
+            if (!dir.exists()) dir.mkdirs()
+            return dir
+        }
+
+        private fun parseTreeJson(
+            rawJson: String,
+            fetchedAtMs: Long,
+            fromCache: Boolean,
+        ): CloudIndexCatalog {
+            val root = JSONObject(rawJson)
+            val tree = root.optJSONArray("tree") ?: return CloudIndexCatalog(emptyList(), emptyList(), emptyList(), fetchedAtMs, fromCache)
+            val presets = ArrayList<CloudRepoItem>(1050)
+            val ddcs = ArrayList<CloudRepoItem>(650)
+            val kernels = ArrayList<CloudRepoItem>(2400)
+
+            for (i in 0 until tree.length()) {
+                val entry = tree.optJSONObject(i) ?: continue
+                if (entry.optString("type") != "blob") continue
+                val path = entry.optString("path")
+                if (path.isBlank()) continue
+                val slashIdx = path.indexOf('/')
+                if (slashIdx <= 0) continue
+                val folder = path.substring(0, slashIdx)
+                val fileName = path.substring(slashIdx + 1)
+                if (fileName.contains('/')) continue
+                val size = entry.optLong("size", 0L)
+                val sha = entry.optString("sha")
+
+                when {
+                    folder == CloudResourceKind.PRESET.folder && fileName.endsWith(".json", ignoreCase = true) -> {
+                        presets.add(
+                            CloudRepoItem(
+                                path = path,
+                                fileName = fileName,
+                                displayName = fileName.substringBeforeLast('.'),
+                                kind = CloudResourceKind.PRESET,
+                                sizeBytes = size,
+                                sha = sha,
+                            ),
+                        )
+                    }
+
+                    folder == CloudResourceKind.DDC.folder && fileName.endsWith(".vdc", ignoreCase = true) -> {
+                        ddcs.add(
+                            CloudRepoItem(
+                                path = path,
+                                fileName = fileName,
+                                displayName = fileName.substringBeforeLast('.'),
+                                kind = CloudResourceKind.DDC,
+                                sizeBytes = size,
+                                sha = sha,
+                            ),
+                        )
+                    }
+
+                    folder == CloudResourceKind.KERNEL.folder &&
+                        (fileName.endsWith(".irs", ignoreCase = true) || fileName.endsWith(".wav", ignoreCase = true)) -> {
+                        kernels.add(
+                            CloudRepoItem(
+                                path = path,
+                                fileName = fileName,
+                                displayName = fileName,
+                                kind = CloudResourceKind.KERNEL,
+                                sizeBytes = size,
+                                sha = sha,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            return CloudIndexCatalog(
+                presets = presets,
+                ddcs = ddcs,
+                kernels = kernels,
+                fetchedAtMs = fetchedAtMs,
+                fromCache = fromCache,
+            )
+        }
+
+        private fun readCachedCatalog(): Pair<String, CloudIndexCatalog>? =
+            synchronized(cacheLock) {
+                val treeFile = File(context.cacheDir, CACHE_TREE_FILE)
+                if (!treeFile.exists()) return null
+                return try {
+                    val metaFile = File(context.cacheDir, CACHE_META_FILE)
+                    val meta = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
+                    val etag = meta.optString("etag")
+                    val fetchedAtMs = meta.optLong("fetchedAtMs", treeFile.lastModified())
+                    val catalog = parseTreeJson(treeFile.readText(), fetchedAtMs = fetchedAtMs, fromCache = true)
+                    etag to catalog
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "Corrupt cloud cache ignored: ${e.message}")
+                    null
+                }
+            }
+
+        private fun writeCache(
+            treeJson: String,
+            etag: String,
+            fetchedAtMs: Long,
+        ) {
+            synchronized(cacheLock) {
+                writeTextAtomically(File(context.cacheDir, CACHE_TREE_FILE), treeJson)
+                writeCacheMetaLocked(etag, fetchedAtMs)
+            }
+        }
+
+        private fun writeCacheMeta(
+            etag: String,
+            fetchedAtMs: Long,
+        ) {
+            synchronized(cacheLock) {
+                writeCacheMetaLocked(etag, fetchedAtMs)
+            }
+        }
+
+        private fun writeCacheMetaLocked(
+            etag: String,
+            fetchedAtMs: Long,
+        ) {
+            val meta =
+                JSONObject()
+                    .put("etag", etag)
+                    .put("fetchedAtMs", fetchedAtMs)
+                    .toString()
+            writeTextAtomically(File(context.cacheDir, CACHE_META_FILE), meta)
+        }
+    }

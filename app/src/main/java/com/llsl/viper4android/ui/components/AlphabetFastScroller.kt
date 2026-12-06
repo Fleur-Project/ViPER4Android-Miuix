@@ -137,6 +137,7 @@ fun AlphabetFastScroller(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     sections: List<Char> = AlphabetIndexSections,
+    headerCount: Int = 0,
     onJumpScroll: ((isAtTop: Boolean) -> Unit)? = null,
 ) {
     if (sectionFirstIndex.isEmpty() || sections.isEmpty()) return
@@ -155,9 +156,10 @@ fun AlphabetFastScroller(
     var dragYOffsetPx by remember { mutableFloatStateOf(0f) }
     var railHeightPx by remember { mutableIntStateOf(0) }
 
-    val scrollSection by remember(indexToSection, listState) {
+    val scrollSection by remember(indexToSection, listState, headerCount) {
         derivedStateOf {
-            indexToSection.getOrNull(listState.firstVisibleItemIndex)
+            val itemIndex = (listState.firstVisibleItemIndex - headerCount).coerceAtLeast(0)
+            indexToSection.getOrNull(itemIndex)
         }
     }
     val activeSection = if (isDragging) dragSection ?: scrollSection else scrollSection
@@ -256,9 +258,10 @@ fun AlphabetFastScroller(
                                     dragSection = resolved
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     val targetIndex = currentSections[resolved] ?: return
+                                    val scrollTarget = if (targetIndex == 0) 0 else targetIndex + headerCount
                                     latestOnJumpScroll?.invoke(targetIndex == 0)
                                     scope.launch {
-                                        listState.scrollToItem(targetIndex)
+                                        listState.scrollToItem(scrollTarget)
                                     }
                                 }
                             }

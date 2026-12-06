@@ -18,6 +18,7 @@ import com.llsl.viper4android.ui.screens.main.HOME_PAGE_COUNT
 import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.screens.main.ViperHomeScreen
 import com.llsl.viper4android.ui.screens.main.rememberHomePagerCoordinator
+import com.llsl.viper4android.ui.screens.preset.CloudPresetsScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import kotlinx.serialization.Serializable
@@ -44,6 +45,9 @@ sealed interface ViperRoute : NavKey {
     data class PresetDetail(
         val presetId: Long,
     ) : ViperRoute
+
+    @Serializable
+    data object CloudPresets : ViperRoute
 
     @Serializable
     data object AppFilter : ViperRoute
@@ -115,6 +119,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 isTopRoute = backStack.lastOrNull() == ViperRoute.Home,
                 onOpenDeviceDetail = { deviceId -> pushRoute(ViperRoute.DeviceDetail(deviceId)) },
                 onOpenPresetDetail = { presetId -> pushRoute(ViperRoute.PresetDetail(presetId)) },
+                onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
                 onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
@@ -164,6 +169,13 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     viewModel.deletePreset(id)
                     popRoute()
                 },
+                onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.CloudPresets>(swipeDismiss = swipeDismissDirection) {
+            CloudPresetsScreen(
+                onLocalFilesChanged = viewModel::refreshFileLists,
                 onBack = ::popRoute,
             )
         }

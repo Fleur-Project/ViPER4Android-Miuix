@@ -83,6 +83,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.HomeButton
@@ -189,6 +190,7 @@ fun ViperHomeScreen(
     isTopRoute: Boolean,
     onOpenDeviceDetail: (String) -> Unit,
     onOpenPresetDetail: (Long) -> Unit,
+    onOpenCloudPresets: () -> Unit,
     onOpenAppFilter: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDebugLog: () -> Unit,
@@ -397,6 +399,11 @@ fun ViperHomeScreen(
                             }
 
                             TAB_PRESETS -> {
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.CloudFill,
+                                    contentDescription = stringResource(R.string.cloud_presets_title),
+                                    onClick = onOpenCloudPresets,
+                                )
                                 if (!presets.isNullOrEmpty()) {
                                     ViperTopBarIconButton(
                                         symbol = MiuixIcons.Symbol.Search,
