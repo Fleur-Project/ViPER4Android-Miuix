@@ -9,7 +9,6 @@ import com.llsl.viper4android.data.remote.CloudIndexCatalog
 import com.llsl.viper4android.data.remote.CloudPresetPreview
 import com.llsl.viper4android.data.remote.CloudPresetRepository
 import com.llsl.viper4android.data.remote.CloudRepoItem
-import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.data.repository.ViperRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -58,7 +57,7 @@ sealed interface CloudPresetPreviewUiState {
     ) : CloudPresetPreviewUiState
 
     data class Failed(
-        val message: String,
+        val message: String? = null,
     ) : CloudPresetPreviewUiState
 }
 
@@ -68,6 +67,7 @@ sealed interface CloudUiEvent {
         val companionNames: List<String> = emptyList(),
         val totalDownloadedBytes: Long = 0L,
         val applied: Boolean = false,
+        val applyFailed: Boolean = false,
     ) : CloudUiEvent
 
     data class BatchFinished(
@@ -79,9 +79,13 @@ sealed interface CloudUiEvent {
         val total: Int,
     ) : CloudUiEvent
 
+    data class RefreshFailed(
+        val detail: String,
+    ) : CloudUiEvent
+
     data class Error(
         val name: String,
-        val detail: String,
+        val detail: String? = null,
     ) : CloudUiEvent
 }
 
@@ -128,6 +132,7 @@ class CloudPresetsViewModel
         private val _events = Channel<CloudUiEvent>(Channel.BUFFERED)
         val events = _events.receiveAsFlow()
 
+        private var loadCatalogJob: Job? = null
         private var batchJob: Job? = null
         private var previewJob: Job? = null
 
@@ -137,28 +142,40 @@ class CloudPresetsViewModel
         }
 
         fun loadCatalog(forceRefresh: Boolean) {
-            if (_isRefreshing.value) return
-            viewModelScope.launch {
-                val hasReadyCatalog = _catalogState.value is CloudCatalogUiState.Ready
-                if (hasReadyCatalog) {
-                    _isRefreshing.value = true
-                } else {
-                    _catalogState.value = CloudCatalogUiState.Loading
-                }
-                when (val result = cloudRepository.fetchCatalog(forceRefresh = forceRefresh)) {
-                    is CloudCatalogFetchResult.Success -> {
-                        _catalogState.value = CloudCatalogUiState.Ready(result.catalog, result.staleError)
+            if (loadCatalogJob?.isActive == true) return
+            loadCatalogJob =
+                viewModelScope.launch {
+                    val hasReadyCatalog = _catalogState.value is CloudCatalogUiState.Ready
+                    if (hasReadyCatalog) {
+                        _isRefreshing.value = true
+                    } else {
+                        _catalogState.value = CloudCatalogUiState.Loading
                     }
+                    try {
+                        when (val result = cloudRepository.fetchCatalog(forceRefresh = forceRefresh)) {
+                            is CloudCatalogFetchResult.Success -> {
+                                _catalogState.value = CloudCatalogUiState.Ready(result.catalog, result.staleError)
+                            }
 
-                    is CloudCatalogFetchResult.Failure -> {
-                        _catalogState.value = CloudCatalogUiState.Error(result.message)
+                            is CloudCatalogFetchResult.Failure -> {
+                                val current = _catalogState.value
+                                if (current is CloudCatalogUiState.Ready) {
+                                    _catalogState.value = current.copy(staleError = result.message)
+                                    _events.trySend(CloudUiEvent.RefreshFailed(result.message))
+                                } else {
+                                    _catalogState.value = CloudCatalogUiState.Error(result.message)
+                                }
+                            }
+                        }
+                    } finally {
+                        _isRefreshing.value = false
+                        loadCatalogJob = null
                     }
                 }
-                _isRefreshing.value = false
-            }
         }
 
         fun enterSelectionMode(initialPath: String? = null) {
+            if (_batchProgress.value != null) return
             _isSelectionMode.value = true
             if (initialPath != null) {
                 _selectedPaths.update { it + initialPath }
@@ -166,13 +183,14 @@ class CloudPresetsViewModel
         }
 
         fun toggleSelection(path: String) {
+            if (_batchProgress.value != null) return
             _selectedPaths.update { current ->
                 if (path in current) current - path else current + path
             }
         }
 
         fun toggleSelectAllVisible(visiblePaths: List<String>) {
-            if (visiblePaths.isEmpty()) return
+            if (_batchProgress.value != null || visiblePaths.isEmpty()) return
             _selectedPaths.update { current ->
                 val allSelected = visiblePaths.all { it in current }
                 if (allSelected) {
@@ -184,6 +202,11 @@ class CloudPresetsViewModel
         }
 
         fun clearSelection() {
+            if (_batchProgress.value != null) return
+            resetSelectionState()
+        }
+
+        private fun resetSelectionState() {
             _isSelectionMode.value = false
             _selectedPaths.value = emptySet()
         }
@@ -200,8 +223,7 @@ class CloudPresetsViewModel
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        _presetPreviewState.value =
-                            CloudPresetPreviewUiState.Failed(e.message ?: "Inspection failed")
+                        _presetPreviewState.value = CloudPresetPreviewUiState.Failed(e.message)
                     }
                 }
         }
@@ -226,9 +248,11 @@ class CloudPresetsViewModel
                     val result = cloudRepository.downloadItem(item, catalog)
                     refreshLocalInventory()
                     onLocalFilesChanged()
-                    val applied = applyAfterDownload && result.savedPresetId != null
+                    val savedId = result.savedPresetId
+                    val applied = applyAfterDownload && savedId != null
+                    val applyFailed = applyAfterDownload && savedId == null
                     if (applied) {
-                        onApplyPreset?.invoke(result.savedPresetId)
+                        onApplyPreset?.invoke(savedId)
                     }
                     _events.trySend(
                         CloudUiEvent.SingleDownloaded(
@@ -236,6 +260,7 @@ class CloudPresetsViewModel
                             companionNames = result.companionNames,
                             totalDownloadedBytes = result.totalDownloadedBytes,
                             applied = applied,
+                            applyFailed = applyFailed,
                         ),
                     )
                 } catch (e: CancellationException) {
@@ -244,7 +269,7 @@ class CloudPresetsViewModel
                     _events.trySend(
                         CloudUiEvent.Error(
                             name = item.displayName,
-                            detail = e.message ?: "Download failed",
+                            detail = e.message,
                         ),
                     )
                 } finally {
@@ -284,7 +309,7 @@ class CloudPresetsViewModel
                         if (summary.succeededCount > 0 || summary.companionCount > 0) {
                             onLocalFilesChanged()
                         }
-                        clearSelection()
+                        resetSelectionState()
                         _events.trySend(CloudUiEvent.BatchFinished(summary))
                     } catch (_: CancellationException) {
                         refreshLocalInventory()
@@ -300,13 +325,6 @@ class CloudPresetsViewModel
         fun cancelBatchDownload() {
             batchJob?.cancel()
         }
-
-        fun isItemInstalled(item: CloudRepoItem): Boolean =
-            when (item.kind) {
-                CloudResourceKind.PRESET -> item.displayName in installedPresetNames.value
-                CloudResourceKind.DDC -> item.displayName in _installedDdcNames.value
-                CloudResourceKind.KERNEL -> item.fileName in _installedKernelNames.value
-            }
 
         private fun refreshLocalInventory() {
             viewModelScope.launch(Dispatchers.IO) {

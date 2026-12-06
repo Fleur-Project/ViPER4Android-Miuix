@@ -39,6 +39,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.CardColors
@@ -384,6 +386,12 @@ fun viperGlassDialogCardColors(backdrop: Backdrop? = LocalViperBackdrop.current)
     } else {
         GlassCardDefaults.colors()
     }
+
+/** Returns true when the window fits a side-rail / non-collapsing compact-header wide layout. */
+internal fun isWideScreenWindow(
+    width: Dp,
+    height: Dp,
+): Boolean = width > 0.dp && height > 0.dp && (width >= 840.dp || (width >= 600.dp && height / width < 1.2f))
 
 /** Pill dialog action button matching [top.yukonga.miuix.kmp.glass.GlassDialog] styling. */
 @Composable

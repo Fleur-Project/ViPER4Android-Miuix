@@ -54,6 +54,7 @@ import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
+import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
@@ -631,11 +632,6 @@ fun ViperHomeScreen(
         }
     }
 }
-
-private fun isWideScreenWindow(
-    width: Dp,
-    height: Dp,
-): Boolean = width > 0.dp && height > 0.dp && (width >= 840.dp || (width >= 600.dp && height / width < 1.2f))
 
 private fun Modifier.railStartClearance(
     railState: GlassNavigationRailState,
