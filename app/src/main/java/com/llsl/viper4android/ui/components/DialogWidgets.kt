@@ -36,6 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonColors
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -398,6 +401,67 @@ fun IconActionItem(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
             color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun PresetActionButtonsRow(
+    canDelete: Boolean,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
+    ) {
+        SingleLineActionButton(
+            text = stringResource(R.string.action_save),
+            onClick = onSave,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+            modifier = Modifier.weight(1f),
+        )
+        SingleLineActionButton(
+            text = stringResource(R.string.action_delete),
+            onClick = onDelete,
+            enabled = canDelete,
+            modifier = Modifier.weight(1f),
+        )
+        SingleLineActionButton(
+            text = stringResource(R.string.action_reset),
+            onClick = onReset,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SingleLineActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ButtonColors = ButtonDefaults.buttonColors(),
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = colors,
+        insideMargin =
+            PaddingValues(
+                horizontal = UiDimens.Large,
+                vertical = ButtonDefaults.InsideMargin.calculateTopPadding(),
+            ),
+        modifier = modifier,
+    ) {
+        Text(
+            text = text,
+            color = if (enabled) colors.contentColor else colors.disabledContentColor,
+            style = MiuixTheme.textStyles.button,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

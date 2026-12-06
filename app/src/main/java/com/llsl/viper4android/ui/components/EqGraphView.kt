@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,15 +38,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.EqPreset
 import com.llsl.viper4android.effect.BuiltinPresets
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -72,6 +71,7 @@ fun EqCurveGraph(
     val surfaceDark = MiuixTheme.colorScheme.surfaceContainerHighest
     val onSurfaceVariant = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val dividerColor = MiuixTheme.colorScheme.dividerLine
+    val outlineColor = MiuixTheme.colorScheme.outline
     val density = LocalDensity.current
 
     val gridPaint =
@@ -88,7 +88,7 @@ fun EqCurveGraph(
                 color = onSurfaceVariant.toArgb()
                 textSize =
                     with(density) {
-                        (if (bandCount > 15) UiDimens.GraphLabelSmall else UiDimens.GraphLabel).toPx()
+                        (if (bandCount > 15) UiDimens.GraphLabelSmall else UiDimens.GraphLabel).value.sp.toPx()
                     }
                 textAlign = Paint.Align.CENTER
                 isAntiAlias = true
@@ -99,7 +99,7 @@ fun EqCurveGraph(
         remember(onSurfaceVariant, density) {
             Paint().apply {
                 color = onSurfaceVariant.toArgb()
-                textSize = with(density) { UiDimens.GraphLabel.toPx() }
+                textSize = with(density) { UiDimens.GraphLabel.value.sp.toPx() }
                 textAlign = Paint.Align.RIGHT
                 isAntiAlias = true
                 typeface = Typeface.DEFAULT
@@ -129,7 +129,7 @@ fun EqCurveGraph(
                 ),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val paddingLeft = UiDimens.ChipHeight.toPx()
+            val paddingLeft = max(UiDimens.ChipHeight.toPx(), dbLabelPaint.measureText("-12") + UiDimens.Large.toPx())
             val paddingRight = UiDimens.Standard.toPx()
             val paddingTop = UiDimens.IconLarge.toPx()
             val paddingBottom = UiDimens.ChipHeight.toPx()
@@ -141,7 +141,7 @@ fun EqCurveGraph(
                 val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
                 if (db == 0f) {
                     drawLine(
-                        color = onSurfaceVariant.copy(alpha = 0.35f),
+                        color = outlineColor,
                         start = Offset(paddingLeft, y),
                         end = Offset(size.width - paddingRight, y),
                         strokeWidth = 1.5f,
@@ -350,36 +350,20 @@ fun EqEditorContent(
 
         Spacer(modifier = Modifier.height(UiDimens.Medium))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
-        ) {
-            TextButton(
-                text = stringResource(R.string.action_save),
-                onClick = {
-                    mountSaveDialog = true
-                    showSaveDialog = true
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-            TextButton(
-                text = stringResource(R.string.action_delete),
-                onClick = { deletePresetId = presetId },
-                enabled = presetId != null,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                text = stringResource(R.string.action_reset),
-                onClick = {
-                    for (i in localBands.indices) {
-                        localBands[i] = 0f
-                    }
-                    onReset()
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        PresetActionButtonsRow(
+            canDelete = presetId != null,
+            onSave = {
+                mountSaveDialog = true
+                showSaveDialog = true
+            },
+            onDelete = { deletePresetId = presetId },
+            onReset = {
+                for (i in localBands.indices) {
+                    localBands[i] = 0f
+                }
+                onReset()
+            },
+        )
 
         Spacer(modifier = Modifier.height(UiDimens.Medium))
 
@@ -427,6 +411,7 @@ fun EqEditorContent(
                                     Modifier
                                         .width(UiDimens.ValueColumnWidth)
                                         .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                                        .squircleClip(UiDimens.Medium)
                                         .clickable(
                                             role = Role.Button,
                                             onClickLabel = stringResource(R.string.action_edit_value, label),

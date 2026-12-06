@@ -62,20 +62,19 @@ import com.llsl.viper4android.ui.components.LabeledDropdown
 import com.llsl.viper4android.ui.components.LabeledSlider
 import com.llsl.viper4android.ui.components.LabeledSwitch
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
+import com.llsl.viper4android.ui.components.PresetActionButtonsRow
 import com.llsl.viper4android.ui.components.RichText
 import com.llsl.viper4android.ui.components.SliderEdit
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.resolvePresetName
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -1996,34 +1995,16 @@ fun DynamicSystemSection(
             onOptionSelected = { index, _ -> onPresetSelect(dsPresets[index].id) },
         )
 
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = UiDimens.Small),
-            horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
-        ) {
-            TextButton(
-                text = stringResource(R.string.action_save),
-                onClick = {
-                    mountSaveDialog = true
-                    showSaveDialog = true
-                },
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-            TextButton(
-                text = stringResource(R.string.action_delete),
-                onClick = { deletePresetId = dsPresetId },
-                enabled = dsPresetId != null,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(
-                text = stringResource(R.string.action_reset),
-                onClick = onReset,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        PresetActionButtonsRow(
+            canDelete = dsPresetId != null,
+            onSave = {
+                mountSaveDialog = true
+                showSaveDialog = true
+            },
+            onDelete = { deletePresetId = dsPresetId },
+            onReset = onReset,
+            modifier = Modifier.padding(vertical = UiDimens.Small),
+        )
 
         LabeledSlider(
             label = stringResource(R.string.label_dynamic_system_strength),
