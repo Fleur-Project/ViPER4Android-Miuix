@@ -93,11 +93,14 @@ fun MiuixBackButton(
 }
 
 @Composable
-fun DialogSectionLabel(label: String) {
+fun DialogSectionLabel(
+    label: String,
+    modifier: Modifier = Modifier.padding(top = UiDimens.Medium),
+) {
     SmallTitle(
         text = label,
         insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
-        modifier = Modifier.padding(top = UiDimens.Medium),
+        modifier = modifier,
     )
 }
 
@@ -249,10 +252,12 @@ fun NavRow(
     subtitle: String? = null,
     leadingSymbol: VariableSymbol? = null,
     statusColor: Color? = null,
+    enabled: Boolean = true,
 ) {
     ArrowPreference(
         title = label,
         summary = subtitle,
+        enabled = enabled,
         startAction =
             when {
                 leadingSymbol != null -> {
@@ -261,7 +266,12 @@ fun NavRow(
                             symbol = leadingSymbol,
                             contentDescription = null,
                             weight = SymbolWeights.Regular,
-                            tint = statusColor ?: MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            tint =
+                                if (!enabled) {
+                                    MiuixTheme.colorScheme.disabledOnSurface
+                                } else {
+                                    statusColor ?: MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                },
                             modifier = Modifier.size(DialogLeadingIconSize),
                         )
                     }
@@ -269,8 +279,9 @@ fun NavRow(
 
                 statusColor != null -> {
                     {
+                        val dotColor = if (!enabled) MiuixTheme.colorScheme.disabledOnSurface else statusColor
                         Canvas(modifier = Modifier.size(DialogIndicatorSize)) {
-                            drawCircle(statusColor)
+                            drawCircle(dotColor)
                         }
                     }
                 }
