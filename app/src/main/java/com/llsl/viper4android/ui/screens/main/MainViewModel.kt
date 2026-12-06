@@ -185,6 +185,7 @@ class MainViewModel
         private val audioOutputDetector = AudioOutputDetector(application)
         private var eqPresetsJob: Job? = null
         private var dsPresetsJob: Job? = null
+        private var updateDownloadJob: Job? = null
 
         private val serviceConnection =
             object : ServiceConnection {
@@ -1088,24 +1089,38 @@ class MainViewModel
                 onNoAsset()
                 return
             }
+            if (updateDownloadJob?.isActive == true) return
             updateState.update { it.copy(downloading = true, downloadProgress = 0) }
-            viewModelScope.launch {
-                val apk =
-                    updateChecker.download(release) { progress ->
-                        updateState.update { it.copy(downloadProgress = progress) }
-                    }
-                if (apk != null) {
-                    updateState.update { it.copy(downloading = false) }
-                    updateChecker.install(apk)
-                } else {
-                    updateState.update {
-                        it.copy(downloading = false, error = "download failed")
+            updateDownloadJob =
+                viewModelScope.launch {
+                    try {
+                        val apk =
+                            updateChecker.download(release) { progress ->
+                                updateState.update { it.copy(downloadProgress = progress) }
+                            }
+                        if (apk != null) {
+                            updateState.update { it.copy(downloading = false) }
+                            updateChecker.install(apk)
+                        } else {
+                            updateState.update {
+                                it.copy(downloading = false, error = "download failed")
+                            }
+                        }
+                    } finally {
+                        updateDownloadJob = null
                     }
                 }
-            }
+        }
+
+        fun cancelDownload() {
+            updateDownloadJob?.cancel()
+            updateDownloadJob = null
+            updateState.update { it.copy(downloading = false, downloadProgress = 0) }
         }
 
         fun dismissUpdate() {
+            updateDownloadJob?.cancel()
+            updateDownloadJob = null
             updateState.value = UpdateState()
         }
 
