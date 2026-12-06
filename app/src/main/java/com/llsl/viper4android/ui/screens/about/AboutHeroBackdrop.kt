@@ -4,27 +4,27 @@ import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.PI
 
 private const val HERO_MESH_SHADER = """
 uniform float2 uResolution;
@@ -82,6 +82,9 @@ fun AboutHeroBackdrop(
     }
 }
 
+private const val MESH_CYCLE_SECONDS = 14f
+private const val TWO_PI = (2.0 * PI).toFloat()
+
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun ShaderMeshLayer(
@@ -90,19 +93,25 @@ private fun ShaderMeshLayer(
     accentColor: Color,
     alphaProvider: () -> Float,
 ) {
-    val transition = rememberInfiniteTransition(label = "aboutHeroMesh")
-    val time by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * Math.PI).toFloat(),
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 14_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-        label = "aboutHeroMeshPhase",
-    )
     val shader = remember { RuntimeShader(HERO_MESH_SHADER) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val phaseState = remember { mutableFloatStateOf(0f) }
+    val isVisible by remember(alphaProvider) {
+        derivedStateOf { alphaProvider() > 0.005f }
+    }
+
+    LaunchedEffect(isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        var lastFrameNs = withFrameNanos { it }
+        val radPerSec = TWO_PI / MESH_CYCLE_SECONDS
+        while (isActive) {
+            withFrameNanos { frameNs ->
+                val dtSec = ((frameNs - lastFrameNs).coerceIn(0L, 50_000_000L)) / 1_000_000_000f
+                lastFrameNs = frameNs
+                phaseState.floatValue = (phaseState.floatValue + dtSec * radPerSec) % TWO_PI
+            }
+        }
+    }
 
     Spacer(
         modifier =
@@ -112,7 +121,7 @@ private fun ShaderMeshLayer(
                     val currentAlpha = alphaProvider()
                     if (currentAlpha <= 0.005f) return@drawBehind
                     shader.setFloatUniform("uResolution", size.width, size.height)
-                    shader.setFloatUniform("uTime", time)
+                    shader.setFloatUniform("uTime", phaseState.floatValue)
                     shader.setFloatUniform(
                         "uBaseColor",
                         baseColor.red,
