@@ -72,6 +72,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">Range: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">Range: %1$s \u2013 %2$s %3$s</string>
+    <string name="dialog_out_of_range">Out of range</string>
 
     <!-- Output / Master limiter -->
     <string name="section_master_limiter">Master Limiter</string>
@@ -110,6 +111,12 @@
     <string name="section_multiband_compressor">Multiband Compressor</string>
     <string name="label_band_enabled">Band Enabled</string>
     <string name="label_upper_crossover">Upper Crossover</string>
+    <string name="multiband_band_sub">Sub</string>
+    <string name="multiband_band_low">Low</string>
+    <string name="multiband_band_mid">Mid</string>
+    <string name="multiband_band_pres">Pres</string>
+    <string name="multiband_band_air">Air</string>
+    <string name="multiband_range_hz">%1$s - %2$s Hz</string>
 
     <!-- DDC -->
     <string name="section_ddc">ViPER-DDC</string>
