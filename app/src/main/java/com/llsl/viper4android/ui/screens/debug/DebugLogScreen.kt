@@ -1,7 +1,6 @@
 package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,9 +13,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -41,23 +46,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.IconActionItem
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
+import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.IconButton
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.SearchClearButton
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
@@ -67,7 +80,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.SearchBoxClear
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -87,6 +99,8 @@ fun DebugLogScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val snackbarHostState = LocalViperSnackbarHostState.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val state = remember { DebugLogState() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -204,8 +218,26 @@ fun DebugLogScreen(
                         ),
                     confirmLabel = stringResource(R.string.debug_export_action),
                     onConfirm = {
-                        exportLogs(context, state, exportTimestamp)
+                        val entriesSnapshot = state.visibleEntries.toList()
+                        val appContext = context.applicationContext
+                        val timestamp = exportTimestamp
                         showExportConfirm = false
+                        scope.launch {
+                            val exportedDir =
+                                withContext(Dispatchers.IO) {
+                                    exportLogs(appContext, entriesSnapshot, timestamp)
+                                }
+                            scope.showViperSnackbar(
+                                hostState = snackbarHostState,
+                                message =
+                                    if (exportedDir != null) {
+                                        appContext.getString(R.string.debug_export_done, exportedDir)
+                                    } else {
+                                        appContext.getString(R.string.debug_export_failed)
+                                    },
+                                duration = if (exportedDir != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                            )
+                        }
                     },
                     onDismiss = { showExportConfirm = false },
                     show = showExportConfirm,
@@ -216,24 +248,28 @@ fun DebugLogScreen(
             }
         },
     ) { paddingValues, scrollModifier ->
+        val layoutDirection = LocalLayoutDirection.current
+        val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             state = listState,
             contentPadding =
                 PaddingValues(
-                    start = UiDimens.Standard,
-                    end = UiDimens.Standard,
+                    start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
+                    end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
                     top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                    bottom = paddingValues.calculateBottomPadding() + UiDimens.Medium,
+                    bottom = maxOf(paddingValues.calculateBottomPadding(), imeBottom) + UiDimens.Medium,
                 ),
             overscrollEffect = null,
             modifier = scrollModifier,
         ) {
-            item(key = "debug_log_controls") {
+            item(key = "debug_log_controls", contentType = "debug_log_controls") {
                 TextField(
                     state = searchState,
                     label = stringResource(R.string.debug_search_hint),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = { keyboardController?.hide() },
                     leadingIcon = {
                         Symbol(
                             symbol = MiuixIcons.Symbol.Search,
@@ -248,15 +284,15 @@ fun DebugLogScreen(
                     },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchState.clearText() }) {
-                                Symbol(
-                                    symbol = MiuixIcons.Symbol.SearchBoxClear,
-                                    contentDescription = stringResource(R.string.action_clear),
-                                    weight = SymbolWeights.Regular,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.size(UiDimens.IconMedium),
-                                )
-                            }
+                            SearchClearButton(
+                                onClick = { searchState.clearText() },
+                                contentDescription = stringResource(R.string.action_clear),
+                                modifier =
+                                    Modifier.defaultMinSize(
+                                        minWidth = UiDimens.MinTouchTarget,
+                                        minHeight = UiDimens.MinTouchTarget,
+                                    ),
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -276,11 +312,15 @@ fun DebugLogScreen(
             }
 
             if (filteredEntries.isEmpty()) {
-                item(key = "debug_log_empty") {
+                item(key = "debug_log_empty", contentType = "empty_state") {
                     DialogEmptyState(text = stringResource(R.string.debug_log_empty))
                 }
             } else {
-                itemsIndexed(filteredEntries, key = { _, entry -> entry.id }) { index, entry ->
+                itemsIndexed(
+                    filteredEntries,
+                    key = { _, entry -> entry.id },
+                    contentType = { _, _ -> "debug_log_entry" },
+                ) { index, entry ->
                     val isLast = index == filteredEntries.lastIndex
                     GroupedCardRow(
                         isFirst = index == 0,
@@ -497,20 +537,20 @@ private fun colorForEntry(
 
 private fun exportLogs(
     context: Context,
-    state: DebugLogState,
+    entries: List<LogEntry>,
     timestamp: String,
-) {
+): String? {
     val dir = File(context.getExternalFilesDir(null), "logs")
-    dir.mkdirs()
-    try {
+    return try {
+        dir.mkdirs()
         File(dir, "$timestamp.app.log").writeText(
-            state.visibleEntries.filter { it.source == LogSource.APP }.joinToString("\n") { it.raw },
+            entries.filter { it.source == LogSource.APP }.joinToString("\n") { it.raw },
         )
         File(dir, "$timestamp.driver.log").writeText(
-            state.visibleEntries.filter { it.source == LogSource.DRIVER }.joinToString("\n") { it.raw },
+            entries.filter { it.source == LogSource.DRIVER }.joinToString("\n") { it.raw },
         )
-        Toast.makeText(context, context.getString(R.string.debug_export_done, dir.absolutePath), Toast.LENGTH_LONG).show()
+        dir.absolutePath
     } catch (_: Exception) {
-        Toast.makeText(context, context.getString(R.string.debug_export_failed), Toast.LENGTH_SHORT).show()
+        null
     }
 }
