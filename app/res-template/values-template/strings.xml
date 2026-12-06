@@ -293,6 +293,7 @@
 
     <!-- Per-App Filter -->
     <string name="settings_per_app_filter">Per-app audio filtering</string>
+    <string name="per_app_filter_global_disabled">Disabled while Global mode is active</string>
     <string name="per_app_filter_exclude_summary">Exclude mode · %1$d excluded</string>
     <string name="per_app_filter_include_summary">Include mode · %1$d included</string>
     <string name="per_app_filter_title">Per-App Audio Filtering</string>
@@ -317,6 +318,7 @@
     <string name="update_view_on_github">View on GitHub</string>
     <string name="update_downloading">Downloading\u2026 %1$d%%</string>
     <string name="update_no_apk_asset">No APK asset in this release</string>
+    <string name="update_open_link_failed">Could not open link; URL copied</string>
 
     <!-- Devices -->
     <string name="device_dialog_title">Devices</string>

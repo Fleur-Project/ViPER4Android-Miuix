@@ -291,6 +291,7 @@
 
     <!-- Per-App Filter -->
     <string name="settings_per_app_filter">分应用音频过滤</string>
+    <string name="per_app_filter_global_disabled">Disabled while Global mode is active</string>
     <string name="per_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
     <string name="per_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
     <string name="per_app_filter_title">分应用音频过滤</string>
@@ -317,6 +318,7 @@
     <string name="update_view_on_github">在 GitHub 上查看</string>
     <string name="update_downloading">正在下载\u2026 %1$d%%</string>
     <string name="update_no_apk_asset">此发行版中没有 APK 资源</string>
+    <string name="update_open_link_failed">Could not open link; URL copied</string>
 
     <!-- Devices -->
     <string name="device_dialog_title">设备</string>
