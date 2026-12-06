@@ -94,8 +94,10 @@ import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -153,6 +155,8 @@ private sealed interface CloudActiveOverlay {
         override val sessionId: Long,
         val count: Int,
         val sizeLabel: String,
+        val overwriteCount: Int,
+        val presetCount: Int,
     ) : CloudActiveOverlay
 }
 
@@ -334,11 +338,25 @@ fun CloudPresetsScreen(
                 }
             }
         }
-    val selectedTotalBytes by remember(selectedPaths, selectedItemsLookup) {
+    val selectedStats by remember(selectedPaths, selectedItemsLookup) {
         derivedStateOf {
-            selectedPaths.sumOf { selectedItemsLookup[it]?.sizeBytes ?: 0L }
+            var bytes = 0L
+            var presetCount = 0
+            var ddcCount = 0
+            var kernelCount = 0
+            for (path in selectedPaths) {
+                val item = selectedItemsLookup[path] ?: continue
+                bytes += item.sizeBytes
+                when (item.kind) {
+                    CloudResourceKind.PRESET -> presetCount++
+                    CloudResourceKind.DDC -> ddcCount++
+                    CloudResourceKind.KERNEL -> kernelCount++
+                }
+            }
+            Triple(bytes, presetCount > 0, intArrayOf(presetCount, ddcCount, kernelCount))
         }
     }
+    var isPreparingBatch by remember { mutableStateOf(false) }
 
     fun handleItemClick(
         item: CloudRepoItem,
@@ -472,31 +490,70 @@ fun CloudPresetsScreen(
             },
             bottomBar = {
                 AnimatedVisibility(
-                    visible = !searchExpanded && (isSelectionMode || batchProgress != null),
+                    visible = (!searchExpanded && isSelectionMode) || batchProgress != null,
                     enter = fadeIn() + slideInVertically { it },
                     exit = fadeOut() + slideOutVertically { it },
                 ) {
+                    val kindCounts = selectedStats.third
+                    val activeCategoryBreakdown =
+                        remember(kindCounts, tabLabels) {
+                            val parts =
+                                tabLabels.indices.mapNotNull { idx ->
+                                    val count = kindCounts[idx]
+                                    if (count > 0) "${tabLabels[idx]} $count" else null
+                                }
+                            if (parts.size > 1) parts.joinToString(" · ") else null
+                        }
                     CloudSelectionBottomBar(
                         selectedCount = selectedPaths.size,
-                        selectedBytes = selectedTotalBytes,
+                        selectedBytes = selectedStats.first,
+                        selectedHasPresets = selectedStats.second,
+                        categoryBreakdown = activeCategoryBreakdown,
                         batchProgress = batchProgress,
-                        onClearSelection = viewModel::clearSelection,
+                        onClearSelection = viewModel::clearSelectedPaths,
                         onCancelBatch = viewModel::cancelBatchDownload,
                         onDownloadBatch = {
-                            val shouldConfirm =
-                                selectedTotalBytes >= BATCH_CONFIRM_THRESHOLD_BYTES ||
-                                    selectedPaths.any { path ->
-                                        val item = selectedItemsLookup[path] ?: return@any false
-                                        isItemInstalled(item, installedPresets, installedDdcs, installedKernels)
+                            if (isPreparingBatch || batchProgress != null || activeOverlay != null) return@CloudSelectionBottomBar
+                            isPreparingBatch = true
+                            scope.launch {
+                                try {
+                                    val snapshotPaths = selectedPaths.toList()
+                                    val snapshotPresets = installedPresets
+                                    val snapshotDdcs = installedDdcs
+                                    val snapshotKernels = installedKernels
+                                    val snapshotLookup = selectedItemsLookup
+                                    val (totalBytes, overwriteCount, presetCount) =
+                                        withContext(Dispatchers.Default) {
+                                            var bytes = 0L
+                                            var overwrites = 0
+                                            var presets = 0
+                                            for (path in snapshotPaths) {
+                                                val item = snapshotLookup[path] ?: continue
+                                                bytes += item.sizeBytes
+                                                if (item.kind == CloudResourceKind.PRESET) presets++
+                                                if (isItemInstalled(item, snapshotPresets, snapshotDdcs, snapshotKernels)) {
+                                                    overwrites++
+                                                }
+                                            }
+                                            Triple(bytes, overwrites, presets)
+                                        }
+                                    if (totalBytes >= BATCH_CONFIRM_THRESHOLD_BYTES || overwriteCount > 0) {
+                                        val sizeLabel = Formatter.formatShortFileSize(context, totalBytes)
+                                        openOverlay { sessionId ->
+                                            CloudActiveOverlay.BatchConfirm(
+                                                sessionId = sessionId,
+                                                count = snapshotPaths.size,
+                                                sizeLabel = sizeLabel,
+                                                overwriteCount = overwriteCount,
+                                                presetCount = presetCount,
+                                            )
+                                        }
+                                    } else {
+                                        viewModel.downloadSelected(onLocalFilesChanged)
                                     }
-                            if (shouldConfirm) {
-                                val count = selectedPaths.size
-                                val sizeLabel = Formatter.formatShortFileSize(context, selectedTotalBytes)
-                                openOverlay { sessionId ->
-                                    CloudActiveOverlay.BatchConfirm(sessionId, count, sizeLabel)
+                                } finally {
+                                    isPreparingBatch = false
                                 }
-                            } else {
-                                viewModel.downloadSelected(onLocalFilesChanged)
                             }
                         },
                     )
@@ -564,14 +621,35 @@ fun CloudPresetsScreen(
                     }
 
                     is CloudActiveOverlay.BatchConfirm -> {
+                        val confirmLines =
+                            buildList {
+                                add(
+                                    stringResource(
+                                        R.string.cloud_batch_confirm_body,
+                                        currentOverlay.count,
+                                        currentOverlay.sizeLabel,
+                                    ),
+                                )
+                                if (currentOverlay.overwriteCount > 0) {
+                                    add(
+                                        stringResource(
+                                            R.string.cloud_batch_confirm_overwrite_note,
+                                            currentOverlay.overwriteCount,
+                                        ),
+                                    )
+                                }
+                                if (currentOverlay.presetCount > 0) {
+                                    add(
+                                        stringResource(
+                                            R.string.cloud_batch_confirm_preset_note,
+                                            currentOverlay.presetCount,
+                                        ),
+                                    )
+                                }
+                            }
                         ConfirmDialog(
                             title = stringResource(R.string.cloud_batch_confirm_title),
-                            body =
-                                stringResource(
-                                    R.string.cloud_batch_confirm_body,
-                                    currentOverlay.count,
-                                    currentOverlay.sizeLabel,
-                                ),
+                            body = confirmLines.joinToString("\n"),
                             confirmLabel = stringResource(R.string.cloud_action_download),
                             onConfirm = {
                                 activeOverlay = null
@@ -676,21 +754,35 @@ fun CloudPresetsScreen(
                             is CloudUiEvent.BatchFinished -> {
                                 val summary = event.summary
                                 val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
-                                if (summary.companionCount > 0) {
-                                    context.getString(
-                                        R.string.cloud_batch_done_companions,
-                                        summary.succeededCount,
-                                        summary.requestedCount,
-                                        sizeLabel,
-                                        summary.companionCount,
-                                    )
-                                } else {
-                                    context.getString(
-                                        R.string.cloud_batch_done,
-                                        summary.succeededCount,
-                                        summary.requestedCount,
-                                        sizeLabel,
-                                    )
+                                when {
+                                    summary.succeededCount == 0 && summary.failedCount > 0 ->
+                                        context.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
+
+                                    summary.failedCount > 0 ->
+                                        context.getString(
+                                            R.string.cloud_batch_partial_failed,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                            summary.failedCount,
+                                        )
+
+                                    summary.companionCount > 0 ->
+                                        context.getString(
+                                            R.string.cloud_batch_done_companions,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                            summary.companionCount,
+                                        )
+
+                                    else ->
+                                        context.getString(
+                                            R.string.cloud_batch_done,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                        )
                                 }
                             }
 
@@ -1094,6 +1186,8 @@ private fun LazyListScope.cloudRepoItems(
 private fun CloudSelectionBottomBar(
     selectedCount: Int,
     selectedBytes: Long,
+    selectedHasPresets: Boolean,
+    categoryBreakdown: String?,
     batchProgress: CloudBatchProgress?,
     onClearSelection: () -> Unit,
     onCancelBatch: () -> Unit,
@@ -1102,6 +1196,7 @@ private fun CloudSelectionBottomBar(
     val context = LocalContext.current
     ViperGlassBottomBar {
         if (batchProgress != null) {
+            val activeStep = (batchProgress.completed + 1).coerceAtMost(batchProgress.total.coerceAtLeast(1))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
@@ -1114,7 +1209,7 @@ private fun CloudSelectionBottomBar(
                         text =
                             stringResource(
                                 R.string.cloud_downloading_progress,
-                                batchProgress.completed,
+                                activeStep,
                                 batchProgress.total,
                                 batchProgress.currentName,
                             ),
@@ -1131,14 +1226,34 @@ private fun CloudSelectionBottomBar(
                 }
                 Spacer(modifier = Modifier.width(UiDimens.Large))
                 TextButton(
-                    text = stringResource(android.R.string.cancel),
+                    text =
+                        stringResource(
+                            if (batchProgress.isCancelling) {
+                                R.string.cloud_cancelling
+                            } else {
+                                android.R.string.cancel
+                            },
+                        ),
                     onClick = onCancelBatch,
+                    enabled = !batchProgress.isCancelling,
                 )
             }
         } else {
             val formattedTotal =
                 remember(selectedBytes, context) {
                     Formatter.formatShortFileSize(context, selectedBytes)
+                }
+            val sizeSummary =
+                if (selectedHasPresets) {
+                    stringResource(R.string.cloud_selected_size_plus_assets, formattedTotal)
+                } else {
+                    formattedTotal
+                }
+            val detailSummary =
+                if (categoryBreakdown != null) {
+                    "$categoryBreakdown · $sizeSummary"
+                } else {
+                    sizeSummary
                 }
             val primaryColors = ButtonDefaults.buttonColorsPrimary()
             Row(
@@ -1157,9 +1272,11 @@ private fun CloudSelectionBottomBar(
                     )
                     if (selectedCount > 0) {
                         Text(
-                            text = formattedTotal,
+                            text = detailSummary,
                             style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

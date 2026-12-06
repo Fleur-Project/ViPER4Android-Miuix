@@ -291,6 +291,8 @@
     <string name="cloud_total_download_size">Total download</string>
     <string name="cloud_batch_done">Downloaded %1$d of %2$d (%3$s)</string>
     <string name="cloud_batch_done_companions">Downloaded %1$d of %2$d (%3$s · +%4$d assets)</string>
+    <string name="cloud_batch_partial_failed">Downloaded %1$d of %2$d (%3$s) · %4$d failed kept selected</string>
+    <string name="cloud_batch_all_failed">Failed to download %1$d selected items</string>
     <string name="cloud_batch_cancelled">Cancelled (%1$d / %2$d completed)</string>
     <string name="cloud_download_failed">Failed to download %1$s: %2$s</string>
     <string name="cloud_download_failed_generic">Download failed</string>
@@ -298,8 +300,12 @@
     <string name="cloud_overwrite_confirm">%1$s is already saved locally. Download and overwrite it?</string>
     <string name="cloud_batch_confirm_title">Download Selected Files?</string>
     <string name="cloud_batch_confirm_body">Download %1$d selected items (%2$s)?</string>
+    <string name="cloud_batch_confirm_overwrite_note">%1$d already saved locally will be replaced.</string>
+    <string name="cloud_batch_confirm_preset_note">Bundled DDC/kernel assets for %1$d presets are not included in this size estimate.</string>
     <string name="cloud_selected_count">%1$d selected</string>
+    <string name="cloud_selected_size_plus_assets">%1$s + bundled assets</string>
     <string name="cloud_downloading_progress">Downloading %1$d / %2$d · %3$s</string>
+    <string name="cloud_cancelling">Cancelling\u2026</string>
     <string name="cloud_action_download">Download</string>
     <string name="cloud_action_select_all">Select all</string>
     <string name="cloud_action_multi_select">Select multiple</string>
