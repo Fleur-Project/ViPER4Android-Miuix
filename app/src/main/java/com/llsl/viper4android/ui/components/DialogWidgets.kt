@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -370,6 +371,7 @@ fun IconActionItem(
         modifier =
             modifier
                 .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
+                .squircleClip(UiDimens.Large)
                 .clickable(enabled = enabled, role = Role.Button) { onClick() }
                 .padding(DialogIconActionPadding),
     ) {
@@ -381,6 +383,12 @@ fun IconActionItem(
             modifier = Modifier.size(DialogSmallIconSize),
         )
         Spacer(modifier = Modifier.height(DialogIconActionSpacing))
-        Text(label, style = MiuixTheme.textStyles.footnote1, color = tint)
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
