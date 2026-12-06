@@ -23,8 +23,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.Slider
@@ -32,6 +36,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -85,6 +90,7 @@ fun LabeledSlider(
                 if (canEdit) {
                     Modifier
                         .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
+                        .squircleClip(UiDimens.Medium)
                         .clickable(
                             role = Role.Button,
                             onClickLabel = stringResource(R.string.action_edit_value, label),
@@ -155,16 +161,21 @@ fun NumberInputDialog(
     val initialText = fmt(edit.displayValue)
     val state = remember { TextFieldState(initialText) }
     val latestInitialText by rememberUpdatedState(initialText)
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(show) {
         if (show) {
             state.setTextAndPlaceCursorAtEnd(latestInitialText)
+            focusRequester.requestFocus()
+            keyboard?.show()
         }
     }
 
     val text = state.text.toString()
     val parsed = text.trim().replace(',', '.').toDoubleOrNull()
-    val isValid = parsed != null && parsed.isFinite()
+    val isValidNumber = parsed != null && parsed.isFinite()
+    val isInRange = isValidNumber && parsed in min..max
 
     val rangeHint =
         if (edit.unit.isNotEmpty()) {
@@ -178,11 +189,18 @@ fun NumberInputDialog(
             stringResource(R.string.dialog_value_range, fmt(min), fmt(max))
         }
     val statusHint =
-        if (isValid) {
-            rangeHint
-        } else {
-            "${stringResource(R.string.dialog_invalid_number)} ($rangeHint)"
+        when {
+            !isValidNumber -> "${stringResource(R.string.dialog_invalid_number)} ($rangeHint)"
+            !isInRange -> "${stringResource(R.string.dialog_out_of_range)} ($rangeHint)"
+            else -> rangeHint
         }
+
+    fun submitValue() {
+        if (isInRange) {
+            edit.onCommit(parsed.coerceIn(min, max))
+            onDismiss()
+        }
+    }
 
     GlassDialog(
         onDismissRequest = onDismiss,
@@ -197,15 +215,23 @@ fun NumberInputDialog(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 label = edit.unit,
                 useLabelAsPlaceholder = edit.unit.isNotEmpty(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions =
+                    KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done,
+                    ),
+                onKeyboardAction = { submitValue() },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
             )
             Spacer(modifier = Modifier.height(UiDimens.Medium))
             Text(
                 text = statusHint,
                 style = MiuixTheme.textStyles.footnote1,
                 color =
-                    if (isValid) {
+                    if (isInRange) {
                         MiuixTheme.colorScheme.onSurfaceVariantSummary
                     } else {
                         MiuixTheme.colorScheme.error
@@ -223,12 +249,8 @@ fun NumberInputDialog(
                 )
                 ViperGlassDialogButton(
                     text = stringResource(android.R.string.ok),
-                    onClick = {
-                        val clamped = parsed!!.coerceIn(min, max)
-                        edit.onCommit(clamped)
-                        onDismiss()
-                    },
-                    enabled = isValid,
+                    onClick = ::submitValue,
+                    enabled = isInRange,
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
                 )
