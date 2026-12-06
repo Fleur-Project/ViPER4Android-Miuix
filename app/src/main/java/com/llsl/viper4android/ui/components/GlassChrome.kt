@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -54,6 +55,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -367,6 +369,19 @@ fun ViperSearchOverlay(
         content(contentPadding, listModifier, searchListState, trimmedQuery)
     }
 }
+
+/**
+ * Resolves [CardColors] for a [top.yukonga.miuix.kmp.glass.GlassCard] inside a
+ * [top.yukonga.miuix.kmp.glass.GlassDialog], falling back to `secondaryContainer` when the dialog
+ * renders an opaque background without backdrop blur.
+ */
+@Composable
+fun viperGlassDialogCardColors(backdrop: Backdrop? = LocalViperBackdrop.current): CardColors =
+    if (backdrop == null || !isRuntimeShaderSupported()) {
+        GlassCardDefaults.colors(color = MiuixTheme.colorScheme.secondaryContainer)
+    } else {
+        GlassCardDefaults.colors()
+    }
 
 /** Pill dialog action button matching [top.yukonga.miuix.kmp.glass.GlassDialog] styling. */
 @Composable

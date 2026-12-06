@@ -13,6 +13,7 @@ import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
+import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassCard
@@ -27,10 +28,11 @@ fun DriverStatusDialog(
     show: Boolean = true,
     onDismissFinished: (() -> Unit)? = null,
 ) {
+    val backdrop = LocalViperBackdrop.current
     GlassDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = LocalViperBackdrop.current,
+        backdrop = backdrop,
         title = stringResource(R.string.menu_driver_status),
         onDismissFinished = onDismissFinished,
     ) {
@@ -42,7 +44,10 @@ fun DriverStatusDialog(
                     color = MiuixTheme.colorScheme.error,
                 )
             } else {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                GlassCard(
+                    colors = viperGlassDialogCardColors(backdrop),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     InfoRow(
                         label = stringResource(R.string.driver_version_code),
                         value = driverStatus.versionCode.toString(),

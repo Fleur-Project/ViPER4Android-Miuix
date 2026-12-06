@@ -28,16 +28,15 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
+import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -62,12 +61,7 @@ fun UpdateDialog(
     val codeColor = MiuixTheme.colorScheme.onSurfaceSecondary
     val semanticColors = ViperThemeTokens.semanticColors
     val blocks = remember(release.body) { parseBlocks(release.body) }
-    val cardColors =
-        if (backdrop == null || !isRuntimeShaderSupported()) {
-            GlassCardDefaults.colors(color = MiuixTheme.colorScheme.secondaryContainer)
-        } else {
-            GlassCardDefaults.colors()
-        }
+    val cardColors = viperGlassDialogCardColors(backdrop)
 
     GlassDialog(
         onDismissRequest = {
