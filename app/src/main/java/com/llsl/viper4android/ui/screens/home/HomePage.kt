@@ -1,7 +1,9 @@
 package com.llsl.viper4android.ui.screens.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,11 +29,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
@@ -59,6 +60,8 @@ import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.SinkFeedback
+import top.yukonga.miuix.kmp.utils.pressable
 
 @Composable
 fun HomePage(
@@ -82,7 +85,7 @@ fun HomePage(
         verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
         modifier = modifier,
     ) {
-        item {
+        item(key = "master_hero", contentType = "hero") {
             MasterHero(
                 masterOn = state.masterEnable,
                 driverStatus = driverStatus,
@@ -91,7 +94,7 @@ fun HomePage(
             )
         }
 
-        item {
+        item(key = "signal_path", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.home_signal_path))
             DialogCard {
                 signalStages.forEachIndexed { index, stage ->
@@ -119,7 +122,7 @@ fun HomePage(
             }
         }
 
-        item {
+        item(key = "presets", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.menu_presets))
             DialogCard {
                 InfoRow(
@@ -143,7 +146,7 @@ fun HomePage(
             }
         }
 
-        item {
+        item(key = "quick_controls", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.home_quick_controls))
             DialogCard {
                 ToggleRow(
@@ -186,6 +189,8 @@ private fun MasterHero(
     onToggle: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val sinkFeedback = remember { SinkFeedback() }
     val stateDesc =
         stringResource(
             if (masterOn) R.string.status_active else R.string.status_inactive,
@@ -221,25 +226,31 @@ private fun MasterHero(
             label = "masterPowerContent",
         )
     Card(
-        onClick = {
-            haptic.performHapticFeedback(
-                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-            )
-            onToggle()
-        },
         modifier =
             Modifier
                 .fillMaxWidth()
-                .semantics {
-                    role = Role.Switch
-                    toggleableState = ToggleableState(masterOn)
-                    stateDescription = stateDesc
-                },
+                .pressable(
+                    interactionSource = interactionSource,
+                    indication = sinkFeedback,
+                    delay = null,
+                ),
     ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .toggleable(
+                        value = masterOn,
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        role = Role.Switch,
+                        onValueChange = {
+                            haptic.performHapticFeedback(
+                                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            onToggle()
+                        },
+                    ).semantics { stateDescription = stateDesc }
                     .padding(UiDimens.Standard),
             verticalAlignment = Alignment.CenterVertically,
         ) {
