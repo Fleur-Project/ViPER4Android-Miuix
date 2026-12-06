@@ -5,8 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -240,49 +239,50 @@ fun AlphabetFastScroller(
                         contentDescription = a11yDescription
                         activeSection?.let { stateDescription = it.toString() }
                     }.pointerInput(sections, railHeightPx) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            down.consume()
-                            isDragging = true
-                            var lastDispatchedSection: Char? = null
+                        var lastDispatchedSection: Char? = null
 
-                            fun dispatchAt(rawY: Float) {
-                                val height = railHeightPx.toFloat().coerceAtLeast(1f)
-                                val clampedY = rawY.coerceIn(0f, height)
-                                dragYOffsetPx = clampedY
-                                val slot = ((clampedY / height) * sections.size).toInt().coerceIn(0, sections.lastIndex)
-                                val currentSections = latestSectionFirstIndex
-                                val resolved = resolveNearestSection(sections[slot], currentSections.keys, sections) ?: return
-                                if (resolved != lastDispatchedSection) {
-                                    lastDispatchedSection = resolved
-                                    dragSection = resolved
+                        fun dispatchAt(rawY: Float, triggerHaptic: Boolean) {
+                            val height = railHeightPx.toFloat().coerceAtLeast(1f)
+                            val clampedY = rawY.coerceIn(0f, height)
+                            dragYOffsetPx = clampedY
+                            val slot = ((clampedY / height) * sections.size).toInt().coerceIn(0, sections.lastIndex)
+                            val currentSections = latestSectionFirstIndex
+                            val resolved = resolveNearestSection(sections[slot], currentSections.keys, sections) ?: return
+                            if (resolved != lastDispatchedSection) {
+                                lastDispatchedSection = resolved
+                                dragSection = resolved
+                                if (triggerHaptic) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    val targetIndex = currentSections[resolved] ?: return
-                                    val scrollTarget = if (targetIndex == 0) 0 else targetIndex + headerCount
-                                    latestOnJumpScroll?.invoke(targetIndex == 0)
-                                    scope.launch {
-                                        listState.scrollToItem(scrollTarget)
-                                    }
                                 }
-                            }
-
-                            dispatchAt(down.position.y)
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!change.pressed) {
-                                        change.consume()
-                                        break
-                                    }
-                                    change.consume()
-                                    dispatchAt(change.position.y)
+                                val targetIndex = currentSections[resolved] ?: return
+                                val scrollTarget = if (targetIndex == 0) 0 else targetIndex + headerCount
+                                latestOnJumpScroll?.invoke(targetIndex == 0)
+                                scope.launch {
+                                    listState.scrollToItem(scrollTarget)
                                 }
-                            } finally {
-                                isDragging = false
-                                dragSection = null
                             }
                         }
+
+                        fun resetDragState() {
+                            isDragging = false
+                            dragSection = null
+                            lastDispatchedSection = null
+                        }
+
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { startOffset ->
+                                isDragging = true
+                                lastDispatchedSection = null
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                dispatchAt(startOffset.y, triggerHaptic = false)
+                            },
+                            onDragEnd = ::resetDragState,
+                            onDragCancel = ::resetDragState,
+                            onDrag = { change, _ ->
+                                change.consume()
+                                dispatchAt(change.position.y, triggerHaptic = true)
+                            },
+                        )
                     },
         ) {
             displayIndices.forEach { sectionIdx ->
