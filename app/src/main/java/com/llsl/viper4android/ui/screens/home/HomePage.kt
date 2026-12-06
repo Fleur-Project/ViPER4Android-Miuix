@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -189,6 +190,36 @@ private fun MasterHero(
         stringResource(
             if (masterOn) R.string.status_active else R.string.status_inactive,
         )
+    val stateColor by
+        animateColorAsState(
+            targetValue =
+                if (masterOn) {
+                    MiuixTheme.colorScheme.onSurface
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
+            label = "masterStateColor",
+        )
+    val powerContainerColor by
+        animateColorAsState(
+            targetValue =
+                if (masterOn) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.surfaceContainerHighest
+                },
+            label = "masterPowerContainer",
+        )
+    val powerContentColor by
+        animateColorAsState(
+            targetValue =
+                if (masterOn) {
+                    MiuixTheme.colorScheme.onPrimary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
+            label = "masterPowerContent",
+        )
     Card(
         onClick = {
             haptic.performHapticFeedback(
@@ -221,12 +252,7 @@ private fun MasterHero(
                 Text(
                     text = stateDesc,
                     style = MiuixTheme.textStyles.body2,
-                    color =
-                        if (masterOn) {
-                            MiuixTheme.colorScheme.onSurface
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
+                    color = stateColor,
                 )
                 Spacer(modifier = Modifier.height(UiDimens.Tiny))
                 Text(
@@ -249,25 +275,14 @@ private fun MasterHero(
                     Modifier
                         .size(UiDimens.MinTouchTarget + UiDimens.Medium)
                         .clip(CircleShape)
-                        .background(
-                            if (masterOn) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                MiuixTheme.colorScheme.surfaceContainerHighest
-                            },
-                        ),
+                        .background(powerContainerColor),
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(
                     symbol = MiuixIcons.Symbol.Power,
                     contentDescription = null,
                     weight = SymbolWeights.Medium,
-                    tint =
-                        if (masterOn) {
-                            MiuixTheme.colorScheme.onPrimary
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        },
+                    tint = powerContentColor,
                     modifier = Modifier.size(UiDimens.IconLarge + UiDimens.XSmall),
                 )
             }
