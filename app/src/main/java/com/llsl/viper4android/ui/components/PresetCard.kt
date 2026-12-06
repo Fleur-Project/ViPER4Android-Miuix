@@ -29,6 +29,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun PresetCard(
@@ -50,6 +51,8 @@ fun PresetCard(
 
     Card(
         onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(UiDimens.Standard)) {
@@ -73,11 +76,13 @@ fun PresetCard(
                             Text(
                                 text = stringResource(R.string.home_last_loaded),
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceContainerHighest,
+                                color = MiuixTheme.colorScheme.onTertiaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .clip(CircleShape)
-                                        .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                        .background(MiuixTheme.colorScheme.tertiaryContainer)
                                         .padding(
                                             horizontal = UiDimens.Compact,
                                             vertical = UiDimens.Tiny,
