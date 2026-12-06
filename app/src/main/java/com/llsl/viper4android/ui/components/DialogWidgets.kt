@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -111,10 +114,25 @@ fun GroupedCardRow(
     content: @Composable () -> Unit,
 ) {
     val color = CardDefaults.defaultColors().color
+    val seamBleed =
+        if (!isLast && color.alpha == 1f) {
+            Modifier.drawBehind {
+                // Extend opaque bottom edge by 2px so 0.5x downscaled RenderNode rasterization cannot AA-bleed black.
+                val bleedTop = (size.height - 2f).coerceAtLeast(0f)
+                drawRect(
+                    color = color,
+                    topLeft = Offset(0f, bleedTop),
+                    size = Size(size.width, size.height - bleedTop + 2f),
+                )
+            }
+        } else {
+            Modifier
+        }
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
+                .then(seamBleed)
                 .squircleSurface(
                     color = color,
                     topStart = if (isFirst) UiDimens.Standard else UiDimens.None,

@@ -44,6 +44,7 @@ import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.IconActionItem
+import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
@@ -51,10 +52,10 @@ import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Clear
@@ -164,12 +165,13 @@ fun DebugLogScreen(
         },
         floatingActionButton = {
             if (!isAtBottom && filteredEntries.isNotEmpty()) {
-                FloatingActionButton(
+                GlassFloatingActionButton(
                     onClick = {
                         scope.launch {
                             listState.animateScrollToItem(filteredEntries.size)
                         }
                     },
+                    backdrop = LocalViperContentBackdrop.current,
                 ) {
                     Symbol(
                         symbol = MiuixIcons.Symbol.ArrowDown,
