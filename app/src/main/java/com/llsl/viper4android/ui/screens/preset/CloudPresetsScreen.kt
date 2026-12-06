@@ -3,10 +3,8 @@ package com.llsl.viper4android.ui.screens.preset
 import android.content.Context
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.combinedClickable
@@ -92,6 +90,7 @@ import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
+import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -119,6 +118,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
@@ -266,7 +266,14 @@ fun CloudPresetsScreen(
         remember {
             List(CLOUD_PAGE_COUNT) { LazyListState() }
         }
-    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val presetsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val ddcScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val kernelsScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val scrollBehaviors =
+        remember(presetsScrollBehavior, ddcScrollBehavior, kernelsScrollBehavior) {
+            listOf(presetsScrollBehavior, ddcScrollBehavior, kernelsScrollBehavior)
+        }
+    val activeScrollBehavior = scrollBehaviors[tabCoordinator.selectedTab]
 
     val readyCatalog = (catalogState as? CloudCatalogUiState.Ready)?.catalog
     LaunchedEffect(readyCatalog) {
@@ -275,10 +282,11 @@ fun CloudPresetsScreen(
         }
     }
 
-    val isContentScrolled by remember(readyCatalog, tabCoordinator, listStates, scrollBehavior) {
+    val isContentScrolled by remember(readyCatalog, tabCoordinator, listStates, scrollBehaviors) {
         derivedStateOf {
+            val page = tabCoordinator.selectedTab
             readyCatalog != null &&
-                (listStates[tabCoordinator.selectedTab].canScrollBackward || scrollBehavior.state.overscrollOffset < -1f)
+                (listStates[page].canScrollBackward || scrollBehaviors[page].state.overscrollOffset < -1f)
         }
     }
 
@@ -404,18 +412,24 @@ fun CloudPresetsScreen(
                 } else {
                     stringResource(R.string.cloud_presets_title)
                 },
-            expandable = !isWideWindow,
+            expandable = !isWideWindow && !isSelectionMode,
             isContentScrolled = isContentScrolled,
             topBarContentModifier =
                 Modifier
                     .glassSearchBarTransition(searchExpanded) { searchBarAlpha.value }
                     .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-            scrollBehavior = scrollBehavior,
+            topBarBackgroundAlpha = { searchBarAlpha.value },
+            scrollBehavior = activeScrollBehavior,
             navigationIcon = {
                 if (isSelectionMode) {
+                    val isCancelling = batchProgress?.isCancelling == true
                     ViperTopBarIconButton(
                         symbol = MiuixIcons.Symbol.Close1,
-                        contentDescription = stringResource(android.R.string.cancel),
+                        contentDescription =
+                            stringResource(
+                                if (isCancelling) R.string.cloud_cancelling else android.R.string.cancel,
+                            ),
+                        enabled = !isCancelling,
                         onClick = {
                             if (batchProgress != null) {
                                 viewModel.cancelBatchDownload()
@@ -430,46 +444,46 @@ fun CloudPresetsScreen(
             },
             actions = {
                 if (readyCatalog != null) {
-                    if (isSelectionMode) {
-                        if (batchProgress == null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                        if (isSelectionMode) {
+                            if (batchProgress == null && activeRawItems.isNotEmpty()) {
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.Search,
+                                    contentDescription = stringResource(R.string.cloud_search_desc),
+                                    onClick = { searchExpanded = true },
+                                )
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.SelectAll,
+                                    contentDescription = stringResource(R.string.cloud_action_select_all),
+                                    onClick = {
+                                        viewModel.toggleSelectAllVisible(activeRawItems.map { it.path })
+                                    },
+                                )
+                            }
+                        } else {
+                            if (activeRawItems.isNotEmpty()) {
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.Search,
+                                    contentDescription = stringResource(R.string.cloud_search_desc),
+                                    onClick = { searchExpanded = true },
+                                )
+                                ViperTopBarIconButton(
+                                    symbol = MiuixIcons.Symbol.MultiSelect,
+                                    contentDescription = stringResource(R.string.cloud_action_multi_select),
+                                    onClick = { viewModel.enterSelectionMode() },
+                                )
+                            }
                             ViperTopBarIconButton(
-                                symbol = MiuixIcons.Symbol.Search,
-                                contentDescription = stringResource(R.string.cloud_search_desc),
-                                onClick = { searchExpanded = true },
-                            )
-                            ViperTopBarIconButton(
-                                symbol = MiuixIcons.Symbol.SelectAll,
-                                contentDescription = stringResource(R.string.cloud_action_select_all),
-                                onClick = {
-                                    viewModel.toggleSelectAllVisible(activeRawItems.map { it.path })
-                                },
+                                symbol = MiuixIcons.Symbol.Refresh,
+                                contentDescription = stringResource(R.string.cloud_action_refresh),
+                                onClick = { viewModel.loadCatalog(forceRefresh = true) },
                             )
                         }
-                    } else {
-                        ViperTopBarIconButton(
-                            symbol = MiuixIcons.Symbol.Search,
-                            contentDescription = stringResource(R.string.cloud_search_desc),
-                            onClick = { searchExpanded = true },
-                        )
-                        ViperTopBarIconButton(
-                            symbol = MiuixIcons.Symbol.SelectAll,
-                            contentDescription = stringResource(R.string.cloud_action_multi_select),
-                            onClick = { viewModel.enterSelectionMode() },
-                        )
-                        ViperTopBarIconButton(
-                            symbol = MiuixIcons.Symbol.Refresh,
-                            contentDescription = stringResource(R.string.cloud_action_refresh),
-                            onClick = { viewModel.loadCatalog(forceRefresh = true) },
-                        )
                     }
                 }
             },
             topBarBottomContent = { contentBackdrop ->
-                AnimatedVisibility(
-                    visible = readyCatalog != null,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
-                ) {
+                if (catalogState !is CloudCatalogUiState.Error) {
                     GlassTabRow(
                         tabs = tabLabels,
                         selectedIndex = tabCoordinator.selectedTab,
@@ -855,12 +869,13 @@ fun CloudPresetsScreen(
                                         nameSelector = { it.displayName },
                                     )
                                 }
+                            val pageScrollBehavior = scrollBehaviors[pageIndex]
                             CloudResourcePage(
                                 indexed = indexed,
                                 staleError = state.staleError,
                                 listState = listStates[pageIndex],
                                 contentPadding = baseListPadding,
-                                scrollModifier = scrollModifier,
+                                scrollModifier = Modifier.viperPageScroll(pageScrollBehavior),
                                 isSelectionMode = isSelectionMode,
                                 selectedPaths = selectedPaths,
                                 downloadingPaths = downloadingPaths,
@@ -869,10 +884,10 @@ fun CloudPresetsScreen(
                                 installedKernels = installedKernels,
                                 onJumpScroll = { isAtTop ->
                                     if (isAtTop) {
-                                        scrollBehavior.state.heightOffset = 0f
-                                        scrollBehavior.state.contentOffset = 0f
+                                        pageScrollBehavior.state.heightOffset = 0f
+                                        pageScrollBehavior.state.contentOffset = 0f
                                     } else {
-                                        scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
+                                        pageScrollBehavior.state.heightOffset = pageScrollBehavior.state.heightOffsetLimit
                                     }
                                 },
                                 onItemClick = { item, installed ->

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -200,6 +201,7 @@ fun ViperGlassScaffold(
     expandable: Boolean = false,
     isContentScrolled: Boolean? = null,
     topBarContentModifier: Modifier = Modifier,
+    topBarBackgroundAlpha: () -> Float = { 1f },
     scrollBehavior: ScrollBehavior? = MiuixScrollBehavior(rememberTopAppBarState()),
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
@@ -225,6 +227,7 @@ fun ViperGlassScaffold(
                 title = title,
                 isContentScrolled = contentScrolled,
                 contentModifier = topBarContentModifier,
+                backgroundAlpha = topBarBackgroundAlpha,
                 subtitle = subtitle,
                 expandable = expandable,
                 progressiveBlur = contentBackdrop != null,
@@ -288,17 +291,27 @@ fun ViperTopBarIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     GlassIconButton(
-        onClick = onClick,
+        onClick = { if (enabled) onClick() },
         inheritTopBarMaterial = true,
-        modifier = modifier.semantics { role = Role.Button },
+        modifier =
+            modifier.semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            },
     ) {
         Symbol(
             symbol = symbol,
             contentDescription = contentDescription,
             weight = SymbolWeights.Medium,
-            tint = MiuixTheme.colorScheme.onSurface,
+            tint =
+                if (enabled) {
+                    MiuixTheme.colorScheme.onSurface
+                } else {
+                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
             modifier = iconModifier.size(UiDimens.IconLarge),
         )
     }
