@@ -12,17 +12,26 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 enum class CloudResourceKind(
     val folder: String,
@@ -107,6 +116,7 @@ data class CloudBatchDownloadSummary(
     val companionCount: Int,
     val totalDownloadedBytes: Long = 0L,
     val failedCount: Int,
+    val failedPaths: Set<String> = emptySet(),
 )
 
 @Singleton
@@ -130,7 +140,16 @@ class CloudPresetRepository
         }
 
         private val cacheLock = Any()
+        private val fileLocks = ConcurrentHashMap<String, Mutex>()
         private val previewJsonCache = LinkedHashMap<String, String>(32, 0.75f, true)
+
+        private suspend fun <T> withFileLock(
+            destFile: File,
+            block: suspend () -> T,
+        ): T {
+            val lock = fileLocks.getOrPut(destFile.absolutePath) { Mutex() }
+            return lock.withLock { block() }
+        }
 
         suspend fun inspectPreset(
             item: CloudRepoItem,
@@ -269,36 +288,45 @@ class CloudPresetRepository
         suspend fun downloadBatch(
             items: List<CloudRepoItem>,
             catalog: CloudIndexCatalog,
+            onActiveItemChanged: (activePath: String?) -> Unit = {},
+            onItemSucceeded: (CloudRepoItem) -> Unit = {},
             onProgress: (completed: Int, total: Int, currentName: String) -> Unit,
         ): CloudBatchDownloadSummary =
             withContext(Dispatchers.IO) {
                 var succeeded = 0
                 var companions = 0
                 var totalBytes = 0L
-                var failed = 0
+                val failedPaths = LinkedHashSet<String>()
                 val total = items.size
-                items.forEachIndexed { index, item ->
-                    coroutineContext.ensureActive()
-                    onProgress(index, total, item.displayName)
-                    try {
-                        val result = downloadItem(item, catalog)
-                        succeeded++
-                        companions += result.companionCount
-                        totalBytes += result.totalDownloadedBytes
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        FileLogger.e(TAG, "Batch item failed: ${item.path}", e)
-                        failed++
+                try {
+                    items.forEachIndexed { index, item ->
+                        coroutineContext.ensureActive()
+                        onActiveItemChanged(item.path)
+                        onProgress(index, total, item.displayName)
+                        try {
+                            val result = downloadItem(item, catalog)
+                            succeeded++
+                            companions += result.companionCount
+                            totalBytes += result.totalDownloadedBytes
+                            onItemSucceeded(item)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            FileLogger.e(TAG, "Batch item failed: ${item.path}", e)
+                            failedPaths.add(item.path)
+                        }
+                        onProgress(index + 1, total, item.displayName)
                     }
-                    onProgress(index + 1, total, item.displayName)
+                } finally {
+                    onActiveItemChanged(null)
                 }
                 CloudBatchDownloadSummary(
                     requestedCount = total,
                     succeededCount = succeeded,
                     companionCount = companions,
                     totalDownloadedBytes = totalBytes,
-                    failedCount = failed,
+                    failedCount = failedPaths.size,
+                    failedPaths = failedPaths,
                 )
             }
 
@@ -339,15 +367,9 @@ class CloudPresetRepository
                     val safeDdcFile = sanitizeFileName(matchedDdc.fileName)
                     val destFile = File(getFilesDir("DDC"), safeDdcFile)
                     if (!destFile.exists()) {
-                        try {
-                            downloadFileToDir(matchedDdc.path, getFilesDir("DDC"), safeDdcFile)
-                            downloadedCompanions.add(matchedDdc.fileName)
-                            totalBytes += matchedDdc.sizeBytes
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            FileLogger.w(TAG, "Companion DDC failed: ${matchedDdc.path} (${e.message})")
-                        }
+                        downloadFileToDir(matchedDdc.path, getFilesDir("DDC"), safeDdcFile)
+                        downloadedCompanions.add(matchedDdc.fileName)
+                        totalBytes += matchedDdc.sizeBytes
                     }
                 }
             }
@@ -359,30 +381,35 @@ class CloudPresetRepository
                     resolvedKernelName = sanitizeFileName(matchedKernel.fileName)
                     val destFile = File(getFilesDir("Kernel"), resolvedKernelName)
                     if (!destFile.exists()) {
-                        try {
-                            downloadFileToDir(matchedKernel.path, getFilesDir("Kernel"), resolvedKernelName)
-                            downloadedCompanions.add(matchedKernel.fileName)
-                            totalBytes += matchedKernel.sizeBytes
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            FileLogger.w(TAG, "Companion kernel failed: ${matchedKernel.path} (${e.message})")
-                        }
+                        downloadFileToDir(matchedKernel.path, getFilesDir("Kernel"), resolvedKernelName)
+                        downloadedCompanions.add(matchedKernel.fileName)
+                        totalBytes += matchedKernel.sizeBytes
                     }
                 }
             }
+
+            coroutineContext.ensureActive()
 
             val normalizedState =
                 parsed.copy(
                     ddc = parsed.ddc.copy(device = resolvedDdcName),
                     convolver = parsed.convolver.copy(kernelFile = resolvedKernelName),
                 )
-            val presetName = obj.optString("name", "").ifBlank { item.displayName }
+            val presetName = item.displayName
             val createdAt = obj.optLong("createdAt", System.currentTimeMillis())
             val now = System.currentTimeMillis()
-            val roomJson = serializeEffectPrefs(normalizedState).toString()
-
             val existing = viperRepository.getPresetByName(presetName)
+
+            val fileJson =
+                serializeEffectPrefs(
+                    normalizedState,
+                    name = presetName,
+                    createdAt = existing?.createdAt ?: createdAt,
+                ).toString()
+            val presetFile = File(getFilesDir("Preset"), "${sanitizeFileName(presetName)}.json")
+            writeTextAtomically(presetFile, fileJson)
+
+            val roomJson = serializeEffectPrefs(normalizedState).toString()
             val savedPresetId =
                 if (existing != null) {
                     viperRepository.updatePreset(existing.copy(settingsJson = roomJson, updatedAt = now))
@@ -398,15 +425,6 @@ class CloudPresetRepository
                     )
                 }
 
-            val fileJson =
-                serializeEffectPrefs(
-                    normalizedState,
-                    name = presetName,
-                    createdAt = existing?.createdAt ?: createdAt,
-                ).toString()
-            val presetFile = File(getFilesDir("Preset"), "${sanitizeFileName(presetName)}.json")
-            writeTextAtomically(presetFile, fileJson)
-
             return CloudSingleDownloadResult(
                 itemName = presetName,
                 companionCount = downloadedCompanions.size,
@@ -416,7 +434,7 @@ class CloudPresetRepository
             )
         }
 
-        private fun fetchPresetJsonCached(item: CloudRepoItem): String {
+        private suspend fun fetchPresetJsonCached(item: CloudRepoItem): String {
             val cacheKey = item.sha.ifBlank { item.path }
             synchronized(previewJsonCache) {
                 previewJsonCache[cacheKey]?.let { return it }
@@ -451,59 +469,107 @@ class CloudPresetRepository
         private fun stripVdcExtension(name: String): String =
             if (name.endsWith(".vdc", ignoreCase = true)) name.dropLast(4) else name
 
-        private fun fetchRawText(repoPath: String): String {
+        private suspend fun Call.awaitResponse(): Response =
+            suspendCancellableCoroutine { continuation ->
+                continuation.invokeOnCancellation { cancel() }
+                enqueue(
+                    object : Callback {
+                        override fun onFailure(
+                            call: Call,
+                            e: IOException,
+                        ) {
+                            if (continuation.isActive) {
+                                continuation.resumeWithException(e)
+                            }
+                        }
+
+                        override fun onResponse(
+                            call: Call,
+                            response: Response,
+                        ) {
+                            if (continuation.isActive) {
+                                continuation.resume(response)
+                            } else {
+                                response.close()
+                            }
+                        }
+                    },
+                )
+            }
+
+        private suspend fun fetchRawText(repoPath: String): String {
             val request = Request.Builder().url(buildRawUrl(repoPath)).build()
-            client.newCall(request).execute().use { response ->
+            client.newCall(request).awaitResponse().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $repoPath")
                 return response.body.string()
             }
         }
 
-        private fun downloadFileToDir(
+        private suspend fun downloadFileToDir(
             repoPath: String,
             destDir: File,
             destFileName: String,
         ) {
             val destFile = File(destDir, destFileName)
-            val tmpFile = File(destDir, "$destFileName.downloading")
-            val request = Request.Builder().url(buildRawUrl(repoPath)).build()
-            try {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $repoPath")
-                    response.body.byteStream().use { input ->
-                        FileOutputStream(tmpFile).use { output ->
-                            input.copyTo(output)
-                            output.fd.sync()
+            withFileLock(destFile) {
+                val tmpFile = File.createTempFile("${destFile.name}.", ".downloading", destDir)
+                val request = Request.Builder().url(buildRawUrl(repoPath)).build()
+                try {
+                    client.newCall(request).awaitResponse().use { response ->
+                        if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $repoPath")
+                        response.body.byteStream().use { input ->
+                            FileOutputStream(tmpFile).use { output ->
+                                val buffer = ByteArray(8 * 1024)
+                                while (true) {
+                                    coroutineContext.ensureActive()
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                }
+                                output.fd.sync()
+                            }
                         }
                     }
+                    replaceFileAtomically(tmpFile, destFile)
+                } catch (e: Exception) {
+                    tmpFile.delete()
+                    throw e
                 }
-                if (destFile.exists() && !destFile.delete()) {
-                    throw IOException("Failed to replace existing file: ${destFile.name}")
-                }
-                if (!tmpFile.renameTo(destFile)) {
-                    throw IOException("Failed to rename temp file to ${destFile.name}")
-                }
-            } catch (e: Exception) {
-                tmpFile.delete()
-                throw e
             }
+        }
+
+        private fun replaceFileAtomically(
+            tmpFile: File,
+            destFile: File,
+        ) {
+            if (tmpFile.renameTo(destFile)) return
+            if (destFile.exists()) {
+                val backupFile = File(destFile.parentFile, "${destFile.name}.bak")
+                backupFile.delete()
+                if (!destFile.renameTo(backupFile)) {
+                    throw IOException("Failed to prepare replacement for ${destFile.name}")
+                }
+                if (tmpFile.renameTo(destFile)) {
+                    backupFile.delete()
+                    return
+                }
+                backupFile.renameTo(destFile)
+            }
+            throw IOException("Failed to rename temp file to ${destFile.name}")
         }
 
         private fun writeTextAtomically(
             destFile: File,
             text: String,
         ) {
-            val tmpFile = File(destFile.parentFile, "${destFile.name}.writing")
+            val parent = destFile.parentFile ?: throw IOException("Missing parent for ${destFile.name}")
+            val tmpFile = File.createTempFile("${destFile.name}.", ".writing", parent)
             try {
                 FileOutputStream(tmpFile).use { fos ->
                     fos.write(text.toByteArray(Charsets.UTF_8))
                     fos.fd.sync()
                 }
-                if (destFile.exists()) destFile.delete()
-                if (!tmpFile.renameTo(destFile)) {
-                    destFile.writeText(text, Charsets.UTF_8)
-                    tmpFile.delete()
-                }
+                replaceFileAtomically(tmpFile, destFile)
             } catch (e: Exception) {
                 tmpFile.delete()
                 throw e
