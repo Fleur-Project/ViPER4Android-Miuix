@@ -153,7 +153,7 @@ fun LabeledDropdown(
                                         Modifier
                                             .fillMaxWidth()
                                             .combinedClickable(
-                                                role = Role.Button,
+                                                role = Role.RadioButton,
                                                 onClick = {
                                                     onOptionSelected(index, option)
                                                     showSheet = false
