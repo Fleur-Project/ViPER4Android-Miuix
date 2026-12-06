@@ -210,6 +210,15 @@ fun ViperHomeScreen(
         remember(homeListState, tuneListState, devicesListState, presetsListState, settingsListState) {
             listOf(homeListState, tuneListState, devicesListState, presetsListState, settingsListState)
         }
+
+    fun selectTuneCategory(category: TuneCategory) {
+        if (tuneCategory == category) return
+        tuneCategory = category
+        tuneScrollBehavior.state.heightOffset = 0f
+        tuneScrollBehavior.state.contentOffset = 0f
+        coroutineScope.launch { tuneListState.scrollToItem(0) }
+    }
+
     val currentPage = pagerState.currentPage
     val isContentScrolled by remember(pagerState, listStates, scrollBehaviors) {
         derivedStateOf {
@@ -339,7 +348,7 @@ fun ViperHomeScreen(
                         GlassScrollableTabRow(
                             tabs = tuneCategoryLabels,
                             selectedIndex = tuneCategory.ordinal,
-                            onSelect = { index -> tuneCategory = TuneCategory.entries[index] },
+                            onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
                             backdrop = contentBackdrop,
                             surfaceAlpha = if (isContentScrolled) 1f else 0f,
                             contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
@@ -462,8 +471,7 @@ fun ViperHomeScreen(
                         listState = listStates[page],
                         contentPadding = listContentPadding,
                         onOpenTuneCategory = { category ->
-                            tuneCategory = category
-                            coroutineScope.launch { listStates[TAB_TUNE].scrollToItem(0) }
+                            selectTuneCategory(category)
                             scrollToTab(TAB_TUNE)
                         },
                         onSaveCurrent = { showSavePresetInput = true },

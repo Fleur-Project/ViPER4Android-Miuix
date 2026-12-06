@@ -1,6 +1,5 @@
 package com.llsl.viper4android.ui.screens.main
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +11,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
@@ -25,9 +26,11 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun TunePage(
@@ -94,19 +97,14 @@ fun EffectList(
             TuneSection("speakerCorrection", TuneCategory.Output) { SpeakerOptSection(state, viewModel) },
         )
 
-    LaunchedEffect(category) {
-        listState.scrollToItem(0)
-    }
-
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
         overscrollEffect = null,
-        verticalArrangement = Arrangement.spacedBy(UiDimens.Tiny),
         modifier = modifier,
     ) {
         if (!state.masterEnable) {
-            item(key = "master_off_banner") {
+            item(key = "master_off_banner", contentType = "banner") {
                 MasterOffBanner(
                     onClick = onOpenHome,
                     modifier =
@@ -119,7 +117,7 @@ fun EffectList(
         }
         sections.forEach { section ->
             if (category == TuneCategory.All || section.category == category) {
-                item(key = section.key) {
+                item(key = section.key, contentType = "effect_section") {
                     section.content()
                 }
             }
@@ -132,8 +130,11 @@ private fun MasterOffBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Card(
         onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -158,6 +159,20 @@ private fun MasterOffBanner(
                 text = stringResource(R.string.home_master_off),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(UiDimens.Medium))
+            Symbol(
+                symbol = MiuixIcons.Symbol.Next,
+                contentDescription = null,
+                weight = SymbolWeights.Light,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                modifier =
+                    Modifier
+                        .size(UiDimens.IconSmall)
+                        .graphicsLayer {
+                            if (isRtl) scaleX = -1f
+                        },
             )
         }
     }
