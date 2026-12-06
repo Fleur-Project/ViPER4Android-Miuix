@@ -2,6 +2,11 @@ package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -164,7 +169,11 @@ fun DebugLogScreen(
             }
         },
         floatingActionButton = {
-            if (!isAtBottom && filteredEntries.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = !isAtBottom && filteredEntries.isNotEmpty(),
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+            ) {
                 GlassFloatingActionButton(
                     onClick = {
                         scope.launch {
