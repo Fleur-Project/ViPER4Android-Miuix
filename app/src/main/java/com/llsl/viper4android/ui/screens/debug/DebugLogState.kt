@@ -37,6 +37,17 @@ private const val LOGCAT_TAGS =
         "AHAL_EffectContext:* FMQ_EventFlags:*"
 
 @Stable
+internal sealed interface DebugStreamError {
+    data object RootRequired : DebugStreamError
+
+    data object SuDenied : DebugStreamError
+
+    data class IoError(
+        val detail: String? = null,
+    ) : DebugStreamError
+}
+
+@Stable
 internal class DebugLogState {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ingestChannel = Channel<Pair<Long, LogEntry>>(capacity = Channel.UNLIMITED)
@@ -48,9 +59,9 @@ internal class DebugLogState {
     val visibleEntries: SnapshotStateList<LogEntry> = mutableStateListOf()
     var totalCount by mutableIntStateOf(0)
         private set
-    var appStreamError by mutableStateOf<String?>(null)
+    var appStreamError by mutableStateOf<DebugStreamError?>(null)
         private set
-    var driverStreamError by mutableStateOf<String?>(null)
+    var driverStreamError by mutableStateOf<DebugStreamError?>(null)
         private set
 
     private var driverJob: Job? = null
@@ -83,6 +94,8 @@ internal class DebugLogState {
             withContext(Dispatchers.Main) {
                 visibleEntries.clear()
                 totalCount = 0
+                appStreamError = null
+                driverStreamError = null
             }
             startDriverStream(useNowTimestamp = true)
         }
@@ -103,10 +116,12 @@ internal class DebugLogState {
     }
 
     private fun startDriverStream(useNowTimestamp: Boolean) {
+        driverStreamError = null
         driverJob = scope.launch { streamDriverLogs(useNowTimestamp) }
     }
 
     private suspend fun loadAppHistory() {
+        withContext(Dispatchers.Main) { appStreamError = null }
         withContext(Dispatchers.IO) {
             val file = FileLogger.getLogFile()
             if (file == null || !file.exists()) return@withContext
@@ -123,7 +138,7 @@ internal class DebugLogState {
             } catch (e: IOException) {
                 Log.e(TAG, "Failed to load app log history", e)
                 withContext(Dispatchers.Main) {
-                    appStreamError = e.message ?: "I/O error"
+                    appStreamError = DebugStreamError.IoError(e.message?.takeIf { it.isNotBlank() })
                 }
             }
         }
@@ -133,7 +148,7 @@ internal class DebugLogState {
         withContext(Dispatchers.IO) {
             if (!RootShell.isRootAvailable()) {
                 withContext(Dispatchers.Main) {
-                    driverStreamError = "logcat unavailable (root required)"
+                    driverStreamError = DebugStreamError.RootRequired
                 }
                 return@withContext
             }
@@ -167,12 +182,12 @@ internal class DebugLogState {
             } catch (e: IOException) {
                 Log.e(TAG, "Driver log stream failed", e)
                 withContext(Dispatchers.Main) {
-                    driverStreamError = e.message ?: "logcat unavailable (root required)"
+                    driverStreamError = DebugStreamError.IoError(e.message?.takeIf { it.isNotBlank() })
                 }
             } catch (e: SecurityException) {
                 Log.e(TAG, "Driver log stream denied", e)
                 withContext(Dispatchers.Main) {
-                    driverStreamError = e.message ?: "su access denied"
+                    driverStreamError = DebugStreamError.SuDenied
                 }
             } finally {
                 proc?.let {

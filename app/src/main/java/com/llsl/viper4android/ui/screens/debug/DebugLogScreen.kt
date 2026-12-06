@@ -1,11 +1,14 @@
 package com.llsl.viper4android.ui.screens.debug
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,16 +45,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
@@ -69,6 +77,7 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
@@ -79,7 +88,9 @@ import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
 import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -93,6 +104,8 @@ private enum class LogSourceFilter { ALL, APP, DRIVER }
 
 private enum class LogLevelFilter { ALL, INFO, DEBUG, WARN, ERROR }
 
+private enum class DebugDialog { EXPORT, CLEAR, DISABLE }
+
 @Composable
 fun DebugLogScreen(
     onDisableDebug: () -> Unit,
@@ -101,17 +114,32 @@ fun DebugLogScreen(
     val context = LocalContext.current
     val snackbarHostState = LocalViperSnackbarHostState.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
     val state = remember { DebugLogState() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var sourceFilter by remember { mutableStateOf(LogSourceFilter.ALL) }
-    var levelFilter by remember { mutableStateOf(LogLevelFilter.ALL) }
+    var sourceFilter by rememberSaveable { mutableStateOf(LogSourceFilter.ALL) }
+    var levelFilter by rememberSaveable { mutableStateOf(LogLevelFilter.ALL) }
     val searchState = rememberTextFieldState()
     val searchQuery = searchState.text.toString()
-    var showExportConfirm by remember { mutableStateOf(false) }
-    var mountExportConfirm by remember { mutableStateOf(false) }
+    var activeDialog by remember { mutableStateOf<DebugDialog?>(null) }
+    var mountedDialog by remember { mutableStateOf<DebugDialog?>(null) }
     var exportTimestamp by remember { mutableStateOf("") }
     val semanticColors = ViperThemeTokens.semanticColors
+    val clearedStr = stringResource(R.string.debug_cleared)
+    val logCopiedStr = stringResource(R.string.debug_log_copied)
+    val logCopyClipLabel = stringResource(R.string.debug_log_copy_label)
+
+    fun openDialog(dialog: DebugDialog) {
+        mountedDialog = dialog
+        activeDialog = dialog
+    }
+
+    fun copyLogEntry(rawText: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(logCopyClipLabel, rawText))
+        scope.showViperSnackbar(snackbarHostState, logCopiedStr)
+    }
 
     DisposableEffect(state) {
         state.start(includeFileHistory = true)
@@ -133,14 +161,19 @@ fun DebugLogScreen(
         derivedStateOf {
             val info = listState.layoutInfo
             val last = info.visibleItemsInfo.lastOrNull()
-            last == null || last.index >= info.totalItemsCount - 1
+            if (last == null || info.totalItemsCount == 0) {
+                true
+            } else {
+                last.index >= info.totalItemsCount - 1 &&
+                    last.offset + last.size <= info.viewportEndOffset + 4
+            }
         }
     }
 
     val lastEntryId = filteredEntries.lastOrNull()?.id
     LaunchedEffect(lastEntryId) {
         if (lastEntryId != null && isAtBottom) {
-            listState.animateScrollToItem(filteredEntries.size)
+            listState.animateScrollToItem(filteredEntries.size, scrollOffset = Int.MAX_VALUE)
         }
     }
 
@@ -159,23 +192,24 @@ fun DebugLogScreen(
                     IconActionItem(
                         symbol = MiuixIcons.Symbol.Clear,
                         label = stringResource(R.string.action_clear),
-                        onClick = { state.clear() },
+                        enabled = state.totalCount > 0,
+                        onClick = { openDialog(DebugDialog.CLEAR) },
                         modifier = Modifier.weight(1f),
                     )
                     IconActionItem(
                         symbol = MiuixIcons.Symbol.Download,
                         label = stringResource(R.string.debug_export_action),
+                        enabled = state.totalCount > 0,
                         onClick = {
                             exportTimestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                            mountExportConfirm = true
-                            showExportConfirm = true
+                            openDialog(DebugDialog.EXPORT)
                         },
                         modifier = Modifier.weight(1f),
                     )
                     IconActionItem(
                         symbol = MiuixIcons.Symbol.Close1,
                         label = stringResource(R.string.debug_disable_debug),
-                        onClick = onDisableDebug,
+                        onClick = { openDialog(DebugDialog.DISABLE) },
                         tint = MiuixTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
                     )
@@ -191,7 +225,7 @@ fun DebugLogScreen(
                 GlassFloatingActionButton(
                     onClick = {
                         scope.launch {
-                            listState.animateScrollToItem(filteredEntries.size)
+                            listState.animateScrollToItem(filteredEntries.size, scrollOffset = Int.MAX_VALUE)
                         }
                     },
                     backdrop = LocalViperContentBackdrop.current,
@@ -207,55 +241,97 @@ fun DebugLogScreen(
             }
         },
         dialogs = {
-            if (mountExportConfirm) {
-                ConfirmDialog(
-                    title = stringResource(R.string.debug_export_title),
-                    body =
-                        stringResource(
-                            R.string.debug_export_confirm,
-                            "$exportTimestamp.app.log",
-                            "$exportTimestamp.driver.log",
-                        ),
-                    confirmLabel = stringResource(R.string.debug_export_action),
-                    onConfirm = {
-                        val entriesSnapshot = state.visibleEntries.toList()
-                        val appContext = context.applicationContext
-                        val timestamp = exportTimestamp
-                        showExportConfirm = false
-                        scope.launch {
-                            val exportedDir =
-                                withContext(Dispatchers.IO) {
-                                    exportLogs(appContext, entriesSnapshot, timestamp)
-                                }
-                            scope.showViperSnackbar(
-                                hostState = snackbarHostState,
-                                message =
-                                    if (exportedDir != null) {
-                                        appContext.getString(R.string.debug_export_done, exportedDir)
-                                    } else {
-                                        appContext.getString(R.string.debug_export_failed)
-                                    },
-                                duration = if (exportedDir != null) SnackbarDuration.Long else SnackbarDuration.Short,
-                            )
-                        }
-                    },
-                    onDismiss = { showExportConfirm = false },
-                    show = showExportConfirm,
-                    onDismissFinished = {
-                        if (!showExportConfirm) mountExportConfirm = false
-                    },
-                )
+            when (mountedDialog) {
+                DebugDialog.EXPORT -> {
+                    ConfirmDialog(
+                        title = stringResource(R.string.debug_export_title),
+                        body =
+                            stringResource(
+                                R.string.debug_export_confirm,
+                                "$exportTimestamp.app.log",
+                                "$exportTimestamp.driver.log",
+                            ),
+                        confirmLabel = stringResource(R.string.debug_export_action),
+                        onConfirm = {
+                            val entriesSnapshot = state.visibleEntries.toList()
+                            val appContext = context.applicationContext
+                            val timestamp = exportTimestamp
+                            activeDialog = null
+                            scope.launch {
+                                val exportedDir =
+                                    withContext(Dispatchers.IO) {
+                                        exportLogs(appContext, entriesSnapshot, timestamp)
+                                    }
+                                scope.showViperSnackbar(
+                                    hostState = snackbarHostState,
+                                    message =
+                                        if (exportedDir != null) {
+                                            appContext.getString(R.string.debug_export_done, exportedDir)
+                                        } else {
+                                            appContext.getString(R.string.debug_export_failed)
+                                        },
+                                    duration = if (exportedDir != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                                )
+                            }
+                        },
+                        onDismiss = { activeDialog = null },
+                        show = activeDialog == DebugDialog.EXPORT,
+                        onDismissFinished = {
+                            if (activeDialog == null) mountedDialog = null
+                        },
+                    )
+                }
+
+                DebugDialog.CLEAR -> {
+                    ConfirmDialog(
+                        title = stringResource(R.string.debug_clear_title),
+                        body = stringResource(R.string.debug_clear_confirm),
+                        confirmLabel = stringResource(R.string.action_clear),
+                        destructive = true,
+                        onConfirm = {
+                            state.clear()
+                            activeDialog = null
+                            scope.showViperSnackbar(snackbarHostState, clearedStr)
+                        },
+                        onDismiss = { activeDialog = null },
+                        show = activeDialog == DebugDialog.CLEAR,
+                        onDismissFinished = {
+                            if (activeDialog == null) mountedDialog = null
+                        },
+                    )
+                }
+
+                DebugDialog.DISABLE -> {
+                    ConfirmDialog(
+                        title = stringResource(R.string.debug_disable_confirm_title),
+                        body = stringResource(R.string.debug_disable_confirm_body),
+                        confirmLabel = stringResource(R.string.debug_disable_debug),
+                        destructive = true,
+                        onConfirm = {
+                            activeDialog = null
+                            onDisableDebug()
+                        },
+                        onDismiss = { activeDialog = null },
+                        show = activeDialog == DebugDialog.DISABLE,
+                        onDismissFinished = {
+                            if (activeDialog == null) mountedDialog = null
+                        },
+                    )
+                }
+
+                null -> Unit
             }
         },
     ) { paddingValues, scrollModifier ->
         val layoutDirection = LocalLayoutDirection.current
+        val horizontalStart = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard
+        val horizontalEnd = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard
+        val horizontalPadding = PaddingValues(start = horizontalStart, end = horizontalEnd)
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             state = listState,
             contentPadding =
                 PaddingValues(
-                    start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
-                    end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
                     top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                     bottom = maxOf(paddingValues.calculateBottomPadding(), imeBottom) + UiDimens.Medium,
                 ),
@@ -295,25 +371,37 @@ fun DebugLogScreen(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontalPadding),
                 )
 
                 Spacer(modifier = Modifier.height(UiDimens.Medium))
-                SourceFilterRow(sourceFilter, semanticColors) { sourceFilter = it }
-                LevelFilterRow(levelFilter, semanticColors) { levelFilter = it }
-                StreamErrorBanner(state.appStreamError, state.driverStreamError)
+                SourceFilterRow(sourceFilter, semanticColors, horizontalPadding) { sourceFilter = it }
+                LevelFilterRow(levelFilter, semanticColors, horizontalPadding) { levelFilter = it }
+                StreamErrorBanner(
+                    appError = state.appStreamError,
+                    driverError = state.driverStreamError,
+                    modifier = Modifier.padding(horizontalPadding),
+                )
 
                 Text(
                     text = "${filteredEntries.size} / ${state.totalCount}",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(vertical = UiDimens.XSmall),
+                    modifier =
+                        Modifier
+                            .padding(horizontalPadding)
+                            .padding(vertical = UiDimens.XSmall),
                 )
             }
 
             if (filteredEntries.isEmpty()) {
                 item(key = "debug_log_empty", contentType = "empty_state") {
-                    DialogEmptyState(text = stringResource(R.string.debug_log_empty))
+                    Box(modifier = Modifier.padding(horizontalPadding)) {
+                        DialogEmptyState(text = stringResource(R.string.debug_log_empty))
+                    }
                 }
             } else {
                 itemsIndexed(
@@ -325,11 +413,21 @@ fun DebugLogScreen(
                     GroupedCardRow(
                         isFirst = index == 0,
                         isLast = isLast,
+                        modifier = Modifier.padding(horizontalPadding),
                     ) {
                         Box(
                             modifier =
                                 Modifier
-                                    .padding(
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClickLabel = logCopyClipLabel,
+                                        onClick = { copyLogEntry(entry.raw) },
+                                        onLongClickLabel = logCopyClipLabel,
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            copyLogEntry(entry.raw)
+                                        },
+                                    ).padding(
                                         start = UiDimens.Large,
                                         end = UiDimens.Large,
                                         top = if (index == 0) UiDimens.Large else UiDimens.Tiny,
@@ -354,9 +452,10 @@ fun DebugLogScreen(
 private fun SourceFilterRow(
     selected: LogSourceFilter,
     semanticColors: ViperSemanticColors,
+    contentPadding: PaddingValues,
     onSelect: (LogSourceFilter) -> Unit,
 ) {
-    FilterRow {
+    FilterRow(contentPadding = contentPadding) {
         LogSourceFilter.entries.forEach { option ->
             FilterChipButton(
                 label = sourceLabel(option),
@@ -372,9 +471,10 @@ private fun SourceFilterRow(
 private fun LevelFilterRow(
     selected: LogLevelFilter,
     semanticColors: ViperSemanticColors,
+    contentPadding: PaddingValues,
     onSelect: (LogLevelFilter) -> Unit,
 ) {
-    FilterRow {
+    FilterRow(contentPadding = contentPadding) {
         LogLevelFilter.entries.forEach { option ->
             FilterChipButton(
                 label = levelLabel(option),
@@ -397,7 +497,7 @@ private fun FilterChipButton(
         when {
             !isSelected -> MiuixTheme.colorScheme.surfaceContainer
             accentColor == Color.Unspecified -> MiuixTheme.colorScheme.secondaryContainer
-            else -> accentColor.copy(alpha = 0.12f)
+            else -> accentColor.copy(alpha = 0.14f)
         }
     val textColor =
         when {
@@ -412,24 +512,31 @@ private fun FilterChipButton(
             Modifier
                 .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
                 .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
+                .squircleClip(UiDimens.Large)
+                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
     ) {
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
             color = textColor,
         )
     }
 }
 
 @Composable
-private fun FilterRow(content: @Composable () -> Unit) {
+private fun FilterRow(
+    contentPadding: PaddingValues,
+    content: @Composable () -> Unit,
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
+                .padding(contentPadding)
                 .selectableGroup()
                 .padding(bottom = UiDimens.XSmall),
         horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
@@ -438,27 +545,54 @@ private fun FilterRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun StreamErrorBanner(
-    appError: String?,
-    driverError: String?,
+    appError: DebugStreamError?,
+    driverError: DebugStreamError?,
+    modifier: Modifier = Modifier,
 ) {
     if (appError == null && driverError == null) return
-    Column(modifier = Modifier.padding(bottom = UiDimens.XSmall)) {
-        appError?.let {
-            Text(
-                text = stringResource(R.string.debug_stream_error_app, it),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.error,
+    Card(
+        insideMargin = PaddingValues(UiDimens.Large),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(bottom = UiDimens.XSmall),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Symbol(
+                symbol = MiuixIcons.Symbol.Info,
+                contentDescription = null,
+                weight = SymbolWeights.Medium,
+                tint = MiuixTheme.colorScheme.error,
+                modifier = Modifier.size(UiDimens.IconMedium),
             )
-        }
-        driverError?.let {
-            Text(
-                text = stringResource(R.string.debug_stream_error_driver, it),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.error,
-            )
+            Spacer(modifier = Modifier.width(UiDimens.Medium))
+            Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Tiny)) {
+                appError?.let {
+                    Text(
+                        text = stringResource(R.string.debug_stream_error_app, it.toLocalizedMessage()),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                }
+                driverError?.let {
+                    Text(
+                        text = stringResource(R.string.debug_stream_error_driver, it.toLocalizedMessage()),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun DebugStreamError.toLocalizedMessage(): String =
+    when (this) {
+        DebugStreamError.RootRequired -> stringResource(R.string.debug_error_root_required)
+        DebugStreamError.SuDenied -> stringResource(R.string.debug_error_su_denied)
+        is DebugStreamError.IoError -> detail ?: stringResource(R.string.debug_error_io)
+    }
 
 @Composable
 private fun sourceLabel(option: LogSourceFilter): String =
@@ -540,7 +674,8 @@ private fun exportLogs(
     entries: List<LogEntry>,
     timestamp: String,
 ): String? {
-    val dir = File(context.getExternalFilesDir(null), "logs")
+    val externalFilesDir = context.getExternalFilesDir(null) ?: return null
+    val dir = File(externalFilesDir, "logs")
     return try {
         dir.mkdirs()
         File(dir, "$timestamp.app.log").writeText(
