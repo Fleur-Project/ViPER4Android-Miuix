@@ -252,6 +252,8 @@
     <string name="preset_delete_confirm">确定删除 "%1$s"? 此操作不可逆.</string>
     <string name="preset_label_created">已创建</string>
     <string name="preset_label_updated">最后更新</string>
+    <string name="preset_search">Search presets</string>
+    <string name="preset_search_empty">No matching presets</string>
 
     <!-- Driver Status -->
     <string name="driver_not_found">未找到驱动</string>
