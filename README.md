@@ -218,3 +218,9 @@ To help with translations, follow the [template guide](app/res-template/values-t
 
 - RU: [@maurerdv](https://github.com/maurerdv)
 - ZH-CN: [@Arissekai](https://github.com/Arissekai)
+
+## Credits
+
+- [likelikeslike/ViPER4Android](https://github.com/likelikeslike/ViPER4Android): Upstream ViPER4Android app, DSP engine integration, and feature base
+- [likelikeslike/ViPERFX_RE](https://github.com/likelikeslike/ViPERFX_RE): ViPER4Android FX audio driver and AIDL/legacy HAL module
+- [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix): Miuix UI, Glass, Blur, Squircle, Navigation, and Variable Symbol components
