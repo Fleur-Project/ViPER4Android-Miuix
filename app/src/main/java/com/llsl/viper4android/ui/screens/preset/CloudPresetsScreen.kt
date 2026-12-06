@@ -77,11 +77,13 @@ import com.llsl.viper4android.ui.components.AlphabetScrollerContentEndReserve
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.GroupedCardRow
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
+import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
@@ -106,6 +108,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -181,6 +185,7 @@ private class CloudTabCoordinator(
 @Composable
 fun CloudPresetsScreen(
     onLocalFilesChanged: () -> Unit,
+    onApplyPreset: (Long) -> Unit,
     onBack: () -> Unit,
     viewModel: CloudPresetsViewModel = hiltViewModel(),
 ) {
@@ -227,6 +232,12 @@ fun CloudPresetsScreen(
         }
     }
 
+    var showPresetActionDialog by remember { mutableStateOf(false) }
+    var mountPresetActionDialog by remember { mutableStateOf(false) }
+    var presetActionTarget by remember { mutableStateOf<CloudRepoItem?>(null) }
+    var presetActionInstalled by remember { mutableStateOf(false) }
+
+    var showOverwriteDialog by remember { mutableStateOf(false) }
     var overwriteTarget by remember { mutableStateOf<CloudRepoItem?>(null) }
     var mountOverwriteDialog by remember { mutableStateOf(false) }
     var showBatchConfirm by remember { mutableStateOf(false) }
@@ -397,6 +408,38 @@ fun CloudPresetsScreen(
             }
         },
         dialogs = {
+            val pendingPreset = presetActionTarget
+            if (mountPresetActionDialog && pendingPreset != null) {
+                CloudPresetActionDialog(
+                    item = pendingPreset,
+                    installed = presetActionInstalled,
+                    show = showPresetActionDialog,
+                    onDownloadAndApply = {
+                        showPresetActionDialog = false
+                        viewModel.downloadSingle(
+                            item = pendingPreset,
+                            onLocalFilesChanged = onLocalFilesChanged,
+                            applyAfterDownload = true,
+                            onApplyPreset = onApplyPreset,
+                        )
+                    },
+                    onDownloadOnly = {
+                        showPresetActionDialog = false
+                        viewModel.downloadSingle(
+                            item = pendingPreset,
+                            onLocalFilesChanged = onLocalFilesChanged,
+                        )
+                    },
+                    onDismiss = { showPresetActionDialog = false },
+                    onDismissFinished = {
+                        if (!showPresetActionDialog) {
+                            mountPresetActionDialog = false
+                            presetActionTarget = null
+                        }
+                    },
+                )
+            }
+
             val pendingItem = overwriteTarget
             if (mountOverwriteDialog && pendingItem != null) {
                 ConfirmDialog(
@@ -404,13 +447,16 @@ fun CloudPresetsScreen(
                     body = stringResource(R.string.cloud_overwrite_confirm, pendingItem.displayName),
                     confirmLabel = stringResource(R.string.cloud_action_download),
                     onConfirm = {
-                        overwriteTarget = null
+                        showOverwriteDialog = false
                         viewModel.downloadSingle(pendingItem, onLocalFilesChanged)
                     },
-                    onDismiss = { overwriteTarget = null },
-                    show = overwriteTarget != null,
+                    onDismiss = { showOverwriteDialog = false },
+                    show = showOverwriteDialog,
                     onDismissFinished = {
-                        if (overwriteTarget == null) mountOverwriteDialog = false
+                        if (!showOverwriteDialog) {
+                            mountOverwriteDialog = false
+                            overwriteTarget = null
+                        }
                     },
                 )
             }
@@ -439,10 +485,26 @@ fun CloudPresetsScreen(
                 val message =
                     when (event) {
                         is CloudUiEvent.SingleDownloaded -> {
-                            if (event.companionCount > 0) {
-                                context.getString(R.string.cloud_downloaded_with_companions, event.name, event.companionCount)
-                            } else {
-                                context.getString(R.string.cloud_downloaded_single, event.name)
+                            when {
+                                event.applied && event.companionCount > 0 ->
+                                    context.getString(
+                                        R.string.cloud_downloaded_applied_companions,
+                                        event.name,
+                                        event.companionCount,
+                                    )
+
+                                event.applied ->
+                                    context.getString(R.string.cloud_downloaded_applied, event.name)
+
+                                event.companionCount > 0 ->
+                                    context.getString(
+                                        R.string.cloud_downloaded_with_companions,
+                                        event.name,
+                                        event.companionCount,
+                                    )
+
+                                else ->
+                                    context.getString(R.string.cloud_downloaded_single, event.name)
                             }
                         }
 
@@ -617,13 +679,23 @@ fun CloudPresetsScreen(
                                 }
                             },
                             onItemClick = { item, installed ->
-                                if (isSelectionMode) {
-                                    viewModel.toggleSelection(item.path)
-                                } else if (installed) {
-                                    overwriteTarget = item
-                                    mountOverwriteDialog = true
-                                } else {
-                                    viewModel.downloadSingle(item, onLocalFilesChanged)
+                                when {
+                                    isSelectionMode -> viewModel.toggleSelection(item.path)
+
+                                    item.kind == CloudResourceKind.PRESET -> {
+                                        presetActionTarget = item
+                                        presetActionInstalled = installed
+                                        mountPresetActionDialog = true
+                                        showPresetActionDialog = true
+                                    }
+
+                                    installed -> {
+                                        overwriteTarget = item
+                                        mountOverwriteDialog = true
+                                        showOverwriteDialog = true
+                                    }
+
+                                    else -> viewModel.downloadSingle(item, onLocalFilesChanged)
                                 }
                             },
                             onItemLongClick = { item ->
@@ -1015,6 +1087,57 @@ private fun CloudSelectionBottomBar(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CloudPresetActionDialog(
+    item: CloudRepoItem,
+    installed: Boolean,
+    show: Boolean,
+    onDownloadAndApply: () -> Unit,
+    onDownloadOnly: () -> Unit,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val context = LocalContext.current
+    val formattedSize =
+        remember(item.sizeBytes, context) {
+            Formatter.formatShortFileSize(context, item.sizeBytes)
+        }
+    val summary =
+        if (installed) {
+            stringResource(R.string.cloud_preset_action_installed, formattedSize)
+        } else {
+            formattedSize
+        }
+
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        show = show,
+        backdrop = LocalViperBackdrop.current,
+        title = item.displayName,
+        summary = summary,
+        onDismissFinished = onDismissFinished,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Large)) {
+            ViperGlassDialogButton(
+                text = stringResource(R.string.cloud_action_download_apply),
+                onClick = onDownloadAndApply,
+                role = GlassDialogButtonRole.Primary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ViperGlassDialogButton(
+                text = stringResource(R.string.cloud_action_download),
+                onClick = onDownloadOnly,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ViperGlassDialogButton(
+                text = stringResource(android.R.string.cancel),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

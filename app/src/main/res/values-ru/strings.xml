@@ -275,6 +275,10 @@
     <string name="cloud_cached_warning">Showing cached index (%1$s)</string>
     <string name="cloud_downloaded_single">Downloaded %1$s</string>
     <string name="cloud_downloaded_with_companions">Downloaded %1$s (+%2$d assets)</string>
+    <string name="cloud_downloaded_applied">Downloaded and applied %1$s</string>
+    <string name="cloud_downloaded_applied_companions">Downloaded and applied %1$s (+%2$d assets)</string>
+    <string name="cloud_preset_action_installed">%1$s · Already saved locally (will overwrite)</string>
+    <string name="cloud_action_download_apply">Download &amp; Apply</string>
     <string name="cloud_batch_done">Downloaded %1$d of %2$d</string>
     <string name="cloud_batch_done_companions">Downloaded %1$d of %2$d (+%3$d assets)</string>
     <string name="cloud_batch_cancelled">Cancelled (%1$d / %2$d completed)</string>

@@ -51,6 +51,7 @@ sealed interface CloudUiEvent {
     data class SingleDownloaded(
         val name: String,
         val companionCount: Int,
+        val applied: Boolean = false,
     ) : CloudUiEvent
 
     data class BatchFinished(
@@ -170,6 +171,8 @@ class CloudPresetsViewModel
         fun downloadSingle(
             item: CloudRepoItem,
             onLocalFilesChanged: () -> Unit,
+            applyAfterDownload: Boolean = false,
+            onApplyPreset: ((Long) -> Unit)? = null,
         ) {
             val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
             if (item.path in _downloadingPaths.value || _batchProgress.value != null) return
@@ -179,10 +182,15 @@ class CloudPresetsViewModel
                     val result = cloudRepository.downloadItem(item, catalog)
                     refreshLocalInventory()
                     onLocalFilesChanged()
+                    val applied = applyAfterDownload && result.savedPresetId != null
+                    if (applied) {
+                        onApplyPreset?.invoke(result.savedPresetId)
+                    }
                     _events.trySend(
                         CloudUiEvent.SingleDownloaded(
                             name = result.itemName,
                             companionCount = result.companionCount,
+                            applied = applied,
                         ),
                     )
                 } catch (e: CancellationException) {

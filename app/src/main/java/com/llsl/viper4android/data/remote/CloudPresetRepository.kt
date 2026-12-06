@@ -66,6 +66,7 @@ sealed interface CloudCatalogFetchResult {
 data class CloudSingleDownloadResult(
     val itemName: String,
     val companionCount: Int,
+    val savedPresetId: Long? = null,
 )
 
 @Immutable
@@ -288,18 +289,20 @@ class CloudPresetRepository
             val roomJson = serializeEffectPrefs(normalizedState).toString()
 
             val existing = viperRepository.getPresetByName(presetName)
-            if (existing != null) {
-                viperRepository.updatePreset(existing.copy(settingsJson = roomJson, updatedAt = now))
-            } else {
-                viperRepository.savePreset(
-                    Preset(
-                        name = presetName,
-                        settingsJson = roomJson,
-                        createdAt = createdAt,
-                        updatedAt = now,
-                    ),
-                )
-            }
+            val savedPresetId =
+                if (existing != null) {
+                    viperRepository.updatePreset(existing.copy(settingsJson = roomJson, updatedAt = now))
+                    existing.id
+                } else {
+                    viperRepository.savePreset(
+                        Preset(
+                            name = presetName,
+                            settingsJson = roomJson,
+                            createdAt = createdAt,
+                            updatedAt = now,
+                        ),
+                    )
+                }
 
             val fileJson =
                 serializeEffectPrefs(
@@ -310,7 +313,11 @@ class CloudPresetRepository
             val presetFile = File(getFilesDir("Preset"), "${sanitizeFileName(presetName)}.json")
             writeTextAtomically(presetFile, fileJson)
 
-            return CloudSingleDownloadResult(itemName = presetName, companionCount = companionCount)
+            return CloudSingleDownloadResult(
+                itemName = presetName,
+                companionCount = companionCount,
+                savedPresetId = savedPresetId,
+            )
         }
 
         private fun findMatchingDdc(

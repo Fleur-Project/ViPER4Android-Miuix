@@ -176,6 +176,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         entry<ViperRoute.CloudPresets>(swipeDismiss = swipeDismissDirection) {
             CloudPresetsScreen(
                 onLocalFilesChanged = viewModel::refreshFileLists,
+                onApplyPreset = viewModel::loadPreset,
                 onBack = ::popRoute,
             )
         }
