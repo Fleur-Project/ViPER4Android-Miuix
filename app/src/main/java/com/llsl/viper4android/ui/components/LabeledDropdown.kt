@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,9 +36,11 @@ import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -124,17 +125,22 @@ fun LabeledDropdown(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
                                 .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
                     ) {
                         DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
                     }
                 } else {
+                    val sheetCardColors =
+                        if (backdrop == null || !isRuntimeShaderSupported()) {
+                            GlassCardDefaults.colors(color = MiuixTheme.colorScheme.secondaryContainer)
+                        } else {
+                            GlassCardDefaults.colors()
+                        }
                     GlassCard(
+                        colors = sheetCardColors,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .navigationBarsPadding()
                                 .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
                     ) {
                         LazyColumn(
