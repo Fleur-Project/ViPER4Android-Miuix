@@ -2,6 +2,8 @@ package com.llsl.viper4android.ui.screens.device
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -13,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
@@ -80,7 +83,11 @@ fun DevicesTabContent(
             }
 
             else -> {
-                itemsIndexed(sorted, key = { _, device -> device.deviceId }) { index, device ->
+                itemsIndexed(
+                    sorted,
+                    key = { _, device -> device.deviceId },
+                    contentType = { _, _ -> "device_row" },
+                ) { index, device ->
                     val isActive = device.deviceId == activeDeviceId
                     GroupedCardRow(
                         isFirst = index == 0,
@@ -230,10 +237,11 @@ fun DeviceDetailScreen(
             }
         },
     ) { paddingValues, scrollModifier ->
+        val layoutDirection = LocalLayoutDirection.current
         val contentPadding =
             PaddingValues(
-                start = UiDimens.Standard,
-                end = UiDimens.Standard,
+                start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
+                end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
                 top = paddingValues.calculateTopPadding() + UiDimens.Large,
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
@@ -247,7 +255,7 @@ fun DeviceDetailScreen(
             if (displayDevice == null) {
                 centeredEmptyItem(R.string.device_no_devices)
             } else {
-                item {
+                item(key = "device_detail_card", contentType = "device_detail_card") {
                     DeviceDetailCard(
                         device = displayDevice,
                         isActive = displayDevice.deviceId == activeDeviceId,
