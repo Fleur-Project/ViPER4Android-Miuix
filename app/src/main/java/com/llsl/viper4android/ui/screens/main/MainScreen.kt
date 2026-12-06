@@ -1,11 +1,9 @@
 package com.llsl.viper4android.ui.screens.main
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,7 +22,6 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.UiDimens
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -36,53 +33,24 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun TunePage(
     viewModel: MainViewModel,
     category: TuneCategory,
-    onCategoryChange: (TuneCategory) -> Unit,
     contentPadding: PaddingValues,
+    onOpenHome: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val tabs =
-        TuneCategory.entries.map { tuneCategory ->
-            stringResource(tuneCategory.labelRes)
-        }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(top = contentPadding.calculateTopPadding()),
-    ) {
-        TabRow(
-            tabs = tabs,
-            selectedTabIndex = category.ordinal,
-            onTabSelected = { index -> onCategoryChange(TuneCategory.entries[index]) },
-            modifier =
-                Modifier.padding(
-                    horizontal = UiDimens.Standard,
-                    vertical = UiDimens.Small,
-                ),
-        )
-        if (!state.masterEnable) {
-            MasterOffBanner(
-                modifier =
-                    Modifier.padding(
-                        horizontal = UiDimens.Standard,
-                        vertical = UiDimens.Tiny,
-                    ),
-            )
-        }
-        EffectList(
-            state = state,
-            viewModel = viewModel,
-            category = category,
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-            onOpenEqEditor = onOpenEqEditor,
-            modifier = modifier.weight(1f),
-            listState = listState,
-        )
-    }
+    EffectList(
+        state = state,
+        viewModel = viewModel,
+        category = category,
+        contentPadding = contentPadding,
+        onOpenHome = onOpenHome,
+        onOpenEqEditor = onOpenEqEditor,
+        modifier = modifier,
+        listState = listState,
+    )
 }
 
 @Composable
@@ -91,6 +59,7 @@ fun EffectList(
     viewModel: MainViewModel,
     category: TuneCategory,
     contentPadding: PaddingValues,
+    onOpenHome: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -136,6 +105,18 @@ fun EffectList(
         verticalArrangement = Arrangement.spacedBy(UiDimens.Tiny),
         modifier = modifier,
     ) {
+        if (!state.masterEnable) {
+            item(key = "master_off_banner") {
+                MasterOffBanner(
+                    onClick = onOpenHome,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = UiDimens.Standard,
+                            vertical = UiDimens.XSmall,
+                        ),
+                )
+            }
+        }
         sections.forEach { section ->
             if (category == TuneCategory.All || section.category == category) {
                 item(key = section.key) {
@@ -147,8 +128,14 @@ fun EffectList(
 }
 
 @Composable
-private fun MasterOffBanner(modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
+private fun MasterOffBanner(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Row(
             modifier =
                 Modifier

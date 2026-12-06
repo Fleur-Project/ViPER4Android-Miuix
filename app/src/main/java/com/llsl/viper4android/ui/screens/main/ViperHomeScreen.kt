@@ -58,7 +58,9 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -241,6 +243,10 @@ fun ViperHomeScreen(
             TAB_SETTINGS -> stringResource(R.string.menu_settings)
             else -> stringResource(R.string.app_name)
         }
+    val tuneCategoryLabels =
+        TuneCategory.entries.map { category ->
+            stringResource(category.labelRes)
+        }
 
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
@@ -293,6 +299,22 @@ fun ViperHomeScreen(
                                 onClick = { showSavePresetInput = true },
                             )
                         }
+                    }
+                },
+                bottomContent = {
+                    if (currentPage == TAB_TUNE) {
+                        GlassScrollableTabRow(
+                            tabs = tuneCategoryLabels,
+                            selectedIndex = tuneCategory.ordinal,
+                            onSelect = { index -> tuneCategory = TuneCategory.entries[index] },
+                            backdrop = contentBackdrop,
+                            surfaceAlpha = if (isContentScrolled) 1f else 0f,
+                            contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                        )
                     }
                 },
             )
@@ -405,13 +427,13 @@ fun ViperHomeScreen(
                     TunePage(
                         viewModel = viewModel,
                         category = tuneCategory,
-                        onCategoryChange = { tuneCategory = it },
                         listState = listStates[page],
                         contentPadding =
                             PaddingValues(
                                 top = paddingValues.calculateTopPadding() + UiDimens.Medium,
                                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
                             ),
+                        onOpenHome = { scrollToTab(TAB_HOME) },
                         onOpenEqEditor = onOpenEqEditor,
                         modifier = pageScrollModifier,
                     )
