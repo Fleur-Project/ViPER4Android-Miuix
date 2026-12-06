@@ -372,13 +372,13 @@ fun ViperSearchOverlay(
 
 /**
  * Resolves [CardColors] for a [top.yukonga.miuix.kmp.glass.GlassCard] inside a
- * [top.yukonga.miuix.kmp.glass.GlassDialog], falling back to `secondaryContainer` when the dialog
- * renders an opaque background without backdrop blur.
+ * [top.yukonga.miuix.kmp.glass.GlassDialog], falling back to `surfaceContainerHigh` when the
+ * dialog renders an opaque background without backdrop blur.
  */
 @Composable
 fun viperGlassDialogCardColors(backdrop: Backdrop? = LocalViperBackdrop.current): CardColors =
     if (backdrop == null || !isRuntimeShaderSupported()) {
-        GlassCardDefaults.colors(color = MiuixTheme.colorScheme.secondaryContainer)
+        GlassCardDefaults.colors(color = MiuixTheme.colorScheme.surfaceContainerHigh)
     } else {
         GlassCardDefaults.colors()
     }

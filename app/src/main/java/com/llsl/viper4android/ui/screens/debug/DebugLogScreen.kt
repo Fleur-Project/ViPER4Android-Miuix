@@ -496,13 +496,13 @@ private fun FilterChipButton(
     val bgColor =
         when {
             !isSelected -> MiuixTheme.colorScheme.surfaceContainer
-            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.secondaryContainer
+            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.secondaryVariant
             else -> accentColor.copy(alpha = 0.14f)
         }
     val textColor =
         when {
             !isSelected -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.onSecondaryContainer
+            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.onSecondaryVariant
             else -> accentColor
         }
 

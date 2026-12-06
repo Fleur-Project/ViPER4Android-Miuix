@@ -6,8 +6,6 @@ import androidx.compose.ui.graphics.Color
 @Immutable
 data class ViperSemanticColors(
     val statusActiveGreen: Color,
-    val masterOnContainer: Color,
-    val masterOnContent: Color,
     val logSourceApp: Color,
     val logSourceDriver: Color,
     val logLevelInfo: Color,
@@ -21,39 +19,35 @@ data class ViperSemanticColors(
     val mdAlertCaution: Color,
 )
 
-// Light tokens meet WCAG AA (>= 4.5:1) against Miuix light surfaces and 12% tinted filter chips.
+// Meet WCAG AA (>= 4.5:1) against Miuix 0.9.5-rc05 light/Monet containers and 14% tinted chips/callouts.
 val LightViperSemanticColors =
     ViperSemanticColors(
-        statusActiveGreen = Color(0xFF146B2E),
-        masterOnContainer = Color(0xFFB8E6C0),
-        masterOnContent = Color(0xFF0A3818),
-        logSourceApp = Color(0xFF146B2E),
-        logSourceDriver = Color(0xFF6F3BC9),
-        logLevelInfo = Color(0xFF0554B5),
-        logLevelWarn = Color(0xFF825400),
-        logLevelDebug = Color(0xFF4A525C),
-        logLevelError = Color(0xFFB61B27),
-        mdAlertNote = Color(0xFF0554B5),
-        mdAlertTip = Color(0xFF146B2E),
-        mdAlertImportant = Color(0xFF6F3BC9),
-        mdAlertWarning = Color(0xFF825400),
-        mdAlertCaution = Color(0xFFB61B27),
+        statusActiveGreen = Color(0xFF105D27),
+        logSourceApp = Color(0xFF105D27),
+        logSourceDriver = Color(0xFF5D2DB2),
+        logLevelInfo = Color(0xFF0449A0),
+        logLevelWarn = Color(0xFF6F4700),
+        logLevelDebug = Color(0xFF434A54),
+        logLevelError = Color(0xFF9F1622),
+        mdAlertNote = Color(0xFF0449A0),
+        mdAlertTip = Color(0xFF105D27),
+        mdAlertImportant = Color(0xFF5D2DB2),
+        mdAlertWarning = Color(0xFF6F4700),
+        mdAlertCaution = Color(0xFF9F1622),
     )
 
 val DarkViperSemanticColors =
     ViperSemanticColors(
         statusActiveGreen = Color(0xFF3FB950),
-        masterOnContainer = Color(0xFF2E5D3A),
-        masterOnContent = Color(0xFFB8E6C0),
         logSourceApp = Color(0xFF3FB950),
         logSourceDriver = Color(0xFFBC8CFF),
         logLevelInfo = Color(0xFF58A6FF),
         logLevelWarn = Color(0xFFD29922),
-        logLevelDebug = Color(0xFF8B949E),
-        logLevelError = Color(0xFFF85149),
+        logLevelDebug = Color(0xFFA0AAB5),
+        logLevelError = Color(0xFFFF7B72),
         mdAlertNote = Color(0xFF58A6FF),
         mdAlertTip = Color(0xFF3FB950),
         mdAlertImportant = Color(0xFFBC8CFF),
         mdAlertWarning = Color(0xFFD29922),
-        mdAlertCaution = Color(0xFFF85149),
+        mdAlertCaution = Color(0xFFFF7B72),
     )

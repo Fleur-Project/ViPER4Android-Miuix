@@ -472,14 +472,14 @@ private fun AboutHeroHeader(
                             scaleX = scale
                             scaleY = scale
                         }.squircleSurface(
-                            color = MiuixTheme.colorScheme.secondaryContainer,
+                            color = MiuixTheme.colorScheme.secondaryVariant,
                             cornerRadius = UiDimens.Large,
                         ).padding(horizontal = UiDimens.Large, vertical = UiDimens.XSmall),
             ) {
                 Text(
                     text = if (versionCode > 0L) "v$versionName ($versionCode)" else "v$versionName",
                     style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSecondaryContainer,
+                    color = MiuixTheme.colorScheme.onSecondaryVariant,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
