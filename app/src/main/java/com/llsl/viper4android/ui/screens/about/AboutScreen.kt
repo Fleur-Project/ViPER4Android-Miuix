@@ -36,13 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +53,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
@@ -83,7 +82,6 @@ import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
-import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -99,11 +97,12 @@ private const val GITHUB_REPO_DISPLAY = "Fleur-Project/ViPER4Android-Miuix"
 private val HeroIconSize = 84.dp
 private val HeroIconCompactSize = 64.dp
 private val HeroIconCorner = 22.dp
+private val HeroIconCompactCorner = 16.dp
 private val SpecGridThreshold = 320.dp
 private val CompactHeroHeightThreshold = 480.dp
 private val AboutMaxContentWidth = 600.dp
 private val StatusDotSize = 8.dp
-private const val HERO_ICON_SCALE = 1.12f
+private const val HERO_FOREGROUND_SCALE = 1.35f
 
 @Composable
 fun AboutScreen(
@@ -403,16 +402,8 @@ private fun AboutHeroHeader(
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
     val iconSize = if (isCompactHeight) HeroIconCompactSize else HeroIconSize
-    val iconPx = with(density) { iconSize.roundToPx() }.coerceAtLeast(1)
-    val launcherBitmap =
-        remember(context, iconPx) {
-            runCatching {
-                ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap(iconPx, iconPx)?.asImageBitmap()
-            }.getOrNull()
-        }
+    val iconCorner = if (isCompactHeight) HeroIconCompactCorner else HeroIconCorner
 
     Column(
         modifier = modifier,
@@ -428,41 +419,27 @@ private fun AboutHeroHeader(
                         val scale = 1f - (iconFade * 0.06f)
                         scaleX = scale
                         scaleY = scale
-                    }.squircleClip(HeroIconCorner),
+                    }.squircleClip(iconCorner),
             contentAlignment = Alignment.Center,
         ) {
-            if (launcherBitmap != null) {
-                Image(
-                    bitmap = launcherBitmap,
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = HERO_ICON_SCALE
-                                scaleY = HERO_ICON_SCALE
-                            },
-                )
-            } else {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .squircleSurface(
-                                color = MiuixTheme.colorScheme.primaryContainer,
-                                cornerRadius = HeroIconCorner,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Symbol(
-                        symbol = MiuixIcons.Symbol.Tune,
-                        contentDescription = null,
-                        weight = SymbolWeights.Medium,
-                        tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(UiDimens.HeroPowerIconSize),
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = HERO_FOREGROUND_SCALE
+                            scaleY = HERO_FOREGROUND_SCALE
+                        },
+            )
         }
 
         Spacer(modifier = Modifier.height(if (isCompactHeight) UiDimens.Medium else UiDimens.Standard))
