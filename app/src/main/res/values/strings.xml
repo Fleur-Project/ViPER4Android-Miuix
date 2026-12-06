@@ -410,4 +410,18 @@
     <string name="ds_device_high_end_headphone_v1">High-End Headphone (v1)</string>
     <string name="ds_device_common_headphone_v1">Common Headphone (v1)</string>
     <string name="ds_device_common_earphone_v1">Common Earphone (v1)</string>
+
+    <!-- About -->
+    <string name="about_summary_version">Version %1$s</string>
+    <string name="about_version_check_subtitle">Tap to check for updates</string>
+    <string name="about_spec_backend">Audio backend</string>
+    <string name="about_backend_aidl">AIDL</string>
+    <string name="about_backend_legacy">Legacy HAL</string>
+    <string name="about_updates_section">Updates</string>
+    <string name="about_check_updates">Check for updates</string>
+    <string name="about_project_section">Project</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_releases">Releases</string>
+    <string name="about_license">License</string>
+    <string name="about_license_value">GPL-3.0</string>
 </resources>
