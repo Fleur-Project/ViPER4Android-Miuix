@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,31 +18,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.net.toUri
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.ui.components.ActionRow
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
-import com.llsl.viper4android.ui.components.IndicatorInfoRow
-import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.showViperSnackbar
-import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.UpdateState
-import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.icon.symbol.Info
 
 @Composable
 fun SettingsUpdateDialogs(
@@ -98,9 +89,10 @@ fun SettingsUpdateDialogs(
             },
             onCancelDownload = onCancelDownload,
             onViewOnGithub = {
-                openReleaseUrlOrCopy(
+                openUrlOrCopy(
                     context = context,
-                    release = release,
+                    url = release.htmlUrl,
+                    clipLabel = release.name,
                     onOpenFailed = {
                         onDismissUpdate()
                         coroutineScope.showViperSnackbar(snackbarHostState, updateOpenLinkFailedStr)
@@ -116,18 +108,35 @@ fun SettingsUpdateDialogs(
     }
 }
 
-private fun openReleaseUrlOrCopy(
+data class AppVersionInfo(
+    val versionName: String,
+    val versionCode: Long,
+)
+
+fun readAppVersionInfo(context: Context): AppVersionInfo =
+    try {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        AppVersionInfo(
+            versionName = info.versionName.orEmpty(),
+            versionCode = info.longVersionCode,
+        )
+    } catch (_: Exception) {
+        AppVersionInfo(versionName = "", versionCode = 0L)
+    }
+
+fun openUrlOrCopy(
     context: Context,
-    release: ReleaseInfo,
+    url: String,
+    clipLabel: String,
     onOpenFailed: () -> Unit,
 ) {
     val launched =
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, release.htmlUrl.toUri()))
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }.isSuccess
     if (!launched) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText(release.name, release.htmlUrl))
+        clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, url))
         onOpenFailed()
     }
 }
@@ -139,30 +148,18 @@ fun SettingsTabContent(
     appFilterMode: String,
     excludedAppsCount: Int,
     includedAppsCount: Int,
-    aidlModeActive: Boolean,
-    debugModeEnabled: Boolean,
-    driverStatus: DriverStatus,
     appVersionName: String,
-    includeRcUpdates: Boolean,
     contentPadding: PaddingValues,
     onAutoStartChanged: (Boolean) -> Unit,
     onGlobalModeChanged: (Boolean) -> Unit,
     onOpenAppFilter: () -> Unit,
     onImportPreset: () -> Unit,
     onImportKernel: () -> Unit,
-    onDebugUnlocked: () -> Unit,
     onImportVdc: () -> Unit,
-    onCheckUpdate: () -> Unit,
-    onIncludeRcUpdatesChanged: (Boolean) -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val snackbarHostState = LocalViperSnackbarHostState.current
-    val tapCount = remember { mutableIntStateOf(0) }
-    val debugModeEnabledStr = stringResource(R.string.debug_mode_enabled)
-    val debugAlreadyEnabledStr = stringResource(R.string.debug_already_enabled)
-
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
@@ -233,56 +230,16 @@ fun SettingsTabContent(
         item(key = "about", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.settings_about_section))
             DialogCard {
-                InfoRow(
-                    label = stringResource(R.string.settings_driver_version),
-                    value = if (driverStatus.installed) driverStatus.versionName else "-",
-                    onClick = {
-                        if (debugModeEnabled) {
-                            coroutineScope.showViperSnackbar(snackbarHostState, debugAlreadyEnabledStr)
+                NavRow(
+                    label = stringResource(R.string.settings_about_section),
+                    subtitle =
+                        if (appVersionName.isNotEmpty()) {
+                            stringResource(R.string.about_summary_version, appVersionName)
                         } else {
-                            tapCount.intValue++
-                            if (tapCount.intValue >= 7) {
-                                tapCount.intValue = 0
-                                onDebugUnlocked()
-                                coroutineScope.showViperSnackbar(snackbarHostState, debugModeEnabledStr)
-                            }
-                        }
-                    },
-                )
-                RowDivider()
-                InfoRow(
-                    label = stringResource(R.string.settings_driver_arch),
-                    value = if (driverStatus.installed) driverStatus.architecture else "-",
-                )
-                if (aidlModeActive) {
-                    RowDivider()
-                    IndicatorInfoRow(
-                        label = stringResource(R.string.settings_aidl_mode),
-                        indicatorColor = ViperThemeTokens.semanticColors.statusActiveGreen,
-                        statusLabel = stringResource(R.string.status_active),
-                    )
-                }
-                RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.settings_include_rc_updates),
-                    subtitle = stringResource(R.string.settings_include_rc_updates_desc),
-                    checked = includeRcUpdates,
-                    onCheckedChange = onIncludeRcUpdatesChanged,
-                )
-                RowDivider()
-                ArrowPreference(
-                    title = stringResource(R.string.settings_app_version),
-                    endActions = {
-                        Text(
-                            text = appVersionName,
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    onClick = onCheckUpdate,
+                            null
+                        },
+                    leadingSymbol = MiuixIcons.Symbol.Info,
+                    onClick = onOpenAbout,
                 )
             }
         }

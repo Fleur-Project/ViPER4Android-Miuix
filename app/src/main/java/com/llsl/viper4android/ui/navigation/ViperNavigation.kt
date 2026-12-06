@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.llsl.viper4android.ui.screens.about.AboutScreen
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
 import com.llsl.viper4android.ui.screens.device.DeviceDetailScreen
 import com.llsl.viper4android.ui.screens.eq.EqEditorScreen
@@ -46,6 +47,9 @@ sealed interface ViperRoute : NavKey {
 
     @Serializable
     data object AppFilter : ViperRoute
+
+    @Serializable
+    data object About : ViperRoute
 
     @Serializable
     data object DebugLog : ViperRoute
@@ -112,6 +116,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onOpenDeviceDetail = { deviceId -> pushRoute(ViperRoute.DeviceDetail(deviceId)) },
                 onOpenPresetDetail = { presetId -> pushRoute(ViperRoute.PresetDetail(presetId)) },
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
+                onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
                 onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
             )
@@ -176,6 +181,32 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onToggleExcluded = viewModel::setAppExcluded,
                 onToggleIncluded = viewModel::setAppIncluded,
                 loadInstalledApps = viewModel::loadInstalledApps,
+                onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.About>(swipeDismiss = swipeDismissDirection) {
+            val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+            val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
+            val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
+            val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
+            val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+
+            AboutScreen(
+                driverStatus = driverStatus,
+                aidlModeActive = aidlMode,
+                debugModeEnabled = debugMode,
+                includeRcUpdates = includeRcUpdates,
+                updateState = updateState,
+                onRefreshDriverStatus = viewModel::queryDriverStatus,
+                onDebugUnlocked = viewModel::enableDebugMode,
+                onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,
+                onCheckUpdate = { viewModel.checkForUpdate() },
+                onDownloadInstallUpdate = { release, onNoApk ->
+                    viewModel.downloadAndInstall(release, onNoApk)
+                },
+                onCancelDownload = viewModel::cancelDownload,
+                onDismissUpdate = viewModel::dismissUpdate,
                 onBack = ::popRoute,
             )
         }

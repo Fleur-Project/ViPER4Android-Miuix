@@ -56,7 +56,7 @@ import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
-import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
+import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -178,6 +178,7 @@ fun ViperHomeScreen(
     onOpenDeviceDetail: (String) -> Unit,
     onOpenPresetDetail: (Long) -> Unit,
     onOpenAppFilter: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenDebugLog: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
 ) {
@@ -207,7 +208,7 @@ fun ViperHomeScreen(
     }
 
     LaunchedEffect(pagerState.settledPage) {
-        if (pagerState.settledPage == TAB_HOME || pagerState.settledPage == TAB_SETTINGS) {
+        if (pagerState.settledPage == TAB_HOME) {
             viewModel.queryDriverStatus()
         }
     }
@@ -216,7 +217,6 @@ fun ViperHomeScreen(
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
     var mountDriverStatusDialog by remember { mutableStateOf(false) }
@@ -233,14 +233,7 @@ fun ViperHomeScreen(
     }
 
     val context = LocalContext.current
-    val appVersionName =
-        remember {
-            try {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
-            } catch (_: Exception) {
-                ""
-            }
-        }
+    val appVersionName = remember(context) { readAppVersionInfo(context).versionName }
 
     val clearAllProgressStr = stringResource(R.string.preset_clear_all_progress)
     val clearedStr = stringResource(R.string.preset_cleared)
@@ -468,16 +461,6 @@ fun ViperHomeScreen(
                 onDismissClearAll = { showClearAllPresetsConfirm = false },
             )
 
-            SettingsUpdateDialogs(
-                appVersionName = appVersionName,
-                updateState = updateState,
-                onDownloadInstallUpdate = { release, onNoApk ->
-                    viewModel.downloadAndInstall(release, onNoApk)
-                },
-                onCancelDownload = viewModel::cancelDownload,
-                onDismissUpdate = viewModel::dismissUpdate,
-            )
-
             PresetSearchOverlay(
                 expanded = presetSearchExpanded,
                 presets = presets.orEmpty(),
@@ -574,12 +557,11 @@ fun ViperHomeScreen(
                 TAB_SETTINGS -> {
                     SettingsPage(
                         viewModel = viewModel,
-                        driverStatus = driverStatus,
-                        debugMode = debugMode,
                         appVersionName = appVersionName,
                         listState = listStates[page],
                         contentPadding = listContentPadding,
                         onOpenAppFilter = onOpenAppFilter,
+                        onOpenAbout = onOpenAbout,
                         modifier = pageScrollModifier,
                     )
                 }
@@ -611,23 +593,20 @@ private fun DevicesPage(
 @Composable
 private fun SettingsPage(
     viewModel: MainViewModel,
-    driverStatus: DriverStatus,
-    debugMode: Boolean,
     appVersionName: String,
     listState: LazyListState,
     contentPadding: PaddingValues,
     onOpenAppFilter: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalViperSnackbarHostState.current
     val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
-    val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
-    val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
 
     val importSuccessStr = stringResource(R.string.import_success)
     val importFailedStr = stringResource(R.string.import_failed)
@@ -677,11 +656,7 @@ private fun SettingsPage(
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
         includedAppsCount = includedApps.size,
-        aidlModeActive = aidlMode,
-        debugModeEnabled = debugMode,
-        driverStatus = driverStatus,
         appVersionName = appVersionName,
-        includeRcUpdates = includeRcUpdates,
         contentPadding = contentPadding,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
@@ -696,10 +671,8 @@ private fun SettingsPage(
                 ),
             )
         },
-        onDebugUnlocked = viewModel::enableDebugMode,
         onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
-        onCheckUpdate = { viewModel.checkForUpdate() },
-        onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,
+        onOpenAbout = onOpenAbout,
         listState = listState,
         modifier = modifier,
     )
