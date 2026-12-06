@@ -129,7 +129,6 @@ fun ViperHomeScreen(
         }
     }
 
-    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
@@ -242,7 +241,6 @@ fun ViperHomeScreen(
             TAB_SETTINGS -> stringResource(R.string.menu_settings)
             else -> stringResource(R.string.app_name)
         }
-    val topBarSubtitle = if (currentPage == TAB_TUNE) activeDeviceName else ""
 
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
@@ -255,7 +253,6 @@ fun ViperHomeScreen(
             GlassTopAppBar(
                 title = topBarTitle,
                 isContentScrolled = isContentScrolled,
-                subtitle = topBarSubtitle,
                 expandable = true,
                 progressiveBlur = contentBackdrop != null,
                 backdrop = contentBackdrop,
