@@ -12,6 +12,7 @@ FORK_TAG_RE = re.compile(
     r"^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)\.(?P<revision>\d+)"
     r"(?:-rc\.(?P<rc>\d+))?$"
 )
+UPSTREAM_TAG_RE = re.compile(r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$")
 REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 UPSTREAM_REPOSITORY_RE = REPOSITORY_RE
 GITHUB_REMOTE_RE = re.compile(
@@ -166,6 +167,27 @@ def resolve_github_repository(explicit: str | None = None) -> str:
             f"Invalid or missing target repository '{candidate}'. Expected owner/repo."
         )
     return candidate
+
+
+def latest_upstream_ancestor(ref: str = "HEAD") -> str:
+    merged_tags = git("tag", "--merged", ref).splitlines()
+    candidates: list[tuple[tuple[int, int, int], str]] = []
+    for tag in merged_tags:
+        match = UPSTREAM_TAG_RE.fullmatch(tag.strip())
+        if match is None:
+            continue
+        version_tuple = (
+            int(match.group("major")),
+            int(match.group("minor")),
+            int(match.group("patch")),
+        )
+        candidates.append((version_tuple, tag.strip()))
+    if not candidates:
+        raise ReleaseError(
+            f"No upstream X.Y.Z base tag is an ancestor of {ref}. "
+            "Fetch upstream tags before releasing."
+        )
+    return max(candidates, key=lambda item: item[0])[1]
 
 
 def require_upstream_tag(target: ReleaseTag) -> None:

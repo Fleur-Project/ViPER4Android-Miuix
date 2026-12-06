@@ -14,9 +14,9 @@ from release_common import (
     ReleaseTag,
     git,
     is_ancestor,
+    latest_upstream_ancestor,
     parse_tag,
     previous_release,
-    require_upstream_tag,
     resolve_github_repository,
 )
 
@@ -24,6 +24,10 @@ TYPE_RE = re.compile(r"^(?P<type>[A-Za-z][A-Za-z0-9]*)(?:\([^)]*\))?!?:\s*")
 BREAKING_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:\([^)]*\))?!:")
 CO_AUTHOR_RE = re.compile(
     r"^Co-authored-by:\s*(.+?)\s*<[^>]*>\s*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+CHERRY_PICK_RE = re.compile(
+    r"^\(cherry picked from commit ([0-9a-f]{7,40})\)$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -66,18 +70,24 @@ def description(subject: str) -> str:
 
 
 def collect_commits(
-    previous: ReleaseTag | None, target_tag: str, upstream_tag: str
+    previous: ReleaseTag | None,
+    target_tag: str,
+    upstream_base: str,
+    previous_upstream: str | None,
 ) -> list[str]:
     if previous is None:
         return git(
-            "rev-list", "--no-merges", "--reverse", f"{upstream_tag}..{target_tag}"
+            "rev-list", "--no-merges", "--reverse", f"{upstream_base}..{target_tag}"
         ).splitlines()
 
     all_commits = git(
         "rev-list", "--no-merges", "--reverse", f"{previous.tag}..{target_tag}"
     ).splitlines()
+    if previous_upstream == upstream_base:
+        return all_commits
+
     upstream_commits = set(
-        git("rev-list", "--no-merges", f"{previous.tag}..{upstream_tag}").splitlines()
+        git("rev-list", "--no-merges", f"{previous.tag}..{upstream_base}").splitlines()
     )
     return [sha for sha in all_commits if sha not in upstream_commits]
 
@@ -114,11 +124,7 @@ def render(
         )
     target_repository = resolve_github_repository(repository)
 
-    require_upstream_tag(target)
-    if not is_ancestor(target.upstream_version, target.tag):
-        raise ReleaseError(
-            f"Upstream tag {target.upstream_version} is not an ancestor of {target.tag}."
-        )
+    upstream_base = latest_upstream_ancestor(target.tag)
 
     previous = previous_release(target, stable_only=not target.is_rc)
     if previous is not None and not is_ancestor(previous.tag, target.tag):
@@ -126,8 +132,11 @@ def render(
             f"Previous fork tag {previous.tag} is not an ancestor of {target.tag}. "
             "Do not rewrite released history; create a new tag instead."
         )
+    previous_upstream = (
+        latest_upstream_ancestor(previous.tag) if previous is not None else None
+    )
 
-    shas = collect_commits(previous, target.tag, target.upstream_version)
+    shas = collect_commits(previous, target.tag, upstream_base, previous_upstream)
 
     grouped: dict[str, list[str]] = {key: [] for key, _ in GROUPS}
     for sha in shas:
@@ -135,27 +144,36 @@ def render(
         key = classify(subject, body)
         authors_text = format_authors(author, body)
         commit_link = f"[{sha[:7]}]({commit_url(target_repository, sha)})"
+        cherry_match = CHERRY_PICK_RE.search(body)
+        if cherry_match is not None:
+            upstream_sha = cherry_match.group(1)
+            upstream_link = (
+                f"[{upstream_sha[:7]}]({commit_url(upstream_repository, upstream_sha)})"
+            )
+            links = f"{commit_link}, upstream {upstream_link}"
+        else:
+            links = commit_link
         entry = (
-            f"- {description(subject)} — {authors_text} ({commit_link})"
+            f"- {description(subject)} — {authors_text} ({links})"
             if authors_text
-            else f"- {description(subject)} ({commit_link})"
+            else f"- {description(subject)} ({links})"
         )
         grouped[key].append(entry)
 
     lines = [f"## ViPER4Android {target.version_name}", ""]
     lines.append(
-        f"Based on upstream [{target.upstream_version}]"
-        f"({upstream_url(upstream_repository, target.upstream_version)})."
+        f"Based on upstream [{upstream_base}]"
+        f"({upstream_url(upstream_repository, upstream_base)})."
     )
 
-    if previous is not None and previous.upstream_version != target.upstream_version:
+    if previous_upstream is not None and previous_upstream != upstream_base:
         lines.append("")
         lines.append(
             f"Upstream synced from "
-            f"[{previous.upstream_version}]"
-            f"({upstream_url(upstream_repository, previous.upstream_version)}) to "
-            f"[{target.upstream_version}]"
-            f"({upstream_url(upstream_repository, target.upstream_version)})."
+            f"[{previous_upstream}]"
+            f"({upstream_url(upstream_repository, previous_upstream)}) to "
+            f"[{upstream_base}]"
+            f"({upstream_url(upstream_repository, upstream_base)})."
         )
 
     lines.append("")

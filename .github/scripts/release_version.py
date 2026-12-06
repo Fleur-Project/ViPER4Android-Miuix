@@ -13,9 +13,9 @@ from release_common import (
     all_fork_tags,
     git,
     is_ancestor,
+    latest_upstream_ancestor,
     parse_tag,
     previous_release,
-    require_upstream_tag,
 )
 
 
@@ -39,21 +39,15 @@ def print_summary(release: ReleaseTag) -> None:
     )
 
 
-def check_release(tag: str) -> ReleaseTag:
+def check_release(tag: str) -> tuple[ReleaseTag, str]:
     target = parse_tag(tag)
-    require_upstream_tag(target)
+    upstream_base = latest_upstream_ancestor("HEAD")
 
     tag_commit = git("rev-parse", "--verify", f"refs/tags/{target.tag}^{{commit}}")
     head_commit = git("rev-parse", "HEAD")
     if tag_commit != head_commit:
         raise ReleaseError(
             f"Tag {target.tag} points at {tag_commit[:12]}, but HEAD is {head_commit[:12]}."
-        )
-
-    if not is_ancestor(target.upstream_version, "HEAD"):
-        raise ReleaseError(
-            f"Upstream tag {target.upstream_version} is not an ancestor of HEAD. "
-            "The changelog cannot compare against the upstream base."
         )
 
     existing = [release for release in all_fork_tags() if release.tag != target.tag]
@@ -82,7 +76,7 @@ def check_release(tag: str) -> ReleaseTag:
             "Do not rewrite released history; create a new tag instead."
         )
 
-    return target
+    return target, upstream_base
 
 
 def main() -> int:
@@ -113,10 +107,10 @@ def main() -> int:
             else:
                 print_summary(release)
         else:
-            release = check_release(args.tag)
+            release, upstream_base = check_release(args.tag)
             print(
                 f"OK: {release.tag} -> versionName={release.version_name}, "
-                f"versionCode={release.version_code}"
+                f"versionCode={release.version_code}, upstreamBase={upstream_base}"
             )
         return 0
     except ReleaseError as error:
