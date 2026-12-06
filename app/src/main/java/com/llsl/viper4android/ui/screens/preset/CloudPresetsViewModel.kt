@@ -9,6 +9,7 @@ import com.llsl.viper4android.data.remote.CloudIndexCatalog
 import com.llsl.viper4android.data.remote.CloudPresetPreview
 import com.llsl.viper4android.data.remote.CloudPresetRepository
 import com.llsl.viper4android.data.remote.CloudRepoItem
+import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.data.repository.ViperRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -45,6 +46,7 @@ data class CloudBatchProgress(
     val completed: Int,
     val total: Int,
     val currentName: String,
+    val isCancelling: Boolean = false,
 )
 
 sealed interface CloudPresetPreviewUiState {
@@ -135,9 +137,11 @@ class CloudPresetsViewModel
         private var loadCatalogJob: Job? = null
         private var batchJob: Job? = null
         private var previewJob: Job? = null
+        @Volatile
+        private var batchCancelRequested = false
 
         init {
-            refreshLocalInventory()
+            viewModelScope.launch { reloadLocalInventory() }
             loadCatalog(forceRefresh = false)
         }
 
@@ -201,6 +205,11 @@ class CloudPresetsViewModel
             }
         }
 
+        fun clearSelectedPaths() {
+            if (_batchProgress.value != null) return
+            _selectedPaths.value = emptySet()
+        }
+
         fun clearSelection() {
             if (_batchProgress.value != null) return
             resetSelectionState()
@@ -246,7 +255,7 @@ class CloudPresetsViewModel
                 _downloadingPaths.update { it + item.path }
                 try {
                     val result = cloudRepository.downloadItem(item, catalog)
-                    refreshLocalInventory()
+                    reloadLocalInventory()
                     onLocalFilesChanged()
                     val savedId = result.savedPresetId
                     val applied = applyAfterDownload && savedId != null
@@ -281,41 +290,75 @@ class CloudPresetsViewModel
         fun downloadSelected(onLocalFilesChanged: () -> Unit) {
             val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
             val selected = _selectedPaths.value
-            if (selected.isEmpty() || _batchProgress.value != null) return
+            if (selected.isEmpty() || _batchProgress.value != null || _downloadingPaths.value.isNotEmpty()) return
 
-            val lookup =
-                buildMap<String, CloudRepoItem>(
-                    catalog.presets.size + catalog.ddcs.size + catalog.kernels.size,
-                ) {
-                    catalog.presets.forEach { put(it.path, it) }
-                    catalog.ddcs.forEach { put(it.path, it) }
-                    catalog.kernels.forEach { put(it.path, it) }
-                }
-            val items = selected.mapNotNull { lookup[it] }
-            if (items.isEmpty()) return
-
+            batchCancelRequested = false
+            _batchProgress.value = CloudBatchProgress(completed = 0, total = selected.size, currentName = "")
             batchJob?.cancel()
             batchJob =
                 viewModelScope.launch {
-                    val total = items.size
+                    var total = selected.size
                     var completed = 0
                     try {
-                        val summary =
-                            cloudRepository.downloadBatch(items, catalog) { done, count, currentName ->
-                                completed = done
-                                _batchProgress.value = CloudBatchProgress(done, count, currentName)
+                        val items =
+                            withContext(Dispatchers.Default) {
+                                val lookup =
+                                    buildMap<String, CloudRepoItem>(
+                                        catalog.presets.size + catalog.ddcs.size + catalog.kernels.size,
+                                    ) {
+                                        catalog.presets.forEach { put(it.path, it) }
+                                        catalog.ddcs.forEach { put(it.path, it) }
+                                        catalog.kernels.forEach { put(it.path, it) }
+                                    }
+                                selected.mapNotNull { lookup[it] }
                             }
-                        refreshLocalInventory()
+                        if (items.isEmpty()) return@launch
+                        total = items.size
+                        _batchProgress.value = CloudBatchProgress(completed = 0, total = total, currentName = items.first().displayName)
+
+                        val summary =
+                            cloudRepository.downloadBatch(
+                                items = items,
+                                catalog = catalog,
+                                onActiveItemChanged = { activePath ->
+                                    _downloadingPaths.value = if (activePath != null) setOf(activePath) else emptySet()
+                                },
+                                onItemSucceeded = { downloaded ->
+                                    when (downloaded.kind) {
+                                        CloudResourceKind.DDC -> _installedDdcNames.update { it + downloaded.displayName }
+                                        CloudResourceKind.KERNEL -> _installedKernelNames.update { it + downloaded.fileName }
+                                        CloudResourceKind.PRESET -> Unit
+                                    }
+                                },
+                            ) { done, count, currentName ->
+                                completed = done
+                                _batchProgress.value =
+                                    CloudBatchProgress(
+                                        completed = done,
+                                        total = count,
+                                        currentName = currentName,
+                                        isCancelling = batchCancelRequested,
+                                    )
+                            }
+                        reloadLocalInventory()
                         if (summary.succeededCount > 0 || summary.companionCount > 0) {
                             onLocalFilesChanged()
                         }
-                        resetSelectionState()
+                        if (summary.failedCount > 0) {
+                            _selectedPaths.value = summary.failedPaths
+                            _isSelectionMode.value = true
+                        } else {
+                            resetSelectionState()
+                        }
                         _events.trySend(CloudUiEvent.BatchFinished(summary))
-                    } catch (_: CancellationException) {
-                        refreshLocalInventory()
+                    } catch (e: CancellationException) {
+                        if (!batchCancelRequested) throw e
+                        reloadLocalInventory()
                         if (completed > 0) onLocalFilesChanged()
                         _events.trySend(CloudUiEvent.BatchCancelled(completed, total))
                     } finally {
+                        batchCancelRequested = false
+                        _downloadingPaths.value = emptySet()
                         _batchProgress.value = null
                         batchJob = null
                     }
@@ -323,17 +366,18 @@ class CloudPresetsViewModel
         }
 
         fun cancelBatchDownload() {
+            if (_batchProgress.value == null || batchCancelRequested) return
+            batchCancelRequested = true
+            _batchProgress.update { it?.copy(isCancelling = true) }
             batchJob?.cancel()
         }
 
-        private fun refreshLocalInventory() {
-            viewModelScope.launch(Dispatchers.IO) {
-                val ddcs = cloudRepository.getInstalledDdcNames()
-                val kernels = cloudRepository.getInstalledKernelNames()
-                withContext(Dispatchers.Main) {
-                    _installedDdcNames.value = ddcs
-                    _installedKernelNames.value = kernels
+        private suspend fun reloadLocalInventory() {
+            val (ddcs, kernels) =
+                withContext(Dispatchers.IO) {
+                    cloudRepository.getInstalledDdcNames() to cloudRepository.getInstalledKernelNames()
                 }
-            }
+            _installedDdcNames.value = ddcs
+            _installedKernelNames.value = kernels
         }
     }
