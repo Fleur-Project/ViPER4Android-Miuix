@@ -31,10 +31,10 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
+import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -316,7 +316,7 @@ private fun PresetDetailCard(
                 onClick = onLoad,
             )
             IconActionItem(
-                symbol = MiuixIcons.Symbol.AccountsSync,
+                symbol = MiuixIcons.Symbol.Save,
                 label = stringResource(R.string.action_update),
                 onClick = onUpdate,
             )

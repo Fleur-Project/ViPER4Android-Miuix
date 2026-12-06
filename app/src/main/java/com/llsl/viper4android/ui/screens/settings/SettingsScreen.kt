@@ -33,7 +33,7 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -167,21 +167,21 @@ fun SettingsTabContent(
                     label = stringResource(R.string.settings_import_preset),
                     subtitle = stringResource(R.string.settings_import_preset_desc),
                     onClick = onImportPreset,
-                    symbol = MiuixIcons.Symbol.Download,
+                    symbol = MiuixIcons.Symbol.Import,
                 )
                 RowDivider()
                 ActionRow(
                     label = stringResource(R.string.settings_import_kernel),
                     subtitle = stringResource(R.string.settings_import_kernel_desc),
                     onClick = onImportKernel,
-                    symbol = MiuixIcons.Symbol.Download,
+                    symbol = MiuixIcons.Symbol.Import,
                 )
                 RowDivider()
                 ActionRow(
                     label = stringResource(R.string.settings_import_vdc),
                     subtitle = stringResource(R.string.settings_import_vdc_desc),
                     onClick = onImportVdc,
-                    symbol = MiuixIcons.Symbol.Download,
+                    symbol = MiuixIcons.Symbol.Import,
                 )
             }
         }
