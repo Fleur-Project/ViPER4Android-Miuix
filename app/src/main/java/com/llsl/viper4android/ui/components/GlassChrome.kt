@@ -39,10 +39,15 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -75,6 +80,22 @@ val LocalViperBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /** Scrollable body-only backdrop sampled by top/bottom glass chrome without self-sampling. */
 val LocalViperContentBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/** Scaffold-hosted snackbar state for transient in-page operation feedback. */
+val LocalViperSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
+
+/** Dismisses any visible snackbar before displaying [message] so rapid triggers never queue duplicates. */
+fun CoroutineScope.showViperSnackbar(
+    hostState: SnackbarHostState?,
+    message: String,
+    duration: SnackbarDuration = SnackbarDuration.Short,
+) {
+    if (hostState == null) return
+    launch {
+        hostState.newestSnackbarData()?.dismiss()
+        hostState.showSnackbar(message = message, duration = duration)
+    }
+}
 
 /** Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null below API 33. */
 @Composable
@@ -126,10 +147,12 @@ fun ViperLayeredScaffold(
 ) {
     val contentBackdrop = rememberViperBackdrop()
     val overlayBackdrop = rememberViperBackdrop()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     CompositionLocalProvider(
         LocalViperBackdrop provides overlayBackdrop,
         LocalViperContentBackdrop provides contentBackdrop,
+        LocalViperSnackbarHostState provides snackbarHostState,
     ) {
         Scaffold(
             modifier = modifier.fillMaxSize(),
@@ -146,6 +169,7 @@ fun ViperLayeredScaffold(
                     bottomBar = { bottomBar(contentBackdrop) },
                     floatingActionButton = { floatingActionButton(contentBackdrop) },
                     floatingActionButtonPosition = floatingActionButtonPosition,
+                    snackbarHost = { SnackbarHost(state = snackbarHostState) },
                     popupHost = {},
                 ) { paddingValues ->
                     Box(
