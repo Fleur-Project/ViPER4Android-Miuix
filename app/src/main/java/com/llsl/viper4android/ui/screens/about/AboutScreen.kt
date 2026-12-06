@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,9 +97,13 @@ private const val GITHUB_RELEASES_URL = "$GITHUB_SOURCE_URL/releases"
 private const val GITHUB_REPO_DISPLAY = "Fleur-Project/ViPER4Android-Miuix"
 
 private val HeroIconSize = 84.dp
+private val HeroIconCompactSize = 64.dp
 private val HeroIconCorner = 22.dp
 private val SpecGridThreshold = 320.dp
+private val CompactHeroHeightThreshold = 480.dp
+private val AboutMaxContentWidth = 600.dp
 private val StatusDotSize = 8.dp
+private const val HERO_ICON_SCALE = 1.12f
 
 @Composable
 fun AboutScreen(
@@ -138,14 +144,17 @@ fun AboutScreen(
         }
     }
 
-    val showTopBarTitle by remember { derivedStateOf { scrollProgress >= 0.45f } }
+    val showTopBarTitle by remember { derivedStateOf { scrollProgress >= 0.55f } }
     val topBarTitleAlpha by animateFloatAsState(
         targetValue = if (showTopBarTitle) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "aboutTopBarTitleAlpha",
     )
     val isContentScrolled by remember {
-        derivedStateOf { scrollProgress >= 0.9f || listState.canScrollBackward }
+        derivedStateOf { scrollProgress >= 0.35f }
+    }
+    val hideHeroSemantics by remember {
+        derivedStateOf { scrollProgress >= 0.55f }
     }
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
@@ -175,7 +184,7 @@ fun AboutScreen(
                 backdrop = contentBackdrop,
                 scrollBehavior = scrollBehavior,
                 titleAlpha = { topBarTitleAlpha },
-                backgroundAlpha = { scrollProgress },
+                backgroundAlpha = { ((scrollProgress - 0.25f) / 0.30f).coerceIn(0f, 1f) },
                 navigationIcon = { MiuixBackButton(onClick = onBack) },
             )
         },
@@ -222,152 +231,164 @@ fun AboutScreen(
             scrollProgress = { scrollProgress },
             modifier = Modifier.fillMaxSize(),
         ) {
-            Layout(
-                modifier = Modifier.fillMaxSize(),
-                content = {
-                    AboutHeroHeader(
-                        versionName = versionInfo.versionName,
-                        versionCode = versionInfo.versionCode,
-                        scrollProgress = { scrollProgress },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    start = horizontalStart,
-                                    end = horizontalEnd,
-                                    top = topPadding + UiDimens.IconLarge,
-                                    bottom = UiDimens.Large,
-                                ),
-                    )
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isCompactHeight = maxHeight < CompactHeroHeightThreshold
+                val constrainedCardModifier = Modifier.widthIn(max = AboutMaxContentWidth)
 
-                    LazyColumn(
-                        state = listState,
-                        contentPadding =
-                            PaddingValues(
-                                start = horizontalStart,
-                                end = horizontalEnd,
-                                top = topPadding,
-                                bottom = bottomPadding,
-                            ),
-                        overscrollEffect = null,
-                        modifier = Modifier.viperPageScroll(scrollBehavior),
-                    ) {
-                        item(key = "hero_spacer", contentType = "spacer") {
-                            Spacer(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .layout { measurable, constraints ->
-                                            val totalHeight = (heroHeightPx.intValue - topPaddingPx + spacerExtraPx).coerceAtLeast(0)
-                                            val placeable =
-                                                measurable.measure(
-                                                    constraints.copy(minHeight = totalHeight, maxHeight = totalHeight),
-                                                )
-                                            layout(placeable.width, placeable.height) {
-                                                placeable.place(0, 0)
-                                            }
-                                        },
-                            )
-                        }
-
-                        item(key = "version_banner", contentType = "version_card") {
-                            AboutVersionBannerCard(
+                Layout(
+                    modifier = Modifier.fillMaxSize(),
+                    content = {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AboutHeroHeader(
                                 versionName = versionInfo.versionName,
                                 versionCode = versionInfo.versionCode,
-                                onClick = onCheckUpdate,
-                                modifier = Modifier.padding(bottom = UiDimens.Large),
+                                isCompactHeight = isCompactHeight,
+                                scrollProgress = { scrollProgress },
+                                modifier =
+                                    constrainedCardModifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = horizontalStart,
+                                            end = horizontalEnd,
+                                            top = topPadding + if (isCompactHeight) UiDimens.Large else UiDimens.IconLarge,
+                                            bottom = if (isCompactHeight) UiDimens.Medium else UiDimens.Large,
+                                        ).then(if (hideHeroSemantics) Modifier.clearAndSetSemantics { } else Modifier),
                             )
                         }
 
-                        item(key = "spec_grid", contentType = "spec_grid") {
-                            AudioSpecGrid(
-                                driverStatus = driverStatus,
-                                aidlModeActive = aidlModeActive,
-                                onDriverVersionClick = {
-                                    if (debugModeEnabled) {
-                                        coroutineScope.showViperSnackbar(snackbarHostState, debugAlreadyEnabledStr)
-                                    } else {
-                                        debugTapCount++
-                                        if (debugTapCount >= 7) {
-                                            debugTapCount = 0
-                                            onDebugUnlocked()
-                                            coroutineScope.showViperSnackbar(snackbarHostState, debugEnabledStr)
-                                        }
-                                    }
-                                },
-                                onDriverStatusClick = {
-                                    mountDriverStatusDialog = true
-                                    showDriverStatusDialog = true
-                                },
-                                modifier = Modifier.padding(bottom = UiDimens.Large),
-                            )
-                        }
-
-                        item(key = "updates_title", contentType = "section_title") {
-                            DialogSectionLabel(
-                                label = stringResource(R.string.about_updates_section),
-                                modifier = Modifier,
-                            )
-                        }
-                        item(key = "updates_card", contentType = "section_card") {
-                            DialogCard(modifier = Modifier.padding(bottom = UiDimens.Large)) {
-                                ToggleRow(
-                                    label = stringResource(R.string.settings_include_rc_updates),
-                                    subtitle = stringResource(R.string.settings_include_rc_updates_desc),
-                                    checked = includeRcUpdates,
-                                    onCheckedChange = onIncludeRcUpdatesChanged,
+                        LazyColumn(
+                            state = listState,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            contentPadding =
+                                PaddingValues(
+                                    start = horizontalStart,
+                                    end = horizontalEnd,
+                                    top = topPadding,
+                                    bottom = bottomPadding,
+                                ),
+                            overscrollEffect = null,
+                            modifier = Modifier.viperPageScroll(scrollBehavior),
+                        ) {
+                            item(key = "hero_spacer", contentType = "spacer") {
+                                Spacer(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .layout { measurable, constraints ->
+                                                val totalHeight = (heroHeightPx.intValue - topPaddingPx + spacerExtraPx).coerceAtLeast(0)
+                                                val placeable =
+                                                    measurable.measure(
+                                                        constraints.copy(minHeight = totalHeight, maxHeight = totalHeight),
+                                                    )
+                                                layout(placeable.width, placeable.height) {
+                                                    placeable.place(0, 0)
+                                                }
+                                            },
                                 )
                             }
-                        }
 
-                        item(key = "project_title", contentType = "section_title") {
-                            DialogSectionLabel(
-                                label = stringResource(R.string.about_project_section),
-                                modifier = Modifier,
-                            )
-                        }
-                        item(key = "project_card", contentType = "section_card") {
-                            DialogCard {
-                                NavRow(
-                                    label = sourceLabel,
-                                    subtitle = GITHUB_REPO_DISPLAY,
-                                    onClick = {
-                                        openUrlOrCopy(context, GITHUB_SOURCE_URL, sourceLabel) {
-                                            coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
-                                        }
-                                    },
-                                )
-                                RowDivider()
-                                NavRow(
-                                    label = releasesLabel,
-                                    subtitle = stringResource(R.string.update_view_on_github),
-                                    onClick = {
-                                        openUrlOrCopy(context, GITHUB_RELEASES_URL, releasesLabel) {
-                                            coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
-                                        }
-                                    },
-                                )
-                                RowDivider()
-                                InfoRow(
-                                    label = stringResource(R.string.about_license),
-                                    value = stringResource(R.string.about_license_value),
+                            item(key = "version_banner", contentType = "version_card") {
+                                AboutVersionBannerCard(
+                                    versionName = versionInfo.versionName,
+                                    versionCode = versionInfo.versionCode,
+                                    onClick = onCheckUpdate,
+                                    modifier = constrainedCardModifier.padding(bottom = UiDimens.Large),
                                 )
                             }
+
+                            item(key = "spec_grid", contentType = "spec_grid") {
+                                AudioSpecGrid(
+                                    driverStatus = driverStatus,
+                                    aidlModeActive = aidlModeActive,
+                                    onDriverVersionClick = {
+                                        if (debugModeEnabled) {
+                                            coroutineScope.showViperSnackbar(snackbarHostState, debugAlreadyEnabledStr)
+                                        } else {
+                                            debugTapCount++
+                                            if (debugTapCount >= 7) {
+                                                debugTapCount = 0
+                                                onDebugUnlocked()
+                                                coroutineScope.showViperSnackbar(snackbarHostState, debugEnabledStr)
+                                            }
+                                        }
+                                    },
+                                    onDriverStatusClick = {
+                                        mountDriverStatusDialog = true
+                                        showDriverStatusDialog = true
+                                    },
+                                    modifier = constrainedCardModifier.padding(bottom = UiDimens.Large),
+                                )
+                            }
+
+                            item(key = "updates_title", contentType = "section_title") {
+                                DialogSectionLabel(
+                                    label = stringResource(R.string.about_updates_section),
+                                    modifier = constrainedCardModifier.fillMaxWidth(),
+                                )
+                            }
+                            item(key = "updates_card", contentType = "section_card") {
+                                DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
+                                    ToggleRow(
+                                        label = stringResource(R.string.settings_include_rc_updates),
+                                        subtitle = stringResource(R.string.settings_include_rc_updates_desc),
+                                        checked = includeRcUpdates,
+                                        onCheckedChange = onIncludeRcUpdatesChanged,
+                                    )
+                                }
+                            }
+
+                            item(key = "project_title", contentType = "section_title") {
+                                DialogSectionLabel(
+                                    label = stringResource(R.string.about_project_section),
+                                    modifier = constrainedCardModifier.fillMaxWidth(),
+                                )
+                            }
+                            item(key = "project_card", contentType = "section_card") {
+                                DialogCard(modifier = constrainedCardModifier) {
+                                    NavRow(
+                                        label = sourceLabel,
+                                        subtitle = GITHUB_REPO_DISPLAY,
+                                        onClick = {
+                                            openUrlOrCopy(context, GITHUB_SOURCE_URL, sourceLabel) {
+                                                coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
+                                            }
+                                        },
+                                    )
+                                    RowDivider()
+                                    NavRow(
+                                        label = releasesLabel,
+                                        subtitle = stringResource(R.string.update_view_on_github),
+                                        onClick = {
+                                            openUrlOrCopy(context, GITHUB_RELEASES_URL, releasesLabel) {
+                                                coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
+                                            }
+                                        },
+                                    )
+                                    RowDivider()
+                                    InfoRow(
+                                        label = stringResource(R.string.about_license),
+                                        value = stringResource(R.string.about_license_value),
+                                    )
+                                }
+                            }
                         }
+                    },
+                ) { measurables, constraints ->
+                    val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
+                    val heroPlaceable = measurables[0].measure(relaxed)
+                    if (heroHeightPx.intValue != heroPlaceable.height) {
+                        heroHeightPx.intValue = heroPlaceable.height
                     }
-                },
-            ) { measurables, constraints ->
-                val relaxed = constraints.copy(minWidth = 0, minHeight = 0)
-                val heroPlaceable = measurables[0].measure(relaxed)
-                if (heroHeightPx.intValue != heroPlaceable.height) {
-                    heroHeightPx.intValue = heroPlaceable.height
-                }
-                val listPlaceable = measurables[1].measure(relaxed)
-                val width = constraints.constrainWidth(maxOf(heroPlaceable.width, listPlaceable.width))
-                val height = constraints.constrainHeight(maxOf(heroPlaceable.height, listPlaceable.height))
-                layout(width, height) {
-                    heroPlaceable.placeRelative(0, 0)
-                    listPlaceable.placeRelative(0, 0)
+                    val listPlaceable = measurables[1].measure(relaxed)
+                    val width = constraints.constrainWidth(maxOf(heroPlaceable.width, listPlaceable.width))
+                    val height = constraints.constrainHeight(maxOf(heroPlaceable.height, listPlaceable.height))
+                    layout(width, height) {
+                        heroPlaceable.placeRelative(0, 0)
+                        listPlaceable.placeRelative(0, 0)
+                    }
                 }
             }
         }
@@ -378,12 +399,14 @@ fun AboutScreen(
 private fun AboutHeroHeader(
     versionName: String,
     versionCode: Long,
+    isCompactHeight: Boolean,
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val iconPx = with(density) { HeroIconSize.roundToPx() }.coerceAtLeast(1)
+    val iconSize = if (isCompactHeight) HeroIconCompactSize else HeroIconSize
+    val iconPx = with(density) { iconSize.roundToPx() }.coerceAtLeast(1)
     val launcherBitmap =
         remember(context, iconPx) {
             runCatching {
@@ -398,7 +421,7 @@ private fun AboutHeroHeader(
         Box(
             modifier =
                 Modifier
-                    .size(HeroIconSize)
+                    .size(iconSize)
                     .graphicsLayer {
                         val iconFade = ((scrollProgress() - 0.30f) / 0.25f).coerceIn(0f, 1f)
                         alpha = 1f - iconFade
@@ -412,7 +435,13 @@ private fun AboutHeroHeader(
                 Image(
                     bitmap = launcherBitmap,
                     contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = HERO_ICON_SCALE
+                                scaleY = HERO_ICON_SCALE
+                            },
                 )
             } else {
                 Box(
@@ -436,7 +465,7 @@ private fun AboutHeroHeader(
             }
         }
 
-        Spacer(modifier = Modifier.height(UiDimens.Standard))
+        Spacer(modifier = Modifier.height(if (isCompactHeight) UiDimens.Medium else UiDimens.Standard))
 
         Text(
             text = stringResource(R.string.app_name),
@@ -474,7 +503,9 @@ private fun AboutHeroHeader(
                     text = if (versionCode > 0L) "v$versionName ($versionCode)" else "v$versionName",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
