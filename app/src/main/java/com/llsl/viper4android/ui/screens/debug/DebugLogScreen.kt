@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -35,6 +37,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -80,8 +83,11 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
@@ -90,7 +96,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -106,13 +112,13 @@ private enum class LogLevelFilter { ALL, INFO, DEBUG, WARN, ERROR }
 
 private enum class DebugDialog { EXPORT, CLEAR, DISABLE }
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun DebugLogScreen(
     onDisableDebug: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val snackbarHostState = LocalViperSnackbarHostState.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
     val state = remember { DebugLogState() }
@@ -121,9 +127,8 @@ fun DebugLogScreen(
     var sourceFilter by rememberSaveable { mutableStateOf(LogSourceFilter.ALL) }
     var levelFilter by rememberSaveable { mutableStateOf(LogLevelFilter.ALL) }
     val searchState = rememberTextFieldState()
-    val searchQuery = searchState.text.toString()
     var activeDialog by remember { mutableStateOf<DebugDialog?>(null) }
-    var mountedDialog by remember { mutableStateOf<DebugDialog?>(null) }
+    var mountedDialogs by remember { mutableStateOf(emptySet<DebugDialog>()) }
     var exportTimestamp by remember { mutableStateOf("") }
     val semanticColors = ViperThemeTokens.semanticColors
     val clearedStr = stringResource(R.string.debug_cleared)
@@ -131,11 +136,14 @@ fun DebugLogScreen(
     val logCopyClipLabel = stringResource(R.string.debug_log_copy_label)
 
     fun openDialog(dialog: DebugDialog) {
-        mountedDialog = dialog
+        mountedDialogs = mountedDialogs + dialog
         activeDialog = dialog
     }
 
-    fun copyLogEntry(rawText: String) {
+    fun copyLogEntry(
+        rawText: String,
+        snackbarHostState: SnackbarHostState?,
+    ) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(logCopyClipLabel, rawText))
         scope.showViperSnackbar(snackbarHostState, logCopiedStr)
@@ -241,211 +249,235 @@ fun DebugLogScreen(
             }
         },
         dialogs = {
-            when (mountedDialog) {
-                DebugDialog.EXPORT -> {
-                    ConfirmDialog(
-                        title = stringResource(R.string.debug_export_title),
-                        body =
-                            stringResource(
-                                R.string.debug_export_confirm,
-                                "$exportTimestamp.app.log",
-                                "$exportTimestamp.driver.log",
-                            ),
-                        confirmLabel = stringResource(R.string.debug_export_action),
-                        onConfirm = {
-                            val entriesSnapshot = state.visibleEntries.toList()
-                            val appContext = context.applicationContext
-                            val timestamp = exportTimestamp
-                            activeDialog = null
-                            scope.launch {
-                                val exportedDir =
-                                    withContext(Dispatchers.IO) {
-                                        exportLogs(appContext, entriesSnapshot, timestamp)
-                                    }
-                                scope.showViperSnackbar(
-                                    hostState = snackbarHostState,
-                                    message =
-                                        if (exportedDir != null) {
-                                            appContext.getString(R.string.debug_export_done, exportedDir)
-                                        } else {
-                                            appContext.getString(R.string.debug_export_failed)
-                                        },
-                                    duration = if (exportedDir != null) SnackbarDuration.Long else SnackbarDuration.Short,
-                                )
-                            }
-                        },
-                        onDismiss = { activeDialog = null },
-                        show = activeDialog == DebugDialog.EXPORT,
-                        onDismissFinished = {
-                            if (activeDialog == null) mountedDialog = null
-                        },
-                    )
-                }
-
-                DebugDialog.CLEAR -> {
-                    ConfirmDialog(
-                        title = stringResource(R.string.debug_clear_title),
-                        body = stringResource(R.string.debug_clear_confirm),
-                        confirmLabel = stringResource(R.string.action_clear),
-                        destructive = true,
-                        onConfirm = {
-                            state.clear()
-                            activeDialog = null
-                            scope.showViperSnackbar(snackbarHostState, clearedStr)
-                        },
-                        onDismiss = { activeDialog = null },
-                        show = activeDialog == DebugDialog.CLEAR,
-                        onDismissFinished = {
-                            if (activeDialog == null) mountedDialog = null
-                        },
-                    )
-                }
-
-                DebugDialog.DISABLE -> {
-                    ConfirmDialog(
-                        title = stringResource(R.string.debug_disable_confirm_title),
-                        body = stringResource(R.string.debug_disable_confirm_body),
-                        confirmLabel = stringResource(R.string.debug_disable_debug),
-                        destructive = true,
-                        onConfirm = {
-                            activeDialog = null
-                            onDisableDebug()
-                        },
-                        onDismiss = { activeDialog = null },
-                        show = activeDialog == DebugDialog.DISABLE,
-                        onDismissFinished = {
-                            if (activeDialog == null) mountedDialog = null
-                        },
-                    )
-                }
-
-                null -> Unit
+            val snackbarHostState = LocalViperSnackbarHostState.current
+            if (DebugDialog.EXPORT in mountedDialogs) {
+                ConfirmDialog(
+                    title = stringResource(R.string.debug_export_title),
+                    body =
+                        stringResource(
+                            R.string.debug_export_confirm,
+                            "$exportTimestamp.app.log",
+                            "$exportTimestamp.driver.log",
+                        ),
+                    confirmLabel = stringResource(R.string.debug_export_action),
+                    onConfirm = {
+                        val entriesSnapshot = state.visibleEntries.toList()
+                        val appContext = context.applicationContext
+                        val timestamp = exportTimestamp
+                        if (activeDialog == DebugDialog.EXPORT) activeDialog = null
+                        scope.launch {
+                            val exportedDir =
+                                withContext(Dispatchers.IO) {
+                                    exportLogs(appContext, entriesSnapshot, timestamp)
+                                }
+                            scope.showViperSnackbar(
+                                hostState = snackbarHostState,
+                                message =
+                                    if (exportedDir != null) {
+                                        appContext.getString(R.string.debug_export_done, exportedDir)
+                                    } else {
+                                        appContext.getString(R.string.debug_export_failed)
+                                    },
+                                duration = if (exportedDir != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                            )
+                        }
+                    },
+                    onDismiss = { if (activeDialog == DebugDialog.EXPORT) activeDialog = null },
+                    show = activeDialog == DebugDialog.EXPORT,
+                    onDismissFinished = {
+                        if (activeDialog != DebugDialog.EXPORT) mountedDialogs = mountedDialogs - DebugDialog.EXPORT
+                    },
+                )
+            }
+            if (DebugDialog.CLEAR in mountedDialogs) {
+                ConfirmDialog(
+                    title = stringResource(R.string.debug_clear_title),
+                    body = stringResource(R.string.debug_clear_confirm),
+                    confirmLabel = stringResource(R.string.action_clear),
+                    destructive = true,
+                    onConfirm = {
+                        state.clear()
+                        if (activeDialog == DebugDialog.CLEAR) activeDialog = null
+                        scope.showViperSnackbar(snackbarHostState, clearedStr)
+                    },
+                    onDismiss = { if (activeDialog == DebugDialog.CLEAR) activeDialog = null },
+                    show = activeDialog == DebugDialog.CLEAR,
+                    onDismissFinished = {
+                        if (activeDialog != DebugDialog.CLEAR) mountedDialogs = mountedDialogs - DebugDialog.CLEAR
+                    },
+                )
+            }
+            if (DebugDialog.DISABLE in mountedDialogs) {
+                ConfirmDialog(
+                    title = stringResource(R.string.debug_disable_confirm_title),
+                    body = stringResource(R.string.debug_disable_confirm_body),
+                    confirmLabel = stringResource(R.string.debug_disable_debug),
+                    destructive = true,
+                    onConfirm = {
+                        if (activeDialog == DebugDialog.DISABLE) activeDialog = null
+                        onDisableDebug()
+                    },
+                    onDismiss = { if (activeDialog == DebugDialog.DISABLE) activeDialog = null },
+                    show = activeDialog == DebugDialog.DISABLE,
+                    onDismissFinished = {
+                        if (activeDialog != DebugDialog.DISABLE) mountedDialogs = mountedDialogs - DebugDialog.DISABLE
+                    },
+                )
             }
         },
     ) { paddingValues, scrollModifier ->
+        val snackbarHostState = LocalViperSnackbarHostState.current
         val layoutDirection = LocalLayoutDirection.current
         val horizontalStart = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard
         val horizontalEnd = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard
         val horizontalPadding = PaddingValues(start = horizontalStart, end = horizontalEnd)
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
-        LazyColumn(
-            state = listState,
-            contentPadding =
-                PaddingValues(
-                    top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                    bottom = maxOf(paddingValues.calculateBottomPadding(), imeBottom) + UiDimens.Medium,
-                ),
-            overscrollEffect = null,
-            modifier = scrollModifier,
-        ) {
-            item(key = "debug_log_controls", contentType = "debug_log_controls") {
-                TextField(
-                    state = searchState,
-                    label = stringResource(R.string.debug_search_hint),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    onKeyboardAction = { keyboardController?.hide() },
-                    leadingIcon = {
-                        Symbol(
-                            symbol = MiuixIcons.Symbol.Search,
-                            contentDescription = null,
-                            weight = SymbolWeights.Regular,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier =
-                                Modifier
-                                    .padding(start = UiDimens.Large)
-                                    .size(UiDimens.IconMedium),
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            SearchClearButton(
-                                onClick = { searchState.clearText() },
-                                contentDescription = stringResource(R.string.action_clear),
-                                modifier =
-                                    Modifier.defaultMinSize(
-                                        minWidth = UiDimens.MinTouchTarget,
-                                        minHeight = UiDimens.MinTouchTarget,
-                                    ),
-                            )
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontalPadding),
-                )
+        val listContentPadding =
+            PaddingValues(
+                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                bottom = maxOf(paddingValues.calculateBottomPadding(), imeBottom) + UiDimens.Medium,
+            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = listContentPadding,
+                overscrollEffect = null,
+                modifier = scrollModifier,
+            ) {
+                item(key = "debug_log_controls", contentType = "debug_log_controls") {
+                    DebugLogSearchField(
+                        state = searchState,
+                        onSearchAction = { keyboardController?.hide() },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontalPadding),
+                    )
 
-                Spacer(modifier = Modifier.height(UiDimens.Medium))
-                SourceFilterRow(sourceFilter, semanticColors, horizontalPadding) { sourceFilter = it }
-                LevelFilterRow(levelFilter, semanticColors, horizontalPadding) { levelFilter = it }
-                StreamErrorBanner(
-                    appError = state.appStreamError,
-                    driverError = state.driverStreamError,
-                    modifier = Modifier.padding(horizontalPadding),
-                )
-
-                Text(
-                    text = "${filteredEntries.size} / ${state.totalCount}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier =
-                        Modifier
-                            .padding(horizontalPadding)
-                            .padding(vertical = UiDimens.XSmall),
-                )
-            }
-
-            if (filteredEntries.isEmpty()) {
-                item(key = "debug_log_empty", contentType = "empty_state") {
-                    Box(modifier = Modifier.padding(horizontalPadding)) {
-                        DialogEmptyState(text = stringResource(R.string.debug_log_empty))
-                    }
-                }
-            } else {
-                itemsIndexed(
-                    filteredEntries,
-                    key = { _, entry -> entry.id },
-                    contentType = { _, _ -> "debug_log_entry" },
-                ) { index, entry ->
-                    val isLast = index == filteredEntries.lastIndex
-                    GroupedCardRow(
-                        isFirst = index == 0,
-                        isLast = isLast,
+                    Spacer(modifier = Modifier.height(UiDimens.Medium))
+                    SourceFilterRow(sourceFilter, semanticColors, horizontalPadding) { sourceFilter = it }
+                    LevelFilterRow(levelFilter, semanticColors, horizontalPadding) { levelFilter = it }
+                    StreamErrorBanner(
+                        appError = state.appStreamError,
+                        driverError = state.driverStreamError,
                         modifier = Modifier.padding(horizontalPadding),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClickLabel = logCopyClipLabel,
-                                        onClick = { copyLogEntry(entry.raw) },
-                                        onLongClickLabel = logCopyClipLabel,
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            copyLogEntry(entry.raw)
-                                        },
-                                    ).padding(
-                                        start = UiDimens.Large,
-                                        end = UiDimens.Large,
-                                        top = if (index == 0) UiDimens.Large else UiDimens.Tiny,
-                                        bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
-                                    ),
+                    )
+
+                    Text(
+                        text = "${filteredEntries.size} / ${state.totalCount}",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier =
+                            Modifier
+                                .padding(horizontalPadding)
+                                .padding(vertical = UiDimens.XSmall),
+                    )
+                }
+
+                if (filteredEntries.isEmpty()) {
+                    item(key = "debug_log_empty", contentType = "empty_state") {
+                        Box(modifier = Modifier.padding(horizontalPadding)) {
+                            DialogEmptyState(text = stringResource(R.string.debug_log_empty))
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        filteredEntries,
+                        key = { _, entry -> entry.id },
+                        contentType = { _, _ -> "debug_log_entry" },
+                    ) { index, entry ->
+                        val isLast = index == filteredEntries.lastIndex
+                        GroupedCardRow(
+                            isFirst = index == 0,
+                            isLast = isLast,
+                            modifier = Modifier.padding(horizontalPadding),
                         ) {
-                            Text(
-                                text = entry.raw,
-                                style = MiuixTheme.textStyles.footnote2,
-                                fontFamily = FontFamily.Monospace,
-                                color = colorForEntry(entry, semanticColors),
-                            )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClickLabel = logCopyClipLabel,
+                                            onClick = { copyLogEntry(entry.raw, snackbarHostState) },
+                                            onLongClickLabel = logCopyClipLabel,
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                copyLogEntry(entry.raw, snackbarHostState)
+                                            },
+                                        ).padding(
+                                            start = UiDimens.Large,
+                                            end = UiDimens.Large,
+                                            top = if (index == 0) UiDimens.Large else UiDimens.Tiny,
+                                            bottom = if (isLast) UiDimens.Large else UiDimens.Tiny,
+                                        ),
+                            ) {
+                                Text(
+                                    text = entry.raw,
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colorForEntry(entry, semanticColors),
+                                )
+                            }
                         }
                     }
                 }
             }
+            VerticalScrollBar(
+                adapter = rememberScrollBarAdapter(listState),
+                trackPadding = listContentPadding,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
     }
+}
+
+@Composable
+private fun DebugLogSearchField(
+    state: TextFieldState,
+    onSearchAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val hasQuery = state.text.isNotEmpty()
+    TextField(
+        state = state,
+        label = stringResource(R.string.debug_search_hint),
+        useLabelAsPlaceholder = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { onSearchAction() },
+        leadingIcon = {
+            Symbol(
+                symbol = MiuixIcons.Symbol.Search,
+                contentDescription = null,
+                weight = SymbolWeights.Regular,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier =
+                    Modifier
+                        .padding(start = UiDimens.Standard, end = UiDimens.Medium)
+                        .size(UiDimens.IconMedium),
+            )
+        },
+        trailingIcon =
+            if (hasQuery) {
+                {
+                    SearchClearButton(
+                        onClick = { state.clearText() },
+                        contentDescription = stringResource(R.string.action_clear),
+                        modifier =
+                            Modifier.defaultMinSize(
+                                minWidth = UiDimens.MinTouchTarget,
+                                minHeight = UiDimens.MinTouchTarget,
+                            ),
+                    )
+                }
+            } else {
+                null
+            },
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -512,7 +544,6 @@ private fun FilterChipButton(
             Modifier
                 .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
                 .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                .squircleClip(UiDimens.Large)
                 .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
                 .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
     ) {
