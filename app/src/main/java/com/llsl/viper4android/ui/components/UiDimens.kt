@@ -17,8 +17,8 @@ object UiDimens {
     val Large = 12.dp
     val XLarge = 14.dp
     val Standard = 16.dp
-    val NavBarHorizontalPadding = 16.dp
-    val NavBarMaxContentWidth = 440.dp
+    val NavBarHorizontalPadding = 12.dp
+    val NavBarMaxContentWidth = 520.dp
     val IconSmall = 18.dp
     val IconMedium = 20.dp
     val IconLarge = 24.dp
