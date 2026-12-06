@@ -2,7 +2,6 @@ package com.llsl.viper4android.ui.screens.debug
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
@@ -38,8 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ConfirmDialog
@@ -361,10 +359,9 @@ private fun FilterChipButton(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
-                .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
                 .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                .clickable(role = Role.Tab, onClick = onClick)
-                .semantics { selected = isSelected }
+                .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
                 .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
     ) {
         Text(

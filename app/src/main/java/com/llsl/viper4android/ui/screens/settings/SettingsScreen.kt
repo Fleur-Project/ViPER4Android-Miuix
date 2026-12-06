@@ -31,8 +31,11 @@ import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SettingsUpdateDialogs(
@@ -223,9 +226,15 @@ fun SettingsTabContent(
                     onCheckedChange = onIncludeRcUpdatesChanged,
                 )
                 RowDivider()
-                InfoRow(
-                    label = stringResource(R.string.settings_app_version),
-                    value = appVersionName,
+                ArrowPreference(
+                    title = stringResource(R.string.settings_app_version),
+                    endActions = {
+                        Text(
+                            text = appVersionName,
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    },
                     onClick = onCheckUpdate,
                 )
             }

@@ -84,7 +84,7 @@ fun LabeledSlider(
             val valueModifier =
                 if (canEdit) {
                     Modifier
-                        .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
+                        .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
                         .clickable(
                             role = Role.Button,
                             onClickLabel = stringResource(R.string.action_edit_value, label),
