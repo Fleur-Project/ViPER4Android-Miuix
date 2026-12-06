@@ -1,10 +1,7 @@
 package com.llsl.viper4android.ui.screens.home
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,11 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +24,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
@@ -60,8 +58,7 @@ import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.SinkFeedback
-import top.yukonga.miuix.kmp.utils.pressable
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun HomePage(
@@ -82,7 +79,6 @@ fun HomePage(
         state = listState,
         contentPadding = contentPadding,
         overscrollEffect = null,
-        verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
         modifier = modifier,
     ) {
         item(key = "master_hero", contentType = "hero") {
@@ -91,24 +87,31 @@ fun HomePage(
                 driverStatus = driverStatus,
                 deviceName = activeDeviceName,
                 onToggle = { viewModel.setMasterEnabled(!state.masterEnable) },
+                modifier = Modifier.padding(bottom = UiDimens.Large),
             )
         }
 
+        item(key = "signal_path_title", contentType = "section_title") {
+            DialogSectionLabel(
+                label = stringResource(R.string.home_signal_path),
+                modifier = Modifier,
+            )
+        }
         item(key = "signal_path", contentType = "section_card") {
-            DialogSectionLabel(label = stringResource(R.string.home_signal_path))
-            DialogCard {
+            DialogCard(modifier = Modifier.padding(bottom = UiDimens.Large)) {
                 signalStages.forEachIndexed { index, stage ->
+                    val activeStageCount = stage.activeCount(state)
                     NavRow(
                         label = stringResource(stage.labelRes),
                         subtitle =
                             stringResource(
                                 R.string.home_stage_count,
-                                stage.activeCount(state),
+                                activeStageCount,
                                 stage.totalCount(),
                             ),
                         leadingSymbol = stage.symbol(),
                         statusColor =
-                            if (stage.activeCount(state) > 0) {
+                            if (activeStageCount > 0) {
                                 MiuixTheme.colorScheme.primary
                             } else {
                                 null
@@ -122,9 +125,14 @@ fun HomePage(
             }
         }
 
+        item(key = "presets_title", contentType = "section_title") {
+            DialogSectionLabel(
+                label = stringResource(R.string.menu_presets),
+                modifier = Modifier,
+            )
+        }
         item(key = "presets", contentType = "section_card") {
-            DialogSectionLabel(label = stringResource(R.string.menu_presets))
-            DialogCard {
+            DialogCard(modifier = Modifier.padding(bottom = UiDimens.Large)) {
                 InfoRow(
                     label = stringResource(R.string.home_last_loaded),
                     value = lastLoaded ?: stringResource(R.string.home_none_loaded),
@@ -146,8 +154,13 @@ fun HomePage(
             }
         }
 
+        item(key = "quick_controls_title", contentType = "section_title") {
+            DialogSectionLabel(
+                label = stringResource(R.string.home_quick_controls),
+                modifier = Modifier,
+            )
+        }
         item(key = "quick_controls", contentType = "section_card") {
-            DialogSectionLabel(label = stringResource(R.string.home_quick_controls))
             DialogCard {
                 ToggleRow(
                     label = stringResource(R.string.section_equalizer),
@@ -187,10 +200,9 @@ private fun MasterHero(
     driverStatus: DriverStatus,
     deviceName: String,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val sinkFeedback = remember { SinkFeedback() }
     val stateDesc =
         stringResource(
             if (masterOn) R.string.status_active else R.string.status_inactive,
@@ -226,32 +238,26 @@ private fun MasterHero(
             label = "masterPowerContent",
         )
     Card(
+        onClick = {
+            haptic.performHapticFeedback(
+                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+            )
+            onToggle()
+        },
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        insideMargin = PaddingValues(UiDimens.Standard),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .pressable(
-                    interactionSource = interactionSource,
-                    indication = sinkFeedback,
-                    delay = null,
-                ),
+                .semantics(mergeDescendants = true) {
+                    role = Role.Switch
+                    toggleableState = ToggleableState(masterOn)
+                    stateDescription = stateDesc
+                },
     ) {
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = masterOn,
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        role = Role.Switch,
-                        onValueChange = {
-                            haptic.performHapticFeedback(
-                                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                            )
-                            onToggle()
-                        },
-                    ).semantics { stateDescription = stateDesc }
-                    .padding(UiDimens.Standard),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -284,7 +290,7 @@ private fun MasterHero(
             Box(
                 modifier =
                     Modifier
-                        .size(UiDimens.MinTouchTarget + UiDimens.Medium)
+                        .size(UiDimens.HeroPowerButtonSize)
                         .clip(CircleShape)
                         .background(powerContainerColor),
                 contentAlignment = Alignment.Center,
@@ -294,7 +300,7 @@ private fun MasterHero(
                     contentDescription = null,
                     weight = SymbolWeights.Medium,
                     tint = powerContentColor,
-                    modifier = Modifier.size(UiDimens.IconLarge + UiDimens.XSmall),
+                    modifier = Modifier.size(UiDimens.HeroPowerIconSize),
                 )
             }
         }
