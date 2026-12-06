@@ -38,8 +38,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
@@ -170,7 +173,9 @@ fun EffectSection(
                     Modifier
                         .fillMaxWidth()
                         .semantics {
-                            if (!toggleOnly) {
+                            if (toggleOnly) {
+                                toggleableState = ToggleableState(enabled)
+                            } else {
                                 stateDescription = if (expanded) expandedLabel else collapsedLabel
                             }
                         }.combinedClickable(
@@ -215,7 +220,8 @@ fun EffectSection(
                         if (hasEnableSwitch) {
                             Switch(
                                 checked = enabled,
-                                onCheckedChange = onEnabledChange,
+                                onCheckedChange = if (toggleOnly) null else onEnabledChange,
+                                modifier = if (toggleOnly) Modifier.clearAndSetSemantics {} else Modifier,
                             )
                         }
                         if (!toggleOnly) {
@@ -280,16 +286,18 @@ fun EffectSection(
                     LocalWindowInfo.current.containerSize.height
                         .toDp() / 2
                 }
-            Column {
-                CompositionLocalProvider(LocalOverscrollFactory provides null) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .heightIn(max = maxHeight)
-                                .overScrollVertical()
-                                .verticalScroll(rememberScrollState()),
-                    ) {
-                        RichText(text = stringResource(descriptionRes))
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .heightIn(max = maxHeight)
+                                    .overScrollVertical()
+                                    .verticalScroll(rememberScrollState()),
+                        ) {
+                            RichText(text = stringResource(descriptionRes))
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(UiDimens.Standard))
@@ -806,7 +814,14 @@ fun MultibandCompressorSection(
     val noClips = multibandCompressorVals.noClips
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    val tabNames = listOf("Sub", "Low", "Mid", "Pres", "Air")
+    val tabNames =
+        listOf(
+            stringResource(R.string.multiband_band_sub),
+            stringResource(R.string.multiband_band_low),
+            stringResource(R.string.multiband_band_mid),
+            stringResource(R.string.multiband_band_pres),
+            stringResource(R.string.multiband_band_air),
+        )
     val b = selectedTab
 
     val threshold = thresholds.getOrElse(b) { compressorDbToRaw(-18.0f) }
@@ -873,7 +888,12 @@ fun MultibandCompressorSection(
         val highFreq =
             if (b < 4) crossovers.getOrElse(b) { crossoverDefaults.getOrElse(b) { 20000 } } else 20000
         Text(
-            text = "$lowFreq - ${if (b < 4) "$highFreq" else "20000+"} Hz",
+            text =
+                stringResource(
+                    R.string.multiband_range_hz,
+                    lowFreq.toString(),
+                    if (b < 4) "$highFreq" else "20000+",
+                ),
             style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.padding(top = UiDimens.Medium, bottom = UiDimens.XSmall),
