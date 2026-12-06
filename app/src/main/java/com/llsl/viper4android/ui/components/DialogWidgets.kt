@@ -379,6 +379,7 @@ fun IconActionItem(
     enabled: Boolean = true,
     tint: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
 ) {
+    val resolvedTint = if (enabled) tint else MiuixTheme.colorScheme.disabledOnSurface
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -393,14 +394,14 @@ fun IconActionItem(
             symbol = symbol,
             contentDescription = null,
             weight = SymbolWeights.Medium,
-            tint = tint,
+            tint = resolvedTint,
             modifier = Modifier.size(DialogSmallIconSize),
         )
         Spacer(modifier = Modifier.height(DialogIconActionSpacing))
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1,
-            color = tint,
+            color = resolvedTint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
