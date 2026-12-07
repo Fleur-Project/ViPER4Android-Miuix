@@ -13,6 +13,7 @@ import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
 import com.llsl.viper4android.data.dao.PresetDao
+import com.llsl.viper4android.data.dao.PresetMeta
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
@@ -44,9 +45,17 @@ class ViperRepository
 
         suspend fun getPresetByName(name: String): Preset? = presetDao.getByName(name)
 
+        suspend fun getPresetMetaMap(): Map<String, PresetMeta> =
+            presetDao.getAllMeta().associateBy { it.name }
+
         suspend fun savePreset(preset: Preset): Long = presetDao.insert(preset)
 
         suspend fun updatePreset(preset: Preset) = presetDao.update(preset)
+
+        suspend fun upsertPresetBatch(
+            toInsert: List<Preset>,
+            toUpdate: List<Preset>,
+        ) = presetDao.upsertBatch(toInsert, toUpdate)
 
         suspend fun deletePresetById(id: Long) = presetDao.deleteById(id)
 

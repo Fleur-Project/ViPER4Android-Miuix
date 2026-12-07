@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -47,6 +48,8 @@ data class CloudBatchProgress(
     val completed: Int,
     val total: Int,
     val currentName: String,
+    val downloadedBytes: Long = 0L,
+    val estimatedTotalBytes: Long = 0L,
     val isCancelling: Boolean = false,
 )
 
@@ -76,6 +79,7 @@ data class CloudCategorySelectionSummary(
 data class CloudBatchConfirmDraft(
     val totalCount: Int,
     val baseBytes: Long,
+    val overwriteBytes: Long = 0L,
     val categorySummaries: List<CloudCategorySelectionSummary>,
     val overwriteCount: Int,
     val overwriteSampleNames: List<String>,
@@ -85,16 +89,14 @@ data class CloudBatchConfirmDraft(
 sealed interface CloudBatchPreviewUiState {
     data object Idle : CloudBatchPreviewUiState
 
-    data class Loading(
-        val presetCount: Int,
+    data class Scanning(
+        val scannedPresets: Int,
+        val totalPresets: Int,
+        val partialSummary: CloudBatchCompanionSummary? = null,
     ) : CloudBatchPreviewUiState
 
     data class Loaded(
         val summary: CloudBatchCompanionSummary,
-    ) : CloudBatchPreviewUiState
-
-    data class SkippedLargeSelection(
-        val presetCount: Int,
     ) : CloudBatchPreviewUiState
 
     data class Failed(
@@ -102,7 +104,6 @@ sealed interface CloudBatchPreviewUiState {
     ) : CloudBatchPreviewUiState
 }
 
-private const val MAX_BATCH_INSPECT_PRESETS = 20
 private const val MAX_SAMPLE_OVERWRITE_NAMES = 4
 
 sealed interface CloudUiEvent {
@@ -167,6 +168,7 @@ class CloudPresetsViewModel
         val installedPresetNames: StateFlow<Set<String>> =
             viperRepository
                 .getAllPresets()
+                .conflate()
                 .map { list -> list.mapTo(HashSet(list.size)) { it.name } }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
@@ -298,20 +300,16 @@ class CloudPresetsViewModel
             val savedKernels = _installedKernelNames.value
 
             return withContext(Dispatchers.Default) {
-                val lookup =
-                    buildMap<String, CloudRepoItem>(
-                        catalog.presets.size + catalog.ddcs.size + catalog.kernels.size,
-                    ) {
-                        catalog.presets.forEach { put(it.path, it) }
-                        catalog.ddcs.forEach { put(it.path, it) }
-                        catalog.kernels.forEach { put(it.path, it) }
-                    }
+                val lookup = catalog.itemByPath
+                val savedDdcsLower = savedDdcs.mapTo(HashSet(savedDdcs.size)) { it.lowercase() }
+                val savedKernelsLower = savedKernels.mapTo(HashSet(savedKernels.size)) { it.lowercase() }
 
                 val counts = IntArray(CloudResourceKind.entries.size)
                 val bytes = LongArray(CloudResourceKind.entries.size)
                 val overwrites = IntArray(CloudResourceKind.entries.size)
                 val overwriteSamples = mutableListOf<String>()
                 var totalOverwriteCount = 0
+                var overwriteBytes = 0L
                 var totalBytes = 0L
                 var resolvedCount = 0
 
@@ -325,12 +323,13 @@ class CloudPresetsViewModel
                     val isInstalled =
                         when (item.kind) {
                             CloudResourceKind.PRESET -> item.displayName in savedPresets
-                            CloudResourceKind.DDC -> item.displayName in savedDdcs
-                            CloudResourceKind.KERNEL -> item.fileName in savedKernels
+                            CloudResourceKind.DDC -> item.displayName.lowercase() in savedDdcsLower
+                            CloudResourceKind.KERNEL -> item.fileName.lowercase() in savedKernelsLower
                         }
                     if (isInstalled) {
                         overwrites[idx]++
                         totalOverwriteCount++
+                        overwriteBytes += item.sizeBytes
                         if (overwriteSamples.size < MAX_SAMPLE_OVERWRITE_NAMES) {
                             overwriteSamples.add(item.displayName)
                         }
@@ -356,6 +355,7 @@ class CloudPresetsViewModel
                 CloudBatchConfirmDraft(
                     totalCount = resolvedCount,
                     baseBytes = totalBytes,
+                    overwriteBytes = overwriteBytes,
                     categorySummaries = categories,
                     overwriteCount = totalOverwriteCount,
                     overwriteSampleNames = overwriteSamples,
@@ -376,37 +376,36 @@ class CloudPresetsViewModel
                 viewModelScope.launch {
                     val items =
                         withContext(Dispatchers.Default) {
-                            val lookup =
-                                buildMap<String, CloudRepoItem>(
-                                    catalog.presets.size + catalog.ddcs.size + catalog.kernels.size,
-                                ) {
-                                    catalog.presets.forEach { put(it.path, it) }
-                                    catalog.ddcs.forEach { put(it.path, it) }
-                                    catalog.kernels.forEach { put(it.path, it) }
-                                }
+                            val lookup = catalog.itemByPath
                             selected.mapNotNull { lookup[it] }
                         }
                     val presetCount = items.count { it.kind == CloudResourceKind.PRESET }
-                    when {
-                        presetCount == 0 -> {
-                            _batchPreviewState.value = CloudBatchPreviewUiState.Idle
-                        }
+                    if (presetCount == 0) {
+                        _batchPreviewState.value = CloudBatchPreviewUiState.Idle
+                        return@launch
+                    }
 
-                        presetCount > MAX_BATCH_INSPECT_PRESETS -> {
-                            _batchPreviewState.value = CloudBatchPreviewUiState.SkippedLargeSelection(presetCount)
-                        }
-
-                        else -> {
-                            _batchPreviewState.value = CloudBatchPreviewUiState.Loading(presetCount)
-                            try {
-                                val summary = cloudRepository.inspectBatch(items, catalog)
-                                _batchPreviewState.value = CloudBatchPreviewUiState.Loaded(summary)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                _batchPreviewState.value = CloudBatchPreviewUiState.Failed(e.message)
+                    _batchPreviewState.value =
+                        CloudBatchPreviewUiState.Scanning(
+                            scannedPresets = 0,
+                            totalPresets = presetCount,
+                            partialSummary = null,
+                        )
+                    try {
+                        val summary =
+                            cloudRepository.inspectBatch(items, catalog) { scanned, total, partial ->
+                                _batchPreviewState.value =
+                                    CloudBatchPreviewUiState.Scanning(
+                                        scannedPresets = scanned,
+                                        totalPresets = total,
+                                        partialSummary = partial,
+                                    )
                             }
-                        }
+                        _batchPreviewState.value = CloudBatchPreviewUiState.Loaded(summary)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _batchPreviewState.value = CloudBatchPreviewUiState.Failed(e.message)
                     }
                 }
         }
@@ -461,13 +460,24 @@ class CloudPresetsViewModel
             }
         }
 
-        fun downloadSelected(onLocalFilesChanged: () -> Unit) {
+        fun downloadSelected(
+            onLocalFilesChanged: () -> Unit,
+            estimatedTotalBytes: Long = 0L,
+        ) {
             val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
             val selected = _selectedPaths.value
             if (selected.isEmpty() || _batchProgress.value != null || _downloadingPaths.value.isNotEmpty()) return
 
+            batchPreviewJob?.cancel()
             batchCancelRequested = false
-            _batchProgress.value = CloudBatchProgress(completed = 0, total = selected.size, currentName = "")
+            _batchProgress.value =
+                CloudBatchProgress(
+                    completed = 0,
+                    total = selected.size,
+                    currentName = "",
+                    downloadedBytes = 0L,
+                    estimatedTotalBytes = estimatedTotalBytes,
+                )
             batchJob?.cancel()
             batchJob =
                 viewModelScope.launch {
@@ -476,41 +486,36 @@ class CloudPresetsViewModel
                     try {
                         val items =
                             withContext(Dispatchers.Default) {
-                                val lookup =
-                                    buildMap<String, CloudRepoItem>(
-                                        catalog.presets.size + catalog.ddcs.size + catalog.kernels.size,
-                                    ) {
-                                        catalog.presets.forEach { put(it.path, it) }
-                                        catalog.ddcs.forEach { put(it.path, it) }
-                                        catalog.kernels.forEach { put(it.path, it) }
-                                    }
+                                val lookup = catalog.itemByPath
                                 selected.mapNotNull { lookup[it] }
                             }
                         if (items.isEmpty()) return@launch
                         total = items.size
-                        _batchProgress.value = CloudBatchProgress(completed = 0, total = total, currentName = items.first().displayName)
+                        _batchProgress.value =
+                            CloudBatchProgress(
+                                completed = 0,
+                                total = total,
+                                currentName = items.first().displayName,
+                                downloadedBytes = 0L,
+                                estimatedTotalBytes = estimatedTotalBytes,
+                            )
 
                         val summary =
                             cloudRepository.downloadBatch(
                                 items = items,
                                 catalog = catalog,
-                                onActiveItemChanged = { activePath ->
-                                    _downloadingPaths.value = if (activePath != null) setOf(activePath) else emptySet()
+                                onActivePathsChanged = { activePaths ->
+                                    _downloadingPaths.value = activePaths
                                 },
-                                onItemSucceeded = { downloaded ->
-                                    when (downloaded.kind) {
-                                        CloudResourceKind.DDC -> _installedDdcNames.update { it + downloaded.displayName }
-                                        CloudResourceKind.KERNEL -> _installedKernelNames.update { it + downloaded.fileName }
-                                        CloudResourceKind.PRESET -> Unit
-                                    }
-                                },
-                            ) { done, count, currentName ->
+                            ) { done, count, bytes, currentName ->
                                 completed = done
                                 _batchProgress.value =
                                     CloudBatchProgress(
                                         completed = done,
                                         total = count,
                                         currentName = currentName,
+                                        downloadedBytes = bytes,
+                                        estimatedTotalBytes = estimatedTotalBytes,
                                         isCancelling = batchCancelRequested,
                                     )
                             }
