@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
+from pathlib import Path
 
 from release_common import (
+    FORK_TAG_RE,
     ReleaseError,
     ReleaseTag,
     all_fork_tags,
@@ -79,6 +82,75 @@ def check_release(tag: str) -> tuple[ReleaseTag, str]:
     return target, upstream_base
 
 
+def resolve_ci_snapshot() -> tuple[str, int]:
+    merged_tags = git("tag", "--merged", "HEAD").splitlines()
+    fork_tags = [
+        parse_tag(tag.strip())
+        for tag in merged_tags
+        if FORK_TAG_RE.fullmatch(tag.strip()) is not None
+    ]
+    short_sha = git("rev-parse", "--short=7", "HEAD")
+
+    if not fork_tags:
+        try:
+            upstream = latest_upstream_ancestor("HEAD")
+            ahead = int(git("rev-list", "--count", f"{upstream}..HEAD"))
+        except ReleaseError:
+            gradle_file = Path(__file__).resolve().parents[2] / "app" / "build.gradle.kts"
+            gradle_text = gradle_file.read_text(encoding="utf-8") if gradle_file.exists() else ""
+            match = re.search(r'releaseVersionName\s*=.*"(\d+\.\d+\.\d+)"', gradle_text)
+            upstream = match.group(1) if match else "2.1.2"
+            ahead = int(git("rev-list", "--count", "HEAD"))
+        major, minor, patch = (int(part) for part in upstream.split("."))
+        base = ReleaseTag(
+            tag=f"v{major}.{minor}.{patch}.1",
+            major=major,
+            minor=minor,
+            patch=patch,
+            revision=1,
+            rc=None,
+        )
+        version_name = f"{major}.{minor}.{patch}.1-dev.{ahead}.g{short_sha}"
+        version_code = base.version_code - 99
+        return version_name, version_code
+
+    latest = max(fork_tags, key=lambda release: release.version_code)
+    ahead = int(git("rev-list", "--count", f"{latest.tag}..HEAD"))
+    if ahead == 0:
+        return latest.version_name, latest.version_code
+
+    if latest.is_rc:
+        base_ver = f"{latest.major}.{latest.minor}.{latest.patch}.{latest.revision}"
+        version_name = f"{base_ver}-rc.{latest.rc}.dev.{ahead}.g{short_sha}"
+        return version_name, latest.version_code
+
+    if latest.revision >= 99:
+        return f"{latest.version_name}-dev.{ahead}.g{short_sha}", latest.version_code
+
+    next_rev = ReleaseTag(
+        tag=f"v{latest.major}.{latest.minor}.{latest.patch}.{latest.revision + 1}",
+        major=latest.major,
+        minor=latest.minor,
+        patch=latest.patch,
+        revision=latest.revision + 1,
+        rc=None,
+    )
+    version_name = f"{next_rev.version_name}-dev.{ahead}.g{short_sha}"
+    # Reserve build slot 0 (< rc.1 = 1..98 < stable = 99) so releases upgrade cleanly over CI builds.
+    version_code = next_rev.version_code - 99
+    return version_name, version_code
+
+
+def write_ci_github_output(version_name: str, version_code: int) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if not output_path:
+        raise ReleaseError("--github-output requires GITHUB_OUTPUT to be set.")
+
+    with open(output_path, "a", encoding="utf-8") as output:
+        output.write(f"version_name={version_name}\n")
+        output.write(f"version_code={version_code}\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -97,6 +169,16 @@ def main() -> int:
     )
     check_parser.add_argument("tag")
 
+    ci_parser = subparsers.add_parser(
+        "ci-snapshot",
+        help="Compute versionName and versionCode for CI push builds from reachable tags.",
+    )
+    ci_parser.add_argument(
+        "--github-output",
+        action="store_true",
+        help="Write version_name and version_code to GITHUB_OUTPUT.",
+    )
+
     args = parser.parse_args()
 
     try:
@@ -106,6 +188,12 @@ def main() -> int:
                 write_github_output(release)
             else:
                 print_summary(release)
+        elif args.command == "ci-snapshot":
+            version_name, version_code = resolve_ci_snapshot()
+            if args.github_output:
+                write_ci_github_output(version_name, version_code)
+            else:
+                print(f"versionName={version_name} versionCode={version_code}")
         else:
             release, upstream_base = check_release(args.tag)
             print(
