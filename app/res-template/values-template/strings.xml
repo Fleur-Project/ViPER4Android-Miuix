@@ -74,6 +74,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">Range: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">Range: %1$s \u2013 %2$s %3$s</string>
+    <string name="dialog_invalid_number">Invalid number</string>
     <string name="dialog_out_of_range">Out of range</string>
 
     <!-- Output / Master limiter -->
@@ -140,6 +141,13 @@
     <string name="label_dynamic_eq_filter_type">Filter Type</string>
     <string name="dialog_delete_band">Delete Band</string>
     <string name="dialog_delete_band_confirm">Remove %1$s Band?</string>
+    <string name="action_add_band">Add Band</string>
+    <string name="action_delete_band">Delete Band</string>
+
+    <!-- Effect header states -->
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="effect_help_long_press">Show help</string>
 
     <!-- Convolver -->
     <string name="section_convolver">Convolver</string>
@@ -267,18 +275,23 @@
     <string name="preset_search_empty">No matching presets</string>
     <string name="preset_fast_scroller_desc">Alphabetical preset index</string>
     <string name="cloud_presets_title">Cloud Repository</string>
+    <string name="cloud_selection_title">Select items</string>
     <string name="cloud_tab_presets">Presets</string>
     <string name="cloud_tab_ddc">DDC</string>
     <string name="cloud_tab_kernels">Kernels</string>
-    <string name="cloud_search_hint">Search repository\u2026</string>
+    <string name="cloud_search_desc">Search repository</string>
+    <string name="cloud_search_category_hint">Search %1$s\u2026</string>
+    <string name="cloud_more_actions">More actions</string>
     <string name="cloud_loading">Loading repository\u2026</string>
     <string name="cloud_empty">No matching items</string>
     <string name="cloud_load_failed">Failed to load repository: %1$s</string>
+    <string name="cloud_refresh_failed">Failed to refresh repository: %1$s</string>
     <string name="cloud_cached_warning">Showing cached index (%1$s)</string>
     <string name="cloud_downloaded_single">Downloaded %1$s (%2$s)</string>
     <string name="cloud_downloaded_with_companions">Downloaded %1$s (%2$s · +%3$s)</string>
     <string name="cloud_downloaded_applied">Downloaded and applied %1$s (%2$s)</string>
     <string name="cloud_downloaded_applied_companions">Downloaded and applied %1$s (%2$s · +%3$s)</string>
+    <string name="cloud_downloaded_apply_failed">Downloaded %1$s (%2$s), could not apply</string>
     <string name="cloud_preset_action_installed">Already saved locally (will overwrite)</string>
     <string name="cloud_action_download_apply">Download &amp; Apply</string>
     <string name="cloud_preset_item_label">Preset JSON</string>
@@ -290,14 +303,28 @@
     <string name="cloud_total_download_size">Total download</string>
     <string name="cloud_batch_done">Downloaded %1$d of %2$d (%3$s)</string>
     <string name="cloud_batch_done_companions">Downloaded %1$d of %2$d (%3$s · +%4$d assets)</string>
+    <string name="cloud_batch_partial_failed">Downloaded %1$d of %2$d (%3$s) · %4$d failed kept selected</string>
+    <string name="cloud_batch_all_failed">Failed to download %1$d selected items</string>
     <string name="cloud_batch_cancelled">Cancelled (%1$d / %2$d completed)</string>
     <string name="cloud_download_failed">Failed to download %1$s: %2$s</string>
+    <string name="cloud_download_failed_generic">Download failed</string>
     <string name="cloud_overwrite_title">Replace Local File?</string>
     <string name="cloud_overwrite_confirm">%1$s is already saved locally. Download and overwrite it?</string>
     <string name="cloud_batch_confirm_title">Download Selected Files?</string>
-    <string name="cloud_batch_confirm_body">Download %1$d selected items (%2$s)?</string>
+    <string name="cloud_batch_confirm_category_count">%1$s · %2$d</string>
+    <string name="cloud_batch_confirm_overwrite_summary">Replaces %1$d saved locally (%2$s)</string>
+    <string name="cloud_batch_confirm_overwrite_more">%1$s (+%2$d more)</string>
+    <string name="cloud_batch_checking_assets">Checking bundled assets (%1$d / %2$d presets)\u2026</string>
+    <string name="cloud_batch_assets_ddc">Bundled DDC · %1$d</string>
+    <string name="cloud_batch_assets_kernels">Bundled Kernels · %1$d</string>
+    <string name="cloud_batch_assets_saved_skipped">%1$d bundled assets already saved (%2$s skipped)</string>
+    <string name="cloud_batch_assets_unavailable">%1$d bundled assets unavailable in repo</string>
+    <string name="cloud_batch_assets_partial_failed">Could not inspect %1$d preset manifests; total download size may be higher.</string>
+    <string name="cloud_batch_size_at_least">\u2265 %1$s</string>
     <string name="cloud_selected_count">%1$d selected</string>
+    <string name="cloud_selected_size_plus_assets">%1$s + bundled assets</string>
     <string name="cloud_downloading_progress">Downloading %1$d / %2$d · %3$s</string>
+    <string name="cloud_cancelling">Cancelling\u2026</string>
     <string name="cloud_action_download">Download</string>
     <string name="cloud_action_select_all">Select all</string>
     <string name="cloud_action_multi_select">Select multiple</string>
@@ -307,6 +334,7 @@
     <string name="cloud_refresh_progress">Refreshing\u2026</string>
     <string name="cloud_refresh_done">Refreshed</string>
     <string name="cloud_installed_label">Saved</string>
+    <string name="cloud_item_installed_subtitle">%1$s · %2$s</string>
 
     <!-- Driver Status -->
     <string name="driver_not_found">Driver not found</string>
@@ -324,7 +352,6 @@
     <string name="settings_files_section">Files</string>
     <string name="settings_about_section">About</string>
     <string name="settings_auto_start">Auto-start on boot</string>
-    <string name="settings_aidl_mode">AIDL mode</string>
     <string name="settings_global_mode">Global mode</string>
     <string name="settings_import_preset">Import Preset</string>
     <string name="settings_import_kernel">Import Kernel</string>
@@ -337,8 +364,10 @@
     <string name="settings_driver_version">Driver version</string>
     <string name="settings_driver_arch">Driver architecture</string>
     <string name="settings_app_version">App version</string>
-    <string name="settings_include_rc_updates">Include release candidates</string>
-    <string name="settings_include_rc_updates_desc">Allow RC and pre-release updates</string>
+    <string name="settings_auto_check_updates">Auto check for updates</string>
+    <string name="settings_auto_check_updates_desc">Check for app updates automatically</string>
+    <string name="settings_include_rc_updates">Include pre-release updates</string>
+    <string name="settings_include_rc_updates_desc">Allow release candidate updates</string>
     <string name="import_success">Imported successfully</string>
     <string name="import_failed">Import failed</string>
 
@@ -355,6 +384,8 @@
     <string name="per_app_filter_search">Search apps</string>
     <string name="excluded_apps_empty">No matching apps found</string>
     <string name="per_app_filter_loading">Loading apps\u2026</string>
+    <string name="per_app_filter_error">Could not load installed apps</string>
+    <string name="action_retry">Retry</string>
     <string name="per_app_filter_show_system">Show system apps</string>
 
     <!-- Update -->
@@ -387,7 +418,6 @@
     <string name="device_no_devices">No saved devices</string>
     <string name="device_rename_title">Rename Device</string>
     <string name="device_name_hint">Device name</string>
-    <string name="device_rename_hint">Device name</string>
     <string name="device_update_title">Update Device Preset</string>
     <string name="device_update_confirm">Overwrite "%1$s" preset with current settings? This cannot be undone.</string>
     <string name="device_load_title">Load Device Preset</string>
@@ -399,7 +429,9 @@
     <!-- Actions -->
     <string name="action_save">Save</string>
     <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
     <string name="action_rename">Rename</string>
+    <string name="action_edit_value">Edit %1$s</string>
     <string name="action_reset">Reset</string>
     <string name="action_load">Load</string>
     <string name="action_update">Update</string>
@@ -412,12 +444,16 @@
     <string name="debug_mode_enabled">Debug mode enabled</string>
     <string name="debug_already_enabled">Debug mode already enabled</string>
     <string name="debug_search_hint">Filter logs\u2026</string>
+    <string name="debug_log_empty">No log entries</string>
     <string name="debug_disable_debug">Disable Debug</string>
     <string name="debug_export_title">Export logs</string>
     <string name="debug_export_confirm">Save app and driver logs to external storage?\n\n%1$s\n%2$s</string>
     <string name="debug_export_action">Export</string>
     <string name="debug_export_done">Logs exported to %1$s</string>
     <string name="debug_export_failed">Export failed</string>
+    <string name="debug_jump_to_latest">Jump to latest</string>
+    <string name="debug_stream_error_app">App log: %1$s</string>
+    <string name="debug_stream_error_driver">Driver log: %1$s</string>
     <string name="debug_clear_title">Clear logs</string>
     <string name="debug_clear_confirm">Delete saved app logs and clear the driver log buffer?</string>
     <string name="debug_cleared">Logs cleared</string>
@@ -472,7 +508,6 @@
     <string name="about_backend_aidl">AIDL</string>
     <string name="about_backend_legacy">Legacy HAL</string>
     <string name="about_updates_section">Updates</string>
-    <string name="about_check_updates">Check for updates</string>
     <string name="about_project_section">Project</string>
     <string name="about_source_code">Source code</string>
     <string name="about_releases">Releases</string>

@@ -342,7 +342,6 @@
     <string name="settings_files_section">Files</string>
     <string name="settings_about_section">About</string>
     <string name="settings_auto_start">Auto-start on boot</string>
-    <string name="settings_aidl_mode">AIDL mode</string>
     <string name="settings_global_mode">Global mode</string>
     <string name="settings_import_preset">Import Preset</string>
     <string name="settings_import_kernel">Import Kernel</string>
@@ -499,7 +498,6 @@
     <string name="about_backend_aidl">AIDL</string>
     <string name="about_backend_legacy">Legacy HAL</string>
     <string name="about_updates_section">Updates</string>
-    <string name="about_check_updates">Check for updates</string>
     <string name="about_project_section">Project</string>
     <string name="about_source_code">Source code</string>
     <string name="about_releases">Releases</string>

@@ -64,7 +64,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">Диапазон: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">Диапазон: %1$s \u2013 %2$s %3$s</string>
-    <string name="dialog_invalid_number">Некорректное число</string>
+    <string name="dialog_invalid_number">Invalid number</string>
     <string name="dialog_out_of_range">Out of range</string>
 
     <!-- Output / Master limiter -->
@@ -131,13 +131,13 @@
     <string name="label_dynamic_eq_filter_type">Тип фильтра</string>
     <string name="dialog_delete_band">Удалить полосу</string>
     <string name="dialog_delete_band_confirm">Удалить полосу %1$s?</string>
-    <string name="action_add_band">Добавить полосу</string>
-    <string name="action_delete_band">Удалить полосу</string>
+    <string name="action_add_band">Add Band</string>
+    <string name="action_delete_band">Delete Band</string>
 
     <!-- Effect header states -->
-    <string name="state_expanded">Развёрнуто</string>
-    <string name="state_collapsed">Свёрнуто</string>
-    <string name="effect_help_long_press">Показать справку</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="effect_help_long_press">Show help</string>
 
     <!-- Convolver -->
     <string name="section_convolver">Конвольвер</string>
@@ -342,7 +342,6 @@
     <string name="settings_files_section">Файлы</string>
     <string name="settings_about_section">О приложении</string>
     <string name="settings_auto_start">Автозапуск при загрузке</string>
-    <string name="settings_aidl_mode">Режим AIDL</string>
     <string name="settings_global_mode">Глобальный режим</string>
     <string name="settings_import_preset">Импортировать профиль</string>
     <string name="settings_import_kernel">Импортировать импульс</string>
@@ -355,29 +354,29 @@
     <string name="settings_driver_version">Версия драйвера</string>
     <string name="settings_driver_arch">Архитектура драйвера</string>
     <string name="settings_app_version">Версия приложения</string>
-    <string name="settings_auto_check_updates">Автопроверка обновлений</string>
-    <string name="settings_auto_check_updates_desc">Проверять обновления приложения при запуске</string>
-    <string name="settings_include_rc_updates">Включать предварительные версии</string>
-    <string name="settings_include_rc_updates_desc">Разрешить обновления RC и предварительных версий</string>
+    <string name="settings_auto_check_updates">Auto check for updates</string>
+    <string name="settings_auto_check_updates_desc">Check for app updates automatically</string>
+    <string name="settings_include_rc_updates">Include pre-release updates</string>
+    <string name="settings_include_rc_updates_desc">Allow release candidate updates</string>
     <string name="import_success">Импортирование выполнено</string>
     <string name="import_failed">Импортирование неудачно</string>
 
     <!-- Per-App Filter -->
-    <string name="settings_per_app_filter">Фильтр по приложениям</string>
+    <string name="settings_per_app_filter">Per-app audio filtering</string>
     <string name="per_app_filter_global_disabled">Disabled while Global mode is active</string>
-    <string name="per_app_filter_exclude_summary">Исключение · %1$d выбрано</string>
-    <string name="per_app_filter_include_summary">Включение · %1$d выбрано</string>
-    <string name="per_app_filter_title">Фильтр по приложениям</string>
-    <string name="filter_mode_exclude">Исключение</string>
-    <string name="filter_mode_include">Включение</string>
-    <string name="filter_mode_exclude_desc">Эффекты применяются ко всем приложениям, кроме отмеченных ниже.</string>
-    <string name="filter_mode_include_desc">Эффекты применяются ТОЛЬКО к отмеченным ниже приложениям.</string>
-    <string name="per_app_filter_search">Поиск приложений</string>
-    <string name="excluded_apps_empty">Подходящие приложения не найдены</string>
-    <string name="per_app_filter_loading">Загрузка приложений\u2026</string>
-    <string name="per_app_filter_error">Не удалось загрузить список приложений</string>
-    <string name="action_retry">Повторить</string>
-    <string name="per_app_filter_show_system">Показывать системные приложения</string>
+    <string name="per_app_filter_exclude_summary">Exclude mode · %1$d excluded</string>
+    <string name="per_app_filter_include_summary">Include mode · %1$d included</string>
+    <string name="per_app_filter_title">Per-App Audio Filtering</string>
+    <string name="filter_mode_exclude">Exclude</string>
+    <string name="filter_mode_include">Include</string>
+    <string name="filter_mode_exclude_desc">Audio effects are applied to all apps except those checked below.</string>
+    <string name="filter_mode_include_desc">Audio effects are applied ONLY to apps checked below.</string>
+    <string name="per_app_filter_search">Search apps</string>
+    <string name="excluded_apps_empty">No matching apps found</string>
+    <string name="per_app_filter_loading">Loading apps\u2026</string>
+    <string name="per_app_filter_error">Could not load installed apps</string>
+    <string name="action_retry">Retry</string>
+    <string name="per_app_filter_show_system">Show system apps</string>
 
     <!-- Update -->
     <string name="update_checking">Проверка обновлений\u2026</string>
@@ -420,9 +419,9 @@
     <!-- Actions -->
     <string name="action_save">Сохранить</string>
     <string name="action_close">Закрыть</string>
-    <string name="action_back">Назад</string>
+    <string name="action_back">Back</string>
     <string name="action_rename">Переименовать</string>
-    <string name="action_edit_value">Изменить %1$s</string>
+    <string name="action_edit_value">Edit %1$s</string>
     <string name="action_reset">Сброс</string>
     <string name="action_load">Загрузить</string>
     <string name="action_update">Обновить</string>
@@ -435,16 +434,16 @@
     <string name="debug_mode_enabled">Режим отладки включен</string>
     <string name="debug_already_enabled">Режим отладки уже включен</string>
     <string name="debug_search_hint">Фильтр логов…</string>
-    <string name="debug_log_empty">Нет записей лога</string>
+    <string name="debug_log_empty">No log entries</string>
     <string name="debug_disable_debug">Выключить отладку</string>
     <string name="debug_export_title">Экспорт логов</string>
     <string name="debug_export_confirm">Сохранить логи приложения и драйвера во внешнее хранилище?\n\n%1$s\n%2$s</string>
     <string name="debug_export_action">Экспортировать</string>
     <string name="debug_export_done">Логи экспортированы в %1$s</string>
     <string name="debug_export_failed">Сбой экспорта</string>
-    <string name="debug_jump_to_latest">Перейти к последним</string>
-    <string name="debug_stream_error_app">Журнал приложения: %1$s</string>
-    <string name="debug_stream_error_driver">Журнал драйвера: %1$s</string>
+    <string name="debug_jump_to_latest">Jump to latest</string>
+    <string name="debug_stream_error_app">App log: %1$s</string>
+    <string name="debug_stream_error_driver">Driver log: %1$s</string>
     <string name="debug_clear_title">Clear logs</string>
     <string name="debug_clear_confirm">Delete saved app logs and clear the driver log buffer?</string>
     <string name="debug_cleared">Logs cleared</string>
@@ -500,7 +499,6 @@
     <string name="about_backend_aidl">AIDL</string>
     <string name="about_backend_legacy">Legacy HAL</string>
     <string name="about_updates_section">Updates</string>
-    <string name="about_check_updates">Check for updates</string>
     <string name="about_project_section">Project</string>
     <string name="about_source_code">Source code</string>
     <string name="about_releases">Releases</string>

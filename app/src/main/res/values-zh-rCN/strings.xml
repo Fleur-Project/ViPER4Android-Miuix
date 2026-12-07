@@ -64,7 +64,7 @@
     <!-- Numeric input dialog -->
     <string name="dialog_value_range">范围: %1$s \u2013 %2$s</string>
     <string name="dialog_value_range_unit">范围: %1$s \u2013 %2$s %3$s</string>
-    <string name="dialog_invalid_number">无效数字</string>
+    <string name="dialog_invalid_number">Invalid number</string>
     <string name="dialog_out_of_range">Out of range</string>
 
     <!-- Output / Master limiter -->
@@ -131,13 +131,13 @@
     <string name="label_dynamic_eq_filter_type">滤波类型</string>
     <string name="dialog_delete_band">删除频段</string>
     <string name="dialog_delete_band_confirm">Remove %1$s Band?</string>
-    <string name="action_add_band">添加频段</string>
-    <string name="action_delete_band">删除频段</string>
+    <string name="action_add_band">Add Band</string>
+    <string name="action_delete_band">Delete Band</string>
 
     <!-- Effect header states -->
-    <string name="state_expanded">已展开</string>
-    <string name="state_collapsed">已收起</string>
-    <string name="effect_help_long_press">显示帮助</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
+    <string name="effect_help_long_press">Show help</string>
 
     <!-- Convolver -->
     <string name="section_convolver">脉冲卷积器</string>
@@ -342,7 +342,6 @@
     <string name="settings_files_section">文件</string>
     <string name="settings_about_section">关于</string>
     <string name="settings_auto_start">开机自启</string>
-    <string name="settings_aidl_mode">AIDL 模式</string>
     <string name="settings_global_mode">全局模式</string>
     <string name="settings_import_preset">导入预设</string>
     <string name="settings_import_kernel">导入内核</string>
@@ -355,29 +354,29 @@
     <string name="settings_driver_version">驱动版本</string>
     <string name="settings_driver_arch">驱动架构</string>
     <string name="settings_app_version">应用版本</string>
-    <string name="settings_auto_check_updates">自动检查更新</string>
-    <string name="settings_auto_check_updates_desc">启动应用时自动检查更新</string>
-    <string name="settings_include_rc_updates">包含候选版本</string>
-    <string name="settings_include_rc_updates_desc">允许 RC 和预发布更新</string>
+    <string name="settings_auto_check_updates">Auto check for updates</string>
+    <string name="settings_auto_check_updates_desc">Check for app updates automatically</string>
+    <string name="settings_include_rc_updates">Include pre-release updates</string>
+    <string name="settings_include_rc_updates_desc">Allow release candidate updates</string>
     <string name="import_success">导入成功</string>
     <string name="import_failed">导入失败</string>
 
     <!-- Per-App Filter -->
-    <string name="settings_per_app_filter">分应用音频过滤</string>
+    <string name="settings_per_app_filter">Per-app audio filtering</string>
     <string name="per_app_filter_global_disabled">Disabled while Global mode is active</string>
-    <string name="per_app_filter_exclude_summary">排除模式 · 已排除 %1$d 个</string>
-    <string name="per_app_filter_include_summary">包含模式 · 已包含 %1$d 个</string>
-    <string name="per_app_filter_title">分应用音频过滤</string>
-    <string name="filter_mode_exclude">排除</string>
-    <string name="filter_mode_include">包含</string>
-    <string name="filter_mode_exclude_desc">除下方勾选的应用外，音频效果将应用于所有应用。</string>
-    <string name="filter_mode_include_desc">音频效果仅应用于下方勾选的应用。</string>
-    <string name="per_app_filter_search">搜索应用</string>
-    <string name="excluded_apps_empty">未找到匹配的应用</string>
-    <string name="per_app_filter_loading">正在加载应用\u2026</string>
-    <string name="per_app_filter_error">无法加载已安装应用</string>
-    <string name="action_retry">重试</string>
-    <string name="per_app_filter_show_system">显示系统应用</string>
+    <string name="per_app_filter_exclude_summary">Exclude mode · %1$d excluded</string>
+    <string name="per_app_filter_include_summary">Include mode · %1$d included</string>
+    <string name="per_app_filter_title">Per-App Audio Filtering</string>
+    <string name="filter_mode_exclude">Exclude</string>
+    <string name="filter_mode_include">Include</string>
+    <string name="filter_mode_exclude_desc">Audio effects are applied to all apps except those checked below.</string>
+    <string name="filter_mode_include_desc">Audio effects are applied ONLY to apps checked below.</string>
+    <string name="per_app_filter_search">Search apps</string>
+    <string name="excluded_apps_empty">No matching apps found</string>
+    <string name="per_app_filter_loading">Loading apps\u2026</string>
+    <string name="per_app_filter_error">Could not load installed apps</string>
+    <string name="action_retry">Retry</string>
+    <string name="per_app_filter_show_system">Show system apps</string>
 
     <!-- Update -->
     <string name="update_checking">正在检查更新\u2026</string>
@@ -420,9 +419,9 @@
     <!-- Actions -->
     <string name="action_save">保存</string>
     <string name="action_close">关闭</string>
-    <string name="action_back">返回</string>
+    <string name="action_back">Back</string>
     <string name="action_rename">重命名</string>
-    <string name="action_edit_value">编辑 %1$s</string>
+    <string name="action_edit_value">Edit %1$s</string>
     <string name="action_reset">重置</string>
     <string name="action_load">加载</string>
     <string name="action_update">更新</string>
@@ -435,16 +434,16 @@
     <string name="debug_mode_enabled">调试模式已启用</string>
     <string name="debug_already_enabled">调试模式已处于启用状态</string>
     <string name="debug_search_hint">筛选日志\u2026</string>
-    <string name="debug_log_empty">暂无日志记录</string>
+    <string name="debug_log_empty">No log entries</string>
     <string name="debug_disable_debug">禁用调试</string>
     <string name="debug_export_title">导出日志</string>
     <string name="debug_export_confirm">将应用和驱动日志保存到外部存储?\n\n%1$s\n%2$s</string>
     <string name="debug_export_action">导出</string>
     <string name="debug_export_done">日志已导出到 %1$s</string>z
     <string name="debug_export_failed">导出失败</string>
-    <string name="debug_jump_to_latest">跳到最新</string>
-    <string name="debug_stream_error_app">应用日志：%1$s</string>
-    <string name="debug_stream_error_driver">驱动日志：%1$s</string>
+    <string name="debug_jump_to_latest">Jump to latest</string>
+    <string name="debug_stream_error_app">App log: %1$s</string>
+    <string name="debug_stream_error_driver">Driver log: %1$s</string>
     <string name="debug_clear_title">Clear logs</string>
     <string name="debug_clear_confirm">Delete saved app logs and clear the driver log buffer?</string>
     <string name="debug_cleared">Logs cleared</string>
@@ -499,7 +498,6 @@
     <string name="about_backend_aidl">AIDL</string>
     <string name="about_backend_legacy">Legacy HAL</string>
     <string name="about_updates_section">Updates</string>
-    <string name="about_check_updates">Check for updates</string>
     <string name="about_project_section">Project</string>
     <string name="about_source_code">Source code</string>
     <string name="about_releases">Releases</string>
