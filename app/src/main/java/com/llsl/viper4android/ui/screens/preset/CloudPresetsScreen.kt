@@ -10,7 +10,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,6 +57,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,7 +89,6 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
-import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.components.viperPageScroll
@@ -100,6 +100,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
@@ -112,16 +114,21 @@ import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -239,6 +246,8 @@ fun CloudPresetsScreen(
 
     var searchExpanded by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val moreAnchor = rememberGlassPopupAnchor()
 
     var activeOverlay by remember { mutableStateOf<CloudActiveOverlay?>(null) }
     var retainedOverlay by remember { mutableStateOf<CloudActiveOverlay?>(null) }
@@ -280,6 +289,12 @@ fun CloudPresetsScreen(
     LaunchedEffect(readyCatalog) {
         if (readyCatalog == null) {
             searchExpanded = false
+            showMoreMenu = false
+        }
+    }
+    LaunchedEffect(searchExpanded, isSelectionMode, activeOverlay) {
+        if (searchExpanded || isSelectionMode || activeOverlay != null) {
+            showMoreMenu = false
         }
     }
 
@@ -309,19 +324,21 @@ fun CloudPresetsScreen(
             }
         }
 
+    val presetsTabLabel = stringResource(R.string.cloud_tab_presets)
+    val ddcTabLabel = stringResource(R.string.cloud_tab_ddc)
+    val kernelsTabLabel = stringResource(R.string.cloud_tab_kernels)
     val tabLabels =
-        listOf(
-            stringResource(R.string.cloud_tab_presets),
-            stringResource(R.string.cloud_tab_ddc),
-            stringResource(R.string.cloud_tab_kernels),
-        )
+        remember(presetsTabLabel, ddcTabLabel, kernelsTabLabel) {
+            listOf(presetsTabLabel, ddcTabLabel, kernelsTabLabel)
+        }
+    val pullText = stringResource(R.string.cloud_refresh_pull)
+    val releaseText = stringResource(R.string.cloud_refresh_release)
+    val progressText = stringResource(R.string.cloud_refresh_progress)
+    val doneText = stringResource(R.string.cloud_refresh_done)
     val refreshTexts =
-        listOf(
-            stringResource(R.string.cloud_refresh_pull),
-            stringResource(R.string.cloud_refresh_release),
-            stringResource(R.string.cloud_refresh_progress),
-            stringResource(R.string.cloud_refresh_done),
-        )
+        remember(pullText, releaseText, progressText, doneText) {
+            listOf(pullText, releaseText, progressText, doneText)
+        }
 
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
@@ -403,502 +420,563 @@ fun CloudPresetsScreen(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
-
-        ViperGlassScaffold(
-            title =
-                if (isSelectionMode) {
-                    stringResource(R.string.cloud_selected_count, selectedPaths.size)
-                } else {
-                    stringResource(R.string.cloud_presets_title)
-                },
-            expandable = !isWideWindow && !isSelectionMode,
-            isContentScrolled = isContentScrolled,
-            topBarContentModifier =
-                Modifier
-                    .glassSearchBarTransition(searchExpanded) { searchBarAlpha.value }
-                    .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-            topBarBackgroundAlpha = { searchBarAlpha.value },
-            scrollBehavior = activeScrollBehavior,
-            navigationIcon = {
-                if (isSelectionMode) {
-                    val isCancelling = batchProgress?.isCancelling == true
-                    ViperTopBarIconButton(
-                        symbol = MiuixIcons.Symbol.Close1,
-                        contentDescription =
-                            stringResource(
-                                if (isCancelling) R.string.cloud_cancelling else android.R.string.cancel,
-                            ),
-                        enabled = !isCancelling,
-                        onClick = {
-                            if (batchProgress != null) {
-                                viewModel.cancelBatchDownload()
-                            } else {
-                                viewModel.clearSelection()
+    val multiSelectLabel = stringResource(R.string.cloud_action_multi_select)
+    val refreshLabel = stringResource(R.string.cloud_action_refresh)
+    val hasActiveItems = activeRawItems.isNotEmpty()
+    val moreEntries =
+        remember(hasActiveItems, multiSelectLabel, refreshLabel) {
+            listOf(
+                DropdownEntry(
+                    items =
+                        buildList {
+                            if (hasActiveItems) {
+                                add(
+                                    DropdownItem(
+                                        text = multiSelectLabel,
+                                        onClick = { viewModel.enterSelectionMode() },
+                                    ),
+                                )
                             }
+                            add(
+                                DropdownItem(
+                                    text = refreshLabel,
+                                    onClick = { viewModel.loadCatalog(forceRefresh = true) },
+                                ),
+                            )
                         },
-                    )
-                } else {
-                    MiuixBackButton(onClick = onBack)
-                }
+                ),
+            )
+        }
+
+    ViperGlassScaffold(
+        title =
+            if (isSelectionMode) {
+                stringResource(R.string.cloud_selection_title)
+            } else {
+                stringResource(R.string.cloud_presets_title)
             },
-            actions = {
-                if (readyCatalog != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
-                        if (isSelectionMode) {
-                            if (batchProgress == null && activeRawItems.isNotEmpty()) {
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.Search,
-                                    contentDescription = stringResource(R.string.cloud_search_desc),
-                                    onClick = { searchExpanded = true },
-                                )
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.SelectAll,
-                                    contentDescription = stringResource(R.string.cloud_action_select_all),
-                                    onClick = {
-                                        viewModel.toggleSelectAllVisible(activeRawItems.map { it.path })
-                                    },
-                                )
-                            }
+        expandable = false,
+        isContentScrolled = isContentScrolled,
+        topBarContentModifier =
+            Modifier
+                .glassSearchBarTransition(searchExpanded) { searchBarAlpha.value }
+                .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+        topBarBackgroundAlpha = { searchBarAlpha.value },
+        scrollBehavior = activeScrollBehavior,
+        navigationIcon = {
+            if (isSelectionMode) {
+                val isCancelling = batchProgress?.isCancelling == true
+                ViperTopBarIconButton(
+                    symbol = MiuixIcons.Symbol.Close1,
+                    contentDescription =
+                        stringResource(
+                            if (isCancelling) R.string.cloud_cancelling else android.R.string.cancel,
+                        ),
+                    enabled = !isCancelling,
+                    onClick = {
+                        if (batchProgress != null) {
+                            viewModel.cancelBatchDownload()
                         } else {
-                            if (activeRawItems.isNotEmpty()) {
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.Search,
-                                    contentDescription = stringResource(R.string.cloud_search_desc),
-                                    onClick = { searchExpanded = true },
-                                )
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.MultiSelect,
-                                    contentDescription = stringResource(R.string.cloud_action_multi_select),
-                                    onClick = { viewModel.enterSelectionMode() },
-                                )
-                            }
+                            viewModel.clearSelection()
+                        }
+                    },
+                )
+            } else {
+                MiuixBackButton(onClick = onBack)
+            }
+        },
+        actions = {
+            if (readyCatalog != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                    if (isSelectionMode) {
+                        if (batchProgress == null && hasActiveItems) {
                             ViperTopBarIconButton(
-                                symbol = MiuixIcons.Symbol.Refresh,
-                                contentDescription = stringResource(R.string.cloud_action_refresh),
-                                onClick = { viewModel.loadCatalog(forceRefresh = true) },
+                                symbol = MiuixIcons.Symbol.Search,
+                                contentDescription = stringResource(R.string.cloud_search_desc),
+                                onClick = { searchExpanded = true },
+                            )
+                            ViperTopBarIconButton(
+                                symbol = MiuixIcons.Symbol.SelectAll,
+                                contentDescription = stringResource(R.string.cloud_action_select_all),
+                                onClick = {
+                                    viewModel.toggleSelectAllVisible(activeRawItems.map { it.path })
+                                },
+                            )
+                        }
+                    } else {
+                        if (hasActiveItems) {
+                            ViperTopBarIconButton(
+                                symbol = MiuixIcons.Symbol.Search,
+                                contentDescription = stringResource(R.string.cloud_search_desc),
+                                onClick = { searchExpanded = true },
+                            )
+                        }
+                        GlassIconButton(
+                            onClick = { showMoreMenu = !showMoreMenu },
+                            inheritTopBarMaterial = true,
+                            modifier =
+                                Modifier
+                                    .semantics { role = Role.Button }
+                                    .glassPopupAnchor(
+                                        anchor = moreAnchor,
+                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                        floating = isContentScrolled,
+                                    ),
+                        ) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.More,
+                                contentDescription = stringResource(R.string.cloud_more_actions),
+                                weight = SymbolWeights.Medium,
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(UiDimens.IconLarge).glassPopupAnchorContent(moreAnchor),
                             )
                         }
                     }
                 }
-            },
-            topBarBottomContent = { contentBackdrop ->
-                if (catalogState !is CloudCatalogUiState.Error) {
-                    GlassTabRow(
-                        tabs = tabLabels,
-                        selectedIndex = tabCoordinator.selectedTab,
-                        onSelect = tabCoordinator::select,
-                        backdrop = contentBackdrop,
-                        surfaceAlpha = if (isContentScrolled) 1f else 0f,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = UiDimens.Large)
-                                .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                    )
-                }
-            },
-            bottomBar = {
-                AnimatedVisibility(
-                    visible = (!searchExpanded && isSelectionMode) || batchProgress != null,
-                    enter = fadeIn() + slideInVertically { it },
-                    exit = fadeOut() + slideOutVertically { it },
-                ) {
-                    val kindCounts = selectedStats.third
-                    val activeCategoryBreakdown =
-                        remember(kindCounts, tabLabels) {
-                            val parts =
-                                tabLabels.indices.mapNotNull { idx ->
-                                    val count = kindCounts[idx]
-                                    if (count > 0) "${tabLabels[idx]} $count" else null
-                                }
-                            if (parts.size > 1) parts.joinToString(" · ") else null
-                        }
-                    CloudSelectionBottomBar(
-                        selectedCount = selectedPaths.size,
-                        selectedBytes = selectedStats.first,
-                        selectedHasPresets = selectedStats.second,
-                        categoryBreakdown = activeCategoryBreakdown,
-                        batchProgress = batchProgress,
-                        onClearSelection = viewModel::clearSelectedPaths,
-                        onCancelBatch = viewModel::cancelBatchDownload,
-                        onDownloadBatch = {
-                            if (isPreparingBatch || batchProgress != null || activeOverlay != null) return@CloudSelectionBottomBar
-                            isPreparingBatch = true
-                            scope.launch {
-                                try {
-                                    val draft = viewModel.buildBatchConfirmDraft() ?: return@launch
-                                    openOverlay { sessionId ->
-                                        CloudActiveOverlay.BatchConfirm(sessionId = sessionId, draft = draft)
-                                    }
-                                    viewModel.inspectBatchSelection()
-                                } finally {
-                                    isPreparingBatch = false
-                                }
+            }
+        },
+        topBarBottomContent = { contentBackdrop ->
+            if (catalogState !is CloudCatalogUiState.Error) {
+                GlassTabRow(
+                    tabs = tabLabels,
+                    selectedIndex = tabCoordinator.selectedTab,
+                    onSelect = tabCoordinator::select,
+                    backdrop = contentBackdrop,
+                    surfaceAlpha = if (isContentScrolled) 1f else 0f,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = UiDimens.Large)
+                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                )
+            }
+        },
+        bottomBar = {
+            AnimatedVisibility(
+                visible = (!searchExpanded && isSelectionMode) || batchProgress != null,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it },
+            ) {
+                val kindCounts = selectedStats.third
+                val activeCategoryBreakdown =
+                    remember(kindCounts, tabLabels) {
+                        val parts =
+                            tabLabels.indices.mapNotNull { idx ->
+                                val count = kindCounts[idx]
+                                if (count > 0) "${tabLabels[idx]} $count" else null
                             }
-                        },
-                    )
-                }
-            },
-            dialogs = {
-                when (val currentOverlay = retainedOverlay) {
-                    is CloudActiveOverlay.PresetAction -> {
-                        CloudPresetActionDialog(
-                            item = currentOverlay.item,
-                            installed = currentOverlay.installed,
-                            previewState = presetPreviewState,
-                            show = activeOverlay == currentOverlay,
-                            onDownloadAndApply = {
-                                activeOverlay = null
-                                viewModel.downloadSingle(
-                                    item = currentOverlay.item,
-                                    onLocalFilesChanged = onLocalFilesChanged,
-                                    applyAfterDownload = true,
-                                    onApplyPreset = onApplyPreset,
-                                )
-                            },
-                            onDownloadOnly = {
-                                activeOverlay = null
-                                viewModel.downloadSingle(
-                                    item = currentOverlay.item,
-                                    onLocalFilesChanged = onLocalFilesChanged,
-                                )
-                            },
-                            onDismiss = { activeOverlay = null },
-                            onDismissFinished = {
-                                if (activeOverlay?.sessionId != currentOverlay.sessionId) {
-                                    if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
-                                        retainedOverlay = null
-                                    }
-                                    viewModel.clearPresetPreview()
-                                }
-                            },
-                        )
+                        if (parts.size > 1) parts.joinToString(" · ") else null
                     }
-
-                    is CloudActiveOverlay.OverwriteConfirm -> {
-                        ConfirmDialog(
-                            title = stringResource(R.string.cloud_overwrite_title),
-                            body =
-                                stringResource(
-                                    R.string.cloud_overwrite_confirm,
-                                    currentOverlay.item.displayName,
-                                ),
-                            confirmLabel = stringResource(R.string.cloud_action_download),
-                            onConfirm = {
-                                activeOverlay = null
-                                viewModel.downloadSingle(currentOverlay.item, onLocalFilesChanged)
-                            },
-                            onDismiss = { activeOverlay = null },
-                            show = activeOverlay == currentOverlay,
-                            onDismissFinished = {
-                                if (activeOverlay?.sessionId != currentOverlay.sessionId &&
-                                    retainedOverlay?.sessionId == currentOverlay.sessionId
-                                ) {
+                CloudSelectionBottomBar(
+                    selectedCount = selectedPaths.size,
+                    selectedBytes = selectedStats.first,
+                    selectedHasPresets = selectedStats.second,
+                    categoryBreakdown = activeCategoryBreakdown,
+                    batchProgress = batchProgress,
+                    onClearSelection = viewModel::clearSelectedPaths,
+                    onCancelBatch = viewModel::cancelBatchDownload,
+                    onDownloadBatch = {
+                        if (isPreparingBatch || batchProgress != null || activeOverlay != null) return@CloudSelectionBottomBar
+                        isPreparingBatch = true
+                        scope.launch {
+                            try {
+                                val draft = viewModel.buildBatchConfirmDraft() ?: return@launch
+                                openOverlay { sessionId ->
+                                    CloudActiveOverlay.BatchConfirm(sessionId = sessionId, draft = draft)
+                                }
+                                viewModel.inspectBatchSelection()
+                            } finally {
+                                isPreparingBatch = false
+                            }
+                        }
+                    },
+                )
+            }
+        },
+        dialogs = {
+            when (val currentOverlay = retainedOverlay) {
+                is CloudActiveOverlay.PresetAction -> {
+                    CloudPresetActionDialog(
+                        item = currentOverlay.item,
+                        installed = currentOverlay.installed,
+                        previewState = presetPreviewState,
+                        show = activeOverlay == currentOverlay,
+                        onDownloadAndApply = {
+                            activeOverlay = null
+                            viewModel.downloadSingle(
+                                item = currentOverlay.item,
+                                onLocalFilesChanged = onLocalFilesChanged,
+                                applyAfterDownload = true,
+                                onApplyPreset = onApplyPreset,
+                            )
+                        },
+                        onDownloadOnly = {
+                            activeOverlay = null
+                            viewModel.downloadSingle(
+                                item = currentOverlay.item,
+                                onLocalFilesChanged = onLocalFilesChanged,
+                            )
+                        },
+                        onDismiss = { activeOverlay = null },
+                        onDismissFinished = {
+                            if (activeOverlay?.sessionId != currentOverlay.sessionId) {
+                                if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
                                     retainedOverlay = null
                                 }
-                            },
-                        )
-                    }
-
-                    is CloudActiveOverlay.BatchConfirm -> {
-                        CloudBatchConfirmDialog(
-                            draft = currentOverlay.draft,
-                            previewState = batchPreviewState,
-                            show = activeOverlay == currentOverlay,
-                            onConfirm = {
-                                activeOverlay = null
-                                viewModel.downloadSelected(onLocalFilesChanged)
-                            },
-                            onDismiss = { activeOverlay = null },
-                            onDismissFinished = {
-                                if (activeOverlay?.sessionId != currentOverlay.sessionId) {
-                                    if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
-                                        retainedOverlay = null
-                                    }
-                                    viewModel.clearBatchPreview()
-                                }
-                            },
-                        )
-                    }
-
-                    null -> Unit
+                                viewModel.clearPresetPreview()
+                            }
+                        },
+                    )
                 }
-            },
-            overlay = {
-                ViperSearchOverlay(
-                    expanded = searchExpanded,
-                    label = stringResource(R.string.cloud_search_hint),
-                    onDismissRequest = { searchExpanded = false },
-                ) { searchPadding, searchModifier, searchListState, query ->
-                    val filtered =
-                        remember(activeRawItems, query, itemComparator) {
-                            val matched =
-                                if (query.isEmpty()) {
-                                    activeRawItems
-                                } else {
-                                    activeRawItems.filter { it.displayName.contains(query, ignoreCase = true) }
+
+                is CloudActiveOverlay.OverwriteConfirm -> {
+                    ConfirmDialog(
+                        title = stringResource(R.string.cloud_overwrite_title),
+                        body =
+                            stringResource(
+                                R.string.cloud_overwrite_confirm,
+                                currentOverlay.item.displayName,
+                            ),
+                        confirmLabel = stringResource(R.string.cloud_action_download),
+                        onConfirm = {
+                            activeOverlay = null
+                            viewModel.downloadSingle(currentOverlay.item, onLocalFilesChanged)
+                        },
+                        onDismiss = { activeOverlay = null },
+                        show = activeOverlay == currentOverlay,
+                        onDismissFinished = {
+                            if (activeOverlay?.sessionId != currentOverlay.sessionId &&
+                                retainedOverlay?.sessionId == currentOverlay.sessionId
+                            ) {
+                                retainedOverlay = null
+                            }
+                        },
+                    )
+                }
+
+                is CloudActiveOverlay.BatchConfirm -> {
+                    CloudBatchConfirmDialog(
+                        draft = currentOverlay.draft,
+                        previewState = batchPreviewState,
+                        show = activeOverlay == currentOverlay,
+                        onConfirm = {
+                            activeOverlay = null
+                            viewModel.downloadSelected(onLocalFilesChanged)
+                        },
+                        onDismiss = { activeOverlay = null },
+                        onDismissFinished = {
+                            if (activeOverlay?.sessionId != currentOverlay.sessionId) {
+                                if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
+                                    retainedOverlay = null
                                 }
-                            matched.sortedWith(itemComparator)
+                                viewModel.clearBatchPreview()
+                            }
+                        },
+                    )
+                }
+
+                null -> Unit
+            }
+        },
+        overlay = { overlayBackdrop ->
+            GlassIconDropdownMenu(
+                show = showMoreMenu,
+                onDismissRequest = { showMoreMenu = false },
+                anchor = moreAnchor,
+                anchorContent = {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.More,
+                        contentDescription = null,
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UiDimens.IconLarge),
+                    )
+                },
+                entries = moreEntries,
+                backdrop = overlayBackdrop,
+                collapseOnSelection = true,
+            )
+            ViperSearchOverlay(
+                expanded = searchExpanded,
+                label = stringResource(R.string.cloud_search_category_hint, activeKind.localizedLabel()),
+                onDismissRequest = { searchExpanded = false },
+            ) { searchPadding, searchModifier, searchListState, query ->
+                val filtered =
+                    remember(activeRawItems, query, itemComparator) {
+                        val matched =
+                            if (query.isEmpty()) {
+                                activeRawItems
+                            } else {
+                                activeRawItems.filter { it.displayName.contains(query, ignoreCase = true) }
+                            }
+                        matched.sortedWith(itemComparator)
+                    }
+                LazyColumn(
+                    state = searchListState,
+                    contentPadding = searchPadding,
+                    overscrollEffect = null,
+                    modifier = searchModifier,
+                ) {
+                    if (filtered.isEmpty()) {
+                        centeredEmptyItem(R.string.cloud_empty)
+                    } else {
+                        cloudRepoItems(
+                            items = filtered,
+                            context = context,
+                            isSelectionMode = isSelectionMode,
+                            selectedPaths = selectedPaths,
+                            downloadingPaths = downloadingPaths,
+                            installedPresets = installedPresets,
+                            installedDdcs = installedDdcs,
+                            installedKernels = installedKernels,
+                            semanticSuccessColor = semanticColors.statusActiveGreen,
+                            onItemClick = { item, installed ->
+                                handleItemClick(item, installed, fromSearch = true)
+                            },
+                            onItemLongClick = ::handleItemLongClick,
+                        )
+                    }
+                }
+            }
+        },
+    ) { paddingValues, scrollModifier ->
+        val snackbarHostState = LocalViperSnackbarHostState.current
+        val resources = LocalResources.current
+        LaunchedEffect(viewModel, snackbarHostState, resources) {
+            viewModel.events.collect { event ->
+                val message =
+                    when (event) {
+                        is CloudUiEvent.SingleDownloaded -> {
+                            val sizeLabel = Formatter.formatShortFileSize(context, event.totalDownloadedBytes)
+                            val assetsLabel = event.companionNames.joinToString(", ")
+                            when {
+                                event.applyFailed ->
+                                    resources.getString(R.string.cloud_downloaded_apply_failed, event.name, sizeLabel)
+
+                                event.applied && event.companionNames.isNotEmpty() ->
+                                    resources.getString(
+                                        R.string.cloud_downloaded_applied_companions,
+                                        event.name,
+                                        sizeLabel,
+                                        assetsLabel,
+                                    )
+
+                                event.applied ->
+                                    resources.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
+
+                                event.companionNames.isNotEmpty() ->
+                                    resources.getString(
+                                        R.string.cloud_downloaded_with_companions,
+                                        event.name,
+                                        sizeLabel,
+                                        assetsLabel,
+                                    )
+
+                                else ->
+                                    resources.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
+                            }
                         }
-                    LazyColumn(
-                        state = searchListState,
-                        contentPadding = searchPadding,
-                        overscrollEffect = null,
-                        modifier = searchModifier,
+
+                        is CloudUiEvent.BatchFinished -> {
+                            val summary = event.summary
+                            val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
+                            when {
+                                summary.succeededCount == 0 && summary.failedCount > 0 ->
+                                    resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
+
+                                summary.failedCount > 0 ->
+                                    resources.getString(
+                                        R.string.cloud_batch_partial_failed,
+                                        summary.succeededCount,
+                                        summary.requestedCount,
+                                        sizeLabel,
+                                        summary.failedCount,
+                                    )
+
+                                summary.companionCount > 0 ->
+                                    resources.getString(
+                                        R.string.cloud_batch_done_companions,
+                                        summary.succeededCount,
+                                        summary.requestedCount,
+                                        sizeLabel,
+                                        summary.companionCount,
+                                    )
+
+                                else ->
+                                    resources.getString(
+                                        R.string.cloud_batch_done,
+                                        summary.succeededCount,
+                                        summary.requestedCount,
+                                        sizeLabel,
+                                    )
+                            }
+                        }
+
+                        is CloudUiEvent.BatchCancelled -> {
+                            resources.getString(R.string.cloud_batch_cancelled, event.completed, event.total)
+                        }
+
+                        is CloudUiEvent.RefreshFailed -> {
+                            resources.getString(R.string.cloud_refresh_failed, event.detail)
+                        }
+
+                        is CloudUiEvent.Error -> {
+                            val detail = event.detail ?: resources.getString(R.string.cloud_download_failed_generic)
+                            resources.getString(R.string.cloud_download_failed, event.name, detail)
+                        }
+                    }
+                val duration =
+                    if (event is CloudUiEvent.Error ||
+                        event is CloudUiEvent.RefreshFailed ||
+                        event is CloudUiEvent.BatchFinished
                     ) {
-                        if (filtered.isEmpty()) {
-                            centeredEmptyItem(R.string.cloud_empty)
-                        } else {
-                            cloudRepoItems(
-                                items = filtered,
-                                context = context,
-                                isSelectionMode = isSelectionMode,
-                                selectedPaths = selectedPaths,
-                                downloadingPaths = downloadingPaths,
-                                installedPresets = installedPresets,
-                                installedDdcs = installedDdcs,
-                                installedKernels = installedKernels,
-                                semanticSuccessColor = semanticColors.statusActiveGreen,
-                                onItemClick = { item, installed ->
-                                    handleItemClick(item, installed, fromSearch = true)
-                                },
-                                onItemLongClick = ::handleItemLongClick,
-                            )
+                        SnackbarDuration.Long
+                    } else {
+                        SnackbarDuration.Short
+                    }
+                scope.showViperSnackbar(snackbarHostState, message, duration = duration)
+            }
+        }
+
+        val layoutDirection = LocalLayoutDirection.current
+        val horizontalStart = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard
+        val horizontalEnd = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard
+        val baseListPadding =
+            PaddingValues(
+                start = horizontalStart,
+                end = horizontalEnd,
+                top = paddingValues.calculateTopPadding() + UiDimens.Medium,
+                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+            )
+
+        when (val state = catalogState) {
+            is CloudCatalogUiState.Error -> {
+                LazyColumn(
+                    contentPadding = baseListPadding,
+                    overscrollEffect = null,
+                    modifier = scrollModifier,
+                ) {
+                    item(key = "cloud_error", contentType = "cloud_error") {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.cloud_load_failed, state.message),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    textAlign = TextAlign.Center,
+                                )
+                                val primaryColors = ButtonDefaults.buttonColorsPrimary()
+                                Button(
+                                    onClick = { viewModel.loadCatalog(forceRefresh = true) },
+                                    colors = primaryColors,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.action_retry),
+                                        style = MiuixTheme.textStyles.button,
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-            },
-        ) { paddingValues, scrollModifier ->
-            val snackbarHostState = LocalViperSnackbarHostState.current
-            val resources = LocalResources.current
-            LaunchedEffect(viewModel, snackbarHostState, resources) {
-                viewModel.events.collect { event ->
-                    val message =
-                        when (event) {
-                            is CloudUiEvent.SingleDownloaded -> {
-                                val sizeLabel = Formatter.formatShortFileSize(context, event.totalDownloadedBytes)
-                                val assetsLabel = event.companionNames.joinToString(", ")
-                                when {
-                                    event.applyFailed ->
-                                        resources.getString(R.string.cloud_downloaded_apply_failed, event.name, sizeLabel)
-
-                                    event.applied && event.companionNames.isNotEmpty() ->
-                                        resources.getString(
-                                            R.string.cloud_downloaded_applied_companions,
-                                            event.name,
-                                            sizeLabel,
-                                            assetsLabel,
-                                        )
-
-                                    event.applied ->
-                                        resources.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
-
-                                    event.companionNames.isNotEmpty() ->
-                                        resources.getString(
-                                            R.string.cloud_downloaded_with_companions,
-                                            event.name,
-                                            sizeLabel,
-                                            assetsLabel,
-                                        )
-
-                                    else ->
-                                        resources.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
-                                }
-                            }
-
-                            is CloudUiEvent.BatchFinished -> {
-                                val summary = event.summary
-                                val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
-                                when {
-                                    summary.succeededCount == 0 && summary.failedCount > 0 ->
-                                        resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
-
-                                    summary.failedCount > 0 ->
-                                        resources.getString(
-                                            R.string.cloud_batch_partial_failed,
-                                            summary.succeededCount,
-                                            summary.requestedCount,
-                                            sizeLabel,
-                                            summary.failedCount,
-                                        )
-
-                                    summary.companionCount > 0 ->
-                                        resources.getString(
-                                            R.string.cloud_batch_done_companions,
-                                            summary.succeededCount,
-                                            summary.requestedCount,
-                                            sizeLabel,
-                                            summary.companionCount,
-                                        )
-
-                                    else ->
-                                        resources.getString(
-                                            R.string.cloud_batch_done,
-                                            summary.succeededCount,
-                                            summary.requestedCount,
-                                            sizeLabel,
-                                        )
-                                }
-                            }
-
-                            is CloudUiEvent.BatchCancelled -> {
-                                resources.getString(R.string.cloud_batch_cancelled, event.completed, event.total)
-                            }
-
-                            is CloudUiEvent.RefreshFailed -> {
-                                resources.getString(R.string.cloud_refresh_failed, event.detail)
-                            }
-
-                            is CloudUiEvent.Error -> {
-                                val detail = event.detail ?: resources.getString(R.string.cloud_download_failed_generic)
-                                resources.getString(R.string.cloud_download_failed, event.name, detail)
-                            }
-                        }
-                    val duration =
-                        if (event is CloudUiEvent.Error ||
-                            event is CloudUiEvent.RefreshFailed ||
-                            event is CloudUiEvent.BatchFinished
-                        ) {
-                            SnackbarDuration.Long
-                        } else {
-                            SnackbarDuration.Short
-                        }
-                    scope.showViperSnackbar(snackbarHostState, message, duration = duration)
                 }
             }
 
-            val layoutDirection = LocalLayoutDirection.current
-            val horizontalStart = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard
-            val horizontalEnd = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard
-            val baseListPadding =
-                PaddingValues(
-                    start = horizontalStart,
-                    end = horizontalEnd,
-                    top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                    bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                )
-
-            when (val state = catalogState) {
-                CloudCatalogUiState.Loading -> {
-                    LazyColumn(
-                        contentPadding = baseListPadding,
+            CloudCatalogUiState.Loading,
+            is CloudCatalogUiState.Ready,
+            -> {
+                PullToRefresh(
+                    isRefreshing = isRefreshing,
+                    onRefresh = {
+                        if (readyCatalog != null) {
+                            viewModel.loadCatalog(forceRefresh = true)
+                        }
+                    },
+                    contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
+                    topAppBarScrollBehavior = null,
+                    refreshTexts = refreshTexts,
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 0,
+                        userScrollEnabled = false,
                         overscrollEffect = null,
-                        modifier = scrollModifier,
-                    ) {
-                        centeredLoadingItem(R.string.cloud_loading)
-                    }
-                }
-
-                is CloudCatalogUiState.Error -> {
-                    LazyColumn(
-                        contentPadding = baseListPadding,
-                        overscrollEffect = null,
-                        modifier = scrollModifier,
-                    ) {
-                        item(key = "cloud_error", contentType = "cloud_error") {
-                            Box(
-                                modifier = Modifier.fillParentMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                        flingBehavior = pagerFlingBehavior,
+                        pageNestedScrollConnection = PagerGestureNestedScrollConnection,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .pagerGestureOverride(
+                                    pagerState = pagerState,
+                                    flingBehavior = pagerFlingBehavior,
+                                    enabled = !searchExpanded,
+                                    onTriggered = { tabCoordinator.cancelAndSync() },
+                                ).then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                    ) { pageIndex ->
+                        val pageScrollBehavior = scrollBehaviors[pageIndex]
+                        when (state) {
+                            CloudCatalogUiState.Loading -> {
+                                LazyColumn(
+                                    state = listStates[pageIndex],
+                                    contentPadding = baseListPadding,
+                                    overscrollEffect = null,
+                                    modifier = Modifier.viperPageScroll(pageScrollBehavior),
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.cloud_load_failed, state.message),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    val primaryColors = ButtonDefaults.buttonColorsPrimary()
-                                    Button(
-                                        onClick = { viewModel.loadCatalog(forceRefresh = true) },
-                                        colors = primaryColors,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.action_retry),
-                                            style = MiuixTheme.textStyles.button,
-                                        )
-                                    }
+                                    centeredLoadingItem(R.string.cloud_loading)
                                 }
                             }
-                        }
-                    }
-                }
 
-                is CloudCatalogUiState.Ready -> {
-                    val catalog = state.catalog
-                    PullToRefresh(
-                        isRefreshing = isRefreshing,
-                        onRefresh = { viewModel.loadCatalog(forceRefresh = true) },
-                        contentPadding = PaddingValues(top = paddingValues.calculateTopPadding()),
-                        topAppBarScrollBehavior = null,
-                        refreshTexts = refreshTexts,
-                    ) {
-                        HorizontalPager(
-                            state = pagerState,
-                            beyondViewportPageCount = 0,
-                            userScrollEnabled = false,
-                            overscrollEffect = null,
-                            flingBehavior = pagerFlingBehavior,
-                            pageNestedScrollConnection = PagerGestureNestedScrollConnection,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .pagerGestureOverride(
-                                        pagerState = pagerState,
-                                        flingBehavior = pagerFlingBehavior,
-                                        enabled = !searchExpanded,
-                                        onTriggered = { tabCoordinator.cancelAndSync() },
-                                    ).then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                        ) { pageIndex ->
-                            val pageKind = CloudResourceKind.entries[pageIndex]
-                            val rawItems =
-                                remember(catalog, pageKind) {
-                                    when (pageKind) {
-                                        CloudResourceKind.PRESET -> catalog.presets
-                                        CloudResourceKind.DDC -> catalog.ddcs
-                                        CloudResourceKind.KERNEL -> catalog.kernels
+                            is CloudCatalogUiState.Ready -> {
+                                val catalog = state.catalog
+                                val pageKind = CloudResourceKind.entries[pageIndex]
+                                val rawItems =
+                                    remember(catalog, pageKind) {
+                                        when (pageKind) {
+                                            CloudResourceKind.PRESET -> catalog.presets
+                                            CloudResourceKind.DDC -> catalog.ddcs
+                                            CloudResourceKind.KERNEL -> catalog.kernels
+                                        }
                                     }
-                                }
-                            val indexed =
-                                remember(rawItems, itemComparator) {
-                                    buildAlphabetIndex(
-                                        items = rawItems,
-                                        comparator = itemComparator,
-                                        nameSelector = { it.displayName },
-                                    )
-                                }
-                            val pageScrollBehavior = scrollBehaviors[pageIndex]
-                            CloudResourcePage(
-                                indexed = indexed,
-                                staleError = state.staleError,
-                                listState = listStates[pageIndex],
-                                contentPadding = baseListPadding,
-                                isSelectionMode = isSelectionMode,
-                                selectedPaths = selectedPaths,
-                                downloadingPaths = downloadingPaths,
-                                installedPresets = installedPresets,
-                                installedDdcs = installedDdcs,
-                                installedKernels = installedKernels,
-                                onJumpScroll = { isAtTop ->
-                                    if (isAtTop) {
-                                        pageScrollBehavior.state.heightOffset = 0f
-                                        pageScrollBehavior.state.contentOffset = 0f
-                                    } else {
-                                        pageScrollBehavior.state.heightOffset = pageScrollBehavior.state.heightOffsetLimit
+                                val indexed =
+                                    remember(rawItems, itemComparator) {
+                                        buildAlphabetIndex(
+                                            items = rawItems,
+                                            comparator = itemComparator,
+                                            nameSelector = { it.displayName },
+                                        )
                                     }
-                                },
-                                onItemClick = { item, installed ->
-                                    handleItemClick(item, installed, fromSearch = false)
-                                },
-                                onItemLongClick = ::handleItemLongClick,
-                                semanticErrorColor = semanticColors.logLevelError,
-                                semanticSuccessColor = semanticColors.statusActiveGreen,
-                                modifier = Modifier.viperPageScroll(pageScrollBehavior),
-                            )
+                                CloudResourcePage(
+                                    indexed = indexed,
+                                    staleError = state.staleError,
+                                    listState = listStates[pageIndex],
+                                    contentPadding = baseListPadding,
+                                    isSelectionMode = isSelectionMode,
+                                    selectedPaths = selectedPaths,
+                                    downloadingPaths = downloadingPaths,
+                                    installedPresets = installedPresets,
+                                    installedDdcs = installedDdcs,
+                                    installedKernels = installedKernels,
+                                    onJumpScroll = { isAtTop ->
+                                        if (isAtTop) {
+                                            pageScrollBehavior.state.contentOffset = 0f
+                                        }
+                                    },
+                                    onItemClick = { item, installed ->
+                                        handleItemClick(item, installed, fromSearch = false)
+                                    },
+                                    onItemLongClick = ::handleItemLongClick,
+                                    semanticErrorColor = semanticColors.logLevelError,
+                                    semanticSuccessColor = semanticColors.statusActiveGreen,
+                                    modifier = Modifier.viperPageScroll(pageScrollBehavior),
+                                )
+                            }
+
+                            is CloudCatalogUiState.Error -> Unit
                         }
                     }
                 }

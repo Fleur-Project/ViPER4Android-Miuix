@@ -265,11 +265,13 @@
     <string name="preset_search_empty">No matching presets</string>
     <string name="preset_fast_scroller_desc">Alphabetical preset index</string>
     <string name="cloud_presets_title">Cloud Repository</string>
+    <string name="cloud_selection_title">Select items</string>
     <string name="cloud_tab_presets">Presets</string>
     <string name="cloud_tab_ddc">DDC</string>
     <string name="cloud_tab_kernels">Kernels</string>
     <string name="cloud_search_desc">Search repository</string>
-    <string name="cloud_search_hint">Search repository\u2026</string>
+    <string name="cloud_search_category_hint">Search %1$s\u2026</string>
+    <string name="cloud_more_actions">More actions</string>
     <string name="cloud_loading">Loading repository\u2026</string>
     <string name="cloud_empty">No matching items</string>
     <string name="cloud_load_failed">Failed to load repository: %1$s</string>
