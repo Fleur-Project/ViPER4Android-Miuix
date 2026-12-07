@@ -2,19 +2,19 @@ package com.llsl.viper4android.ui.screens.main
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,12 +34,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -55,6 +59,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
+import com.llsl.viper4android.ui.components.rememberViperBackdrop
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
@@ -69,8 +74,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
@@ -79,23 +92,28 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
-import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.HomeButton
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
@@ -206,6 +224,8 @@ fun ViperHomeScreen(
     var tuneCategory by rememberSaveable { mutableStateOf(TuneCategory.All) }
 
     var presetSearchExpanded by remember { mutableStateOf(false) }
+    var showPresetsMoreMenu by remember { mutableStateOf(false) }
+    val presetsMoreAnchor = rememberGlassPopupAnchor()
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -219,6 +239,7 @@ fun ViperHomeScreen(
         pagerCoordinator.syncFromPager()
         if (pagerState.currentPage != TAB_PRESETS) {
             presetSearchExpanded = false
+            showPresetsMoreMenu = false
         }
     }
 
@@ -292,13 +313,7 @@ fun ViperHomeScreen(
     }
 
     val currentPage = pagerCoordinator.selectedPage
-    val isContentScrolled by remember(pagerCoordinator, listStates, scrollBehaviors) {
-        derivedStateOf {
-            val page = pagerCoordinator.selectedPage
-            listStates[page].canScrollBackward || scrollBehaviors[page].state.overscrollOffset < -1f
-        }
-    }
-
+    val appNameLabel = stringResource(R.string.app_name)
     val tuneLabel = stringResource(R.string.tab_tune)
     val homeLabel = stringResource(R.string.tab_home)
     val devicesLabel = stringResource(R.string.menu_devices)
@@ -330,19 +345,56 @@ fun ViperHomeScreen(
             )
         }
 
-    val topBarTitle =
-        when (currentPage) {
-            TAB_HOME -> stringResource(R.string.app_name)
-            TAB_TUNE -> stringResource(R.string.tab_tune)
-            TAB_DEVICES -> stringResource(R.string.device_dialog_title)
-            TAB_PRESETS -> stringResource(R.string.menu_presets)
-            TAB_SETTINGS -> stringResource(R.string.menu_settings)
-            else -> stringResource(R.string.app_name)
-        }
+    val tuneAllLabel = stringResource(TuneCategory.All.labelRes)
+    val tuneDynamicsLabel = stringResource(TuneCategory.Dynamics.labelRes)
+    val tuneToneLabel = stringResource(TuneCategory.Tone.labelRes)
+    val tuneSpaceLabel = stringResource(TuneCategory.Space.labelRes)
+    val tuneOutputLabel = stringResource(TuneCategory.Output.labelRes)
     val tuneCategoryLabels =
-        TuneCategory.entries.map { category ->
-            stringResource(category.labelRes)
+        remember(tuneAllLabel, tuneDynamicsLabel, tuneToneLabel, tuneSpaceLabel, tuneOutputLabel) {
+            listOf(tuneAllLabel, tuneDynamicsLabel, tuneToneLabel, tuneSpaceLabel, tuneOutputLabel)
         }
+
+    val cloudPresetsLabel = stringResource(R.string.cloud_presets_title)
+    val savePresetLabel = stringResource(R.string.preset_save_current)
+    val clearAllPresetsLabel = stringResource(R.string.preset_clear_all)
+    val presetsMoreEntries =
+        remember(cloudPresetsLabel, savePresetLabel, clearAllPresetsLabel) {
+            listOf(
+                DropdownEntry(
+                    items =
+                        listOf(
+                            DropdownItem(
+                                text = cloudPresetsLabel,
+                                onClick = {
+                                    showPresetsMoreMenu = false
+                                    onOpenCloudPresets()
+                                },
+                            ),
+                            DropdownItem(
+                                text = savePresetLabel,
+                                onClick = {
+                                    showPresetsMoreMenu = false
+                                    showSavePresetInput = true
+                                },
+                            ),
+                            DropdownItem(
+                                text = clearAllPresetsLabel,
+                                onClick = {
+                                    showPresetsMoreMenu = false
+                                    showClearAllPresetsConfirm = true
+                                },
+                            ),
+                        ),
+                ),
+            )
+        }
+
+    LaunchedEffect(presets) {
+        if (presets.isNullOrEmpty()) {
+            showPresetsMoreMenu = false
+        }
+    }
 
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
@@ -358,95 +410,6 @@ fun ViperHomeScreen(
         val railClearanceModifier = Modifier.railStartClearance(railState = railState, enabled = isWideWindow)
 
         ViperLayeredScaffold(
-            topBar = { contentBackdrop ->
-                val centerObstructionStart =
-                    if (isWideWindow && !railState.expanded && railState.collapsedWidth > 0.dp) {
-                        railState.collapsedStart
-                    } else {
-                        Dp.Unspecified
-                    }
-                GlassTopAppBar(
-                    title = topBarTitle,
-                    isContentScrolled = isContentScrolled,
-                    contentModifier =
-                        railClearanceModifier
-                            .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha.value }
-                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                    expandable = !isWideWindow,
-                    progressiveBlur = contentBackdrop != null,
-                    backdrop = contentBackdrop,
-                    scrollBehavior = scrollBehaviors[currentPage],
-                    centerObstructionStart = centerObstructionStart,
-                    actions = {
-                        when (currentPage) {
-                            TAB_HOME,
-                            TAB_TUNE,
-                            -> {
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.Info,
-                                    contentDescription = stringResource(R.string.menu_driver_status),
-                                    onClick = {
-                                        mountDriverStatusDialog = true
-                                        showDriverStatusDialog = true
-                                    },
-                                )
-                                if (debugMode) {
-                                    ViperTopBarIconButton(
-                                        symbol = MiuixIcons.Symbol.Log1,
-                                        contentDescription = stringResource(R.string.debug_log_title),
-                                        onClick = onOpenDebugLog,
-                                    )
-                                }
-                            }
-
-                            TAB_PRESETS -> {
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.CloudFill,
-                                    contentDescription = stringResource(R.string.cloud_presets_title),
-                                    onClick = onOpenCloudPresets,
-                                )
-                                if (!presets.isNullOrEmpty()) {
-                                    ViperTopBarIconButton(
-                                        symbol = MiuixIcons.Symbol.Search,
-                                        contentDescription = stringResource(R.string.preset_search),
-                                        onClick = { presetSearchExpanded = true },
-                                    )
-                                    ViperTopBarIconButton(
-                                        symbol = MiuixIcons.Symbol.Delete,
-                                        contentDescription = stringResource(R.string.preset_clear_all),
-                                        onClick = { showClearAllPresetsConfirm = true },
-                                    )
-                                }
-                                ViperTopBarIconButton(
-                                    symbol = MiuixIcons.Symbol.Add,
-                                    contentDescription = stringResource(R.string.preset_save_current),
-                                    onClick = { showSavePresetInput = true },
-                                )
-                            }
-                        }
-                    },
-                    bottomContent = {
-                        AnimatedVisibility(
-                            visible = currentPage == TAB_TUNE,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
-                        ) {
-                            GlassScrollableTabRow(
-                                tabs = tuneCategoryLabels,
-                                selectedIndex = tuneCategory.ordinal,
-                                onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
-                                backdrop = contentBackdrop,
-                                surfaceAlpha = if (isContentScrolled) 1f else 0f,
-                                contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                            )
-                        }
-                    },
-                )
-            },
             bottomBar = { contentBackdrop ->
                 if (!isWideWindow) {
                     Box(
@@ -467,7 +430,7 @@ fun ViperHomeScreen(
                     }
                 }
             },
-            overlay = {
+            overlay = { overlayBackdrop ->
                 val snackbarHostState = LocalViperSnackbarHostState.current
                 if (isWideWindow) {
                     GlassNavigationRail(
@@ -513,6 +476,24 @@ fun ViperHomeScreen(
                     onDismissClearAll = { showClearAllPresetsConfirm = false },
                 )
 
+                GlassIconDropdownMenu(
+                    show = showPresetsMoreMenu,
+                    onDismissRequest = { showPresetsMoreMenu = false },
+                    anchor = presetsMoreAnchor,
+                    anchorContent = {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.More,
+                            contentDescription = null,
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(UiDimens.IconLarge),
+                        )
+                    },
+                    entries = presetsMoreEntries,
+                    backdrop = overlayBackdrop,
+                    collapseOnSelection = true,
+                )
+
                 PresetSearchOverlay(
                     expanded = presetSearchExpanded,
                     presets = presets.orEmpty(),
@@ -525,20 +506,7 @@ fun ViperHomeScreen(
             val layoutDirection = LocalLayoutDirection.current
             val horizontalInsetStart = paddingValues.calculateStartPadding(layoutDirection)
             val horizontalInsetEnd = paddingValues.calculateEndPadding(layoutDirection)
-            val listContentPadding =
-                PaddingValues(
-                    start = horizontalInsetStart + UiDimens.Standard,
-                    end = horizontalInsetEnd + UiDimens.Standard,
-                    top = paddingValues.calculateTopPadding() + UiDimens.Large,
-                    bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                )
-            val tuneContentPadding =
-                PaddingValues(
-                    start = horizontalInsetStart,
-                    end = horizontalInsetEnd,
-                    top = paddingValues.calculateTopPadding() + UiDimens.Medium,
-                    bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
-                )
+            val bottomInset = paddingValues.calculateBottomPadding() + UiDimens.Standard
 
             HorizontalPager(
                 state = pagerState,
@@ -554,81 +522,276 @@ fun ViperHomeScreen(
                             pagerState = pagerState,
                             flingBehavior = pagerFlingBehavior,
                             enabled = !presetSearchExpanded,
-                            onTriggered = { pagerCoordinator.cancelAndSync() },
+                            onTriggered = {
+                                showPresetsMoreMenu = false
+                                pagerCoordinator.cancelAndSync()
+                            },
                         ).then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
             ) { page ->
-                val pageScrollModifier = Modifier.viperPageScroll(scrollBehaviors[page])
-                when (page) {
-                    TAB_HOME -> {
-                        HomePage(
-                            viewModel = viewModel,
-                            listState = listStates[page],
-                            contentPadding = listContentPadding,
-                            onOpenTuneCategory = { category ->
-                                selectTuneCategory(category)
-                                pagerCoordinator.select(TAB_TUNE)
-                            },
-                            onSaveCurrent = { showSavePresetInput = true },
-                            onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
-                            modifier = pageScrollModifier,
-                        )
+                val pageListState = listStates[page]
+                val pageScrollBehavior = scrollBehaviors[page]
+                val pageScrollModifier = Modifier.viperPageScroll(pageScrollBehavior)
+                val isPageScrolled by remember(pageListState, pageScrollBehavior) {
+                    derivedStateOf {
+                        pageListState.canScrollBackward || pageScrollBehavior.state.overscrollOffset < -1f
+                    }
+                }
+                val pageTitle =
+                    when (page) {
+                        TAB_HOME -> appNameLabel
+                        TAB_TUNE -> tuneLabel
+                        TAB_DEVICES -> devicesLabel
+                        TAB_PRESETS -> presetsLabel
+                        TAB_SETTINGS -> settingsLabel
+                        else -> appNameLabel
                     }
 
-                    TAB_TUNE -> {
-                        TunePage(
-                            viewModel = viewModel,
-                            category = tuneCategory,
-                            listState = listStates[page],
-                            contentPadding = tuneContentPadding,
-                            onOpenHome = { pagerCoordinator.select(TAB_HOME) },
-                            onOpenEqEditor = onOpenEqEditor,
-                            modifier = pageScrollModifier,
-                        )
-                    }
-
-                    TAB_DEVICES -> {
-                        DevicesPage(
-                            viewModel = viewModel,
-                            listState = listStates[page],
-                            contentPadding = listContentPadding,
-                            onOpenDeviceDetail = onOpenDeviceDetail,
-                            modifier = pageScrollModifier,
-                        )
-                    }
-
-                    TAB_PRESETS -> {
-                        PresetsTabContent(
-                            presets = presets,
-                            lastLoadedName = lastLoadedName,
-                            listState = listStates[page],
-                            contentPadding = listContentPadding,
-                            onSelectPreset = onOpenPresetDetail,
-                            onJumpScroll = { isAtTop ->
-                                val barState = presetsScrollBehavior.state
-                                if (isAtTop) {
-                                    barState.heightOffset = 0f
-                                    barState.contentOffset = 0f
-                                } else {
-                                    barState.heightOffset = barState.heightOffsetLimit
+                HomeTabScaffold(
+                    title = pageTitle,
+                    scrollBehavior = pageScrollBehavior,
+                    isContentScrolled = isPageScrolled,
+                    expandable = !isWideWindow,
+                    isWideWindow = isWideWindow,
+                    railState = railState,
+                    searchBarAlpha = { searchBarAlpha.value },
+                    presetSearchExpanded = presetSearchExpanded,
+                    actions = {
+                        when (page) {
+                            TAB_HOME,
+                            TAB_TUNE,
+                            -> {
+                                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                                    ViperTopBarIconButton(
+                                        symbol = MiuixIcons.Symbol.Info,
+                                        contentDescription = stringResource(R.string.menu_driver_status),
+                                        onClick = {
+                                            mountDriverStatusDialog = true
+                                            showDriverStatusDialog = true
+                                        },
+                                    )
+                                    if (debugMode) {
+                                        ViperTopBarIconButton(
+                                            symbol = MiuixIcons.Symbol.Log1,
+                                            contentDescription = stringResource(R.string.debug_log_title),
+                                            onClick = onOpenDebugLog,
+                                        )
+                                    }
                                 }
-                            },
-                            modifier = pageScrollModifier,
-                        )
-                    }
+                            }
 
-                    TAB_SETTINGS -> {
-                        SettingsPage(
-                            viewModel = viewModel,
-                            appVersionName = appVersionName,
-                            listState = listStates[page],
-                            contentPadding = listContentPadding,
-                            onOpenAppFilter = onOpenAppFilter,
-                            onOpenAbout = onOpenAbout,
-                            modifier = pageScrollModifier,
+                            TAB_PRESETS -> {
+                                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                                    if (presets.isNullOrEmpty()) {
+                                        ViperTopBarIconButton(
+                                            symbol = MiuixIcons.Symbol.CloudFill,
+                                            contentDescription = cloudPresetsLabel,
+                                            onClick = onOpenCloudPresets,
+                                        )
+                                        ViperTopBarIconButton(
+                                            symbol = MiuixIcons.Symbol.Add,
+                                            contentDescription = savePresetLabel,
+                                            onClick = { showSavePresetInput = true },
+                                        )
+                                    } else {
+                                        ViperTopBarIconButton(
+                                            symbol = MiuixIcons.Symbol.Search,
+                                            contentDescription = stringResource(R.string.preset_search),
+                                            onClick = {
+                                                showPresetsMoreMenu = false
+                                                presetSearchExpanded = true
+                                            },
+                                        )
+                                        GlassIconButton(
+                                            onClick = { showPresetsMoreMenu = !showPresetsMoreMenu },
+                                            inheritTopBarMaterial = true,
+                                            modifier =
+                                                Modifier
+                                                    .semantics { role = Role.Button }
+                                                    .glassPopupAnchor(
+                                                        anchor = presetsMoreAnchor,
+                                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                                        floating = isPageScrolled,
+                                                    ),
+                                        ) {
+                                            Symbol(
+                                                symbol = MiuixIcons.Symbol.More,
+                                                contentDescription = stringResource(R.string.cloud_more_actions),
+                                                weight = SymbolWeights.Medium,
+                                                tint = MiuixTheme.colorScheme.onSurface,
+                                                modifier =
+                                                    Modifier
+                                                        .size(UiDimens.IconLarge)
+                                                        .glassPopupAnchorContent(presetsMoreAnchor),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    bottomContent = { pageBackdrop ->
+                        if (page == TAB_TUNE) {
+                            GlassScrollableTabRow(
+                                tabs = tuneCategoryLabels,
+                                selectedIndex = tuneCategory.ordinal,
+                                onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
+                                backdrop = pageBackdrop,
+                                surfaceAlpha = if (isPageScrolled) 1f else 0f,
+                                contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                            )
+                        }
+                    },
+                ) { topContentPadding ->
+                    val listContentPadding =
+                        PaddingValues(
+                            start = horizontalInsetStart + UiDimens.Standard,
+                            end = horizontalInsetEnd + UiDimens.Standard,
+                            top = topContentPadding + UiDimens.Large,
+                            bottom = bottomInset,
                         )
+                    val tuneContentPadding =
+                        PaddingValues(
+                            start = horizontalInsetStart,
+                            end = horizontalInsetEnd,
+                            top = topContentPadding + UiDimens.Medium,
+                            bottom = bottomInset,
+                        )
+
+                    when (page) {
+                        TAB_HOME -> {
+                            HomePage(
+                                viewModel = viewModel,
+                                listState = pageListState,
+                                contentPadding = listContentPadding,
+                                onOpenTuneCategory = { category ->
+                                    selectTuneCategory(category)
+                                    pagerCoordinator.select(TAB_TUNE)
+                                },
+                                onSaveCurrent = { showSavePresetInput = true },
+                                onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
+                                modifier = pageScrollModifier,
+                            )
+                        }
+
+                        TAB_TUNE -> {
+                            TunePage(
+                                viewModel = viewModel,
+                                category = tuneCategory,
+                                listState = pageListState,
+                                contentPadding = tuneContentPadding,
+                                onOpenHome = { pagerCoordinator.select(TAB_HOME) },
+                                onOpenEqEditor = onOpenEqEditor,
+                                modifier = pageScrollModifier,
+                            )
+                        }
+
+                        TAB_DEVICES -> {
+                            DevicesPage(
+                                viewModel = viewModel,
+                                listState = pageListState,
+                                contentPadding = listContentPadding,
+                                onOpenDeviceDetail = onOpenDeviceDetail,
+                                modifier = pageScrollModifier,
+                            )
+                        }
+
+                        TAB_PRESETS -> {
+                            PresetsTabContent(
+                                presets = presets,
+                                lastLoadedName = lastLoadedName,
+                                listState = pageListState,
+                                contentPadding = listContentPadding,
+                                onSelectPreset = onOpenPresetDetail,
+                                onJumpScroll = { isAtTop ->
+                                    val barState = presetsScrollBehavior.state
+                                    if (isAtTop) {
+                                        barState.heightOffset = 0f
+                                        barState.contentOffset = 0f
+                                    } else {
+                                        barState.heightOffset = barState.heightOffsetLimit
+                                    }
+                                },
+                                modifier = pageScrollModifier,
+                            )
+                        }
+
+                        TAB_SETTINGS -> {
+                            SettingsPage(
+                                viewModel = viewModel,
+                                appVersionName = appVersionName,
+                                listState = pageListState,
+                                contentPadding = listContentPadding,
+                                onOpenAppFilter = onOpenAppFilter,
+                                onOpenAbout = onOpenAbout,
+                                modifier = pageScrollModifier,
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Per-tab scaffold owning an isolated [GlassTopAppBar] and body backdrop inside the pager. */
+@Composable
+private fun HomeTabScaffold(
+    title: String,
+    scrollBehavior: ScrollBehavior,
+    isContentScrolled: Boolean,
+    expandable: Boolean,
+    isWideWindow: Boolean,
+    railState: GlassNavigationRailState,
+    searchBarAlpha: () -> Float,
+    presetSearchExpanded: Boolean,
+    actions: @Composable RowScope.() -> Unit = {},
+    bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
+    content: @Composable (topContentPadding: Dp) -> Unit,
+) {
+    val pageBackdrop = rememberViperBackdrop()
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
+        popupHost = {},
+        snackbarHost = {},
+        topBar = {
+            val centerObstructionStart =
+                if (isWideWindow && !railState.expanded && railState.collapsedWidth > 0.dp) {
+                    val railClearance =
+                        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * railState.progress
+                    (railState.collapsedStart - railClearance).coerceAtLeast(0.dp)
+                } else {
+                    Dp.Unspecified
+                }
+            GlassTopAppBar(
+                title = title,
+                isContentScrolled = isContentScrolled,
+                contentModifier =
+                    Modifier
+                        .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
+                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                backgroundAlpha = searchBarAlpha,
+                expandable = expandable,
+                progressiveBlur = pageBackdrop != null,
+                backdrop = pageBackdrop,
+                scrollBehavior = scrollBehavior,
+                centerObstructionStart = centerObstructionStart,
+                actions = actions,
+                bottomContent = { bottomContent(pageBackdrop) },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            content(innerPadding.calculateTopPadding())
         }
     }
 }
