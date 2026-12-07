@@ -242,6 +242,7 @@ class ViperRepository
             const val PREF_AUTO_START = "auto_start"
             const val PREF_GLOBAL_MODE = "global_mode"
             const val PREF_DEBUG_MODE = "debug_mode"
+            const val PREF_AUTO_CHECK_UPDATES = "auto_check_updates"
             const val PREF_INCLUDE_RC_UPDATES = "include_rc_updates"
             const val PREF_V2_INITIALIZED = "v2_initialized"
             const val PREF_EXCLUDED_APPS = "excluded_apps"

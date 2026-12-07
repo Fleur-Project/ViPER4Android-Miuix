@@ -68,6 +68,7 @@ import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
+import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import kotlinx.coroutines.CoroutineScope
@@ -228,10 +229,16 @@ fun ViperHomeScreen(
     val presetsMoreAnchor = rememberGlassPopupAnchor()
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isTopRoute && !presetSearchExpanded && pagerCoordinator.selectedPage != TAB_HOME,
+        isBackEnabled =
+            isTopRoute &&
+                !presetSearchExpanded &&
+                updateState.release == null &&
+                pagerCoordinator.selectedPage != TAB_HOME,
         onBackCompleted = { pagerCoordinator.select(TAB_HOME) },
     )
 
@@ -492,6 +499,26 @@ fun ViperHomeScreen(
                     entries = presetsMoreEntries,
                     backdrop = overlayBackdrop,
                     collapseOnSelection = true,
+                )
+
+                val updateOverlayActive =
+                    isTopRoute &&
+                        !presetSearchExpanded &&
+                        !showDriverStatusDialog &&
+                        !showSavePresetInput &&
+                        !showClearAllPresetsConfirm
+                LaunchedEffect(updateOverlayActive, updateState.release) {
+                    if (updateOverlayActive && updateState.release != null) {
+                        showPresetsMoreMenu = false
+                    }
+                }
+                SettingsUpdateDialogs(
+                    appVersionName = appVersionName,
+                    updateState = updateState,
+                    onDownloadInstallUpdate = viewModel::downloadAndInstall,
+                    onCancelDownload = viewModel::cancelDownload,
+                    onDismissUpdate = viewModel::dismissUpdate,
+                    active = updateOverlayActive,
                 )
 
                 PresetSearchOverlay(

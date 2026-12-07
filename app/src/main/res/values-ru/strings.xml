@@ -355,6 +355,8 @@
     <string name="settings_driver_version">Версия драйвера</string>
     <string name="settings_driver_arch">Архитектура драйвера</string>
     <string name="settings_app_version">Версия приложения</string>
+    <string name="settings_auto_check_updates">Автопроверка обновлений</string>
+    <string name="settings_auto_check_updates_desc">Проверять обновления приложения при запуске</string>
     <string name="settings_include_rc_updates">Включать предварительные версии</string>
     <string name="settings_include_rc_updates_desc">Разрешить обновления RC и предварительных версий</string>
     <string name="import_success">Импортирование выполнено</string>

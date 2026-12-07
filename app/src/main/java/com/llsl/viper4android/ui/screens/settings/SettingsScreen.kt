@@ -43,6 +43,7 @@ fun SettingsUpdateDialogs(
     onDownloadInstallUpdate: (ReleaseInfo, () -> Unit) -> Unit,
     onCancelDownload: () -> Unit,
     onDismissUpdate: () -> Unit,
+    active: Boolean = true,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -52,14 +53,14 @@ fun SettingsUpdateDialogs(
     val updateCheckFailedFmt = stringResource(R.string.update_check_failed)
     val updateOpenLinkFailedStr = stringResource(R.string.update_open_link_failed)
 
-    LaunchedEffect(updateState.checking) {
-        if (updateState.checking) {
+    LaunchedEffect(active, updateState.checking) {
+        if (active && updateState.checking) {
             coroutineScope.showViperSnackbar(snackbarHostState, updateCheckingStr)
         }
     }
-    LaunchedEffect(updateState.error) {
+    LaunchedEffect(active, updateState.error) {
         val err = updateState.error
-        if (err != null) {
+        if (active && err != null) {
             coroutineScope.showViperSnackbar(
                 hostState = snackbarHostState,
                 message = updateCheckFailedFmt.format(err),
@@ -70,8 +71,11 @@ fun SettingsUpdateDialogs(
     }
 
     var lastRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
-    LaunchedEffect(updateState.release) {
-        if (updateState.release != null) lastRelease = updateState.release
+    LaunchedEffect(active, updateState.release) {
+        val release = updateState.release
+        if (active && release != null) {
+            lastRelease = release
+        }
     }
 
     lastRelease?.let { release ->
@@ -100,9 +104,11 @@ fun SettingsUpdateDialogs(
                 )
             },
             onDismiss = onDismissUpdate,
-            show = updateState.release != null,
+            show = active && updateState.release != null,
             onDismissFinished = {
-                if (updateState.release == null) lastRelease = null
+                if (!active || updateState.release == null) {
+                    lastRelease = null
+                }
             },
         )
     }

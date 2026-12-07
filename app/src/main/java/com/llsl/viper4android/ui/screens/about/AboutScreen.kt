@@ -109,10 +109,13 @@ fun AboutScreen(
     driverStatus: DriverStatus,
     aidlModeActive: Boolean,
     debugModeEnabled: Boolean,
+    autoCheckUpdates: Boolean,
     includeRcUpdates: Boolean,
     updateState: UpdateState,
+    isTopRoute: Boolean = true,
     onRefreshDriverStatus: () -> Unit,
     onDebugUnlocked: () -> Unit,
+    onAutoCheckUpdatesChanged: (Boolean) -> Unit,
     onIncludeRcUpdatesChanged: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onDownloadInstallUpdate: (ReleaseInfo, () -> Unit) -> Unit,
@@ -194,6 +197,7 @@ fun AboutScreen(
                 onDownloadInstallUpdate = onDownloadInstallUpdate,
                 onCancelDownload = onCancelDownload,
                 onDismissUpdate = onDismissUpdate,
+                active = isTopRoute,
             )
 
             if (mountDriverStatusDialog) {
@@ -330,6 +334,13 @@ fun AboutScreen(
                             }
                             item(key = "updates_card", contentType = "section_card") {
                                 DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
+                                    ToggleRow(
+                                        label = stringResource(R.string.settings_auto_check_updates),
+                                        subtitle = stringResource(R.string.settings_auto_check_updates_desc),
+                                        checked = autoCheckUpdates,
+                                        onCheckedChange = onAutoCheckUpdatesChanged,
+                                    )
+                                    RowDivider()
                                     ToggleRow(
                                         label = stringResource(R.string.settings_include_rc_updates),
                                         subtitle = stringResource(R.string.settings_include_rc_updates_desc),

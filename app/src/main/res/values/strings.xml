@@ -355,8 +355,10 @@
     <string name="settings_driver_version">Driver version</string>
     <string name="settings_driver_arch">Driver architecture</string>
     <string name="settings_app_version">App version</string>
-    <string name="settings_include_rc_updates">Include release candidates</string>
-    <string name="settings_include_rc_updates_desc">Allow RC and pre-release updates</string>
+    <string name="settings_auto_check_updates">Auto check for updates</string>
+    <string name="settings_auto_check_updates_desc">Check for app updates automatically</string>
+    <string name="settings_include_rc_updates">Include pre-release updates</string>
+    <string name="settings_include_rc_updates_desc">Allow release candidate updates</string>
     <string name="import_success">Imported successfully</string>
     <string name="import_failed">Import failed</string>
 

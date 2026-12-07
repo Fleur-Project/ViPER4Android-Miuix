@@ -24,6 +24,7 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_EXCLUDE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_APP_FILTER_MODE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_CHECK_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_START
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
@@ -165,6 +166,9 @@ class MainViewModel
         val includeRcUpdates: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
+        val autoCheckUpdates: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
         val excludedApps: StateFlow<Set<String>>
             field: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet())
 
@@ -185,6 +189,9 @@ class MainViewModel
         private val audioOutputDetector = AudioOutputDetector(application)
         private var eqPresetsJob: Job? = null
         private var dsPresetsJob: Job? = null
+        private var updateCheckJob: Job? = null
+        private var updateCheckGeneration = 0L
+        private var launchUpdateChecked = false
         private var updateDownloadJob: Job? = null
 
         private val serviceConnection =
@@ -212,6 +219,7 @@ class MainViewModel
             val initialDevice = audioOutputDetector.activeDevice.value
             viewModelScope.launch {
                 loadSettingsPreferences()
+                triggerLaunchUpdateCheckIfEnabled()
                 uiState.update { loadEffectStateFromPrefs(repository, it) }
                 val dbName = repository.getDeviceSettings(initialDevice.id)?.deviceName ?: initialDevice.name
                 uiState.update { it.copy(activeDeviceName = dbName, activeDeviceId = initialDevice.id) }
@@ -401,6 +409,7 @@ class MainViewModel
             autoStartEnabled.value = repository.getBooleanPreference(PREF_AUTO_START, false).first()
             globalModeEnabled.value = repository.getBooleanPreference(PREF_GLOBAL_MODE, false).first()
             debugModeEnabled.value = repository.getBooleanPreference(PREF_DEBUG_MODE, false).first()
+            autoCheckUpdates.value = repository.getBooleanPreference(PREF_AUTO_CHECK_UPDATES, false).first()
             includeRcUpdates.value =
                 repository.getBooleanPreference(PREF_INCLUDE_RC_UPDATES, isRcBuild()).first()
             aidlModeEnabled.value = repository.aidlMode
@@ -1061,24 +1070,59 @@ class MainViewModel
             viewModelScope.launch { saveCurrentDeviceSettings() }
         }
 
-        fun checkForUpdate() {
+        private fun triggerLaunchUpdateCheckIfEnabled() {
+            if (launchUpdateChecked) return
+            launchUpdateChecked = true
+            if (autoCheckUpdates.value) {
+                checkForUpdate(silent = true)
+            }
+        }
+
+        fun checkForUpdate(silent: Boolean = false) {
+            if (silent &&
+                (
+                    updateCheckJob?.isActive == true ||
+                        updateDownloadJob?.isActive == true ||
+                        updateState.value.release != null
+                )
+            ) {
+                return
+            }
+            val token = ++updateCheckGeneration
+            updateCheckJob?.cancel()
             val current = currentVersionName()
-            updateState.value = UpdateState(checking = true)
-            viewModelScope.launch {
-                when (val result = updateChecker.check(current, includeRcUpdates.value)) {
-                    is UpdateResult.Available -> {
-                        updateState.value = UpdateState(release = result.release)
-                    }
+            if (!silent) {
+                updateState.value = UpdateState(checking = true)
+            }
+            updateCheckJob =
+                viewModelScope.launch {
+                    try {
+                        val result = updateChecker.check(current, includeRcUpdates.value)
+                        if (token != updateCheckGeneration) return@launch
+                        if (silent && !autoCheckUpdates.value) return@launch
+                        when (result) {
+                            is UpdateResult.Available -> {
+                                updateState.value = UpdateState(release = result.release)
+                            }
 
-                    is UpdateResult.UpToDate -> {
-                        updateState.value = UpdateState(release = result.release, upToDate = true)
-                    }
+                            is UpdateResult.UpToDate -> {
+                                if (!silent) {
+                                    updateState.value = UpdateState(release = result.release, upToDate = true)
+                                }
+                            }
 
-                    is UpdateResult.Error -> {
-                        updateState.value = UpdateState(error = result.message)
+                            is UpdateResult.Error -> {
+                                if (!silent) {
+                                    updateState.value = UpdateState(error = result.message)
+                                }
+                            }
+                        }
+                    } finally {
+                        if (token == updateCheckGeneration) {
+                            updateCheckJob = null
+                        }
                     }
                 }
-            }
         }
 
         fun downloadAndInstall(
@@ -1119,6 +1163,8 @@ class MainViewModel
         }
 
         fun dismissUpdate() {
+            updateCheckJob?.cancel()
+            updateCheckJob = null
             updateDownloadJob?.cancel()
             updateDownloadJob = null
             updateState.value = UpdateState()
@@ -1618,6 +1664,11 @@ class MainViewModel
         fun toggleIncludeRcUpdates(enabled: Boolean) {
             includeRcUpdates.value = enabled
             viewModelScope.launch { repository.setBooleanPreference(PREF_INCLUDE_RC_UPDATES, enabled) }
+        }
+
+        fun toggleAutoCheckUpdates(enabled: Boolean) {
+            autoCheckUpdates.value = enabled
+            viewModelScope.launch { repository.setBooleanPreference(PREF_AUTO_CHECK_UPDATES, enabled) }
         }
 
         fun setAppExcluded(

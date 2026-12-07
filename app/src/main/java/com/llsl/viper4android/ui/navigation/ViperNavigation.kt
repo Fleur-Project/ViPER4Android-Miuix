@@ -202,6 +202,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
             val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
             val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
+            val autoCheckUpdates by viewModel.autoCheckUpdates.collectAsStateWithLifecycle()
             val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
@@ -209,10 +210,13 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 driverStatus = driverStatus,
                 aidlModeActive = aidlMode,
                 debugModeEnabled = debugMode,
+                autoCheckUpdates = autoCheckUpdates,
                 includeRcUpdates = includeRcUpdates,
                 updateState = updateState,
+                isTopRoute = backStack.lastOrNull() == ViperRoute.About,
                 onRefreshDriverStatus = viewModel::queryDriverStatus,
                 onDebugUnlocked = viewModel::enableDebugMode,
+                onAutoCheckUpdatesChanged = viewModel::toggleAutoCheckUpdates,
                 onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,
                 onCheckUpdate = { viewModel.checkForUpdate() },
                 onDownloadInstallUpdate = { release, onNoApk ->

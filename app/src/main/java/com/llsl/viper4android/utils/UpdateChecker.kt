@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -87,6 +88,8 @@ class UpdateChecker
                     } else {
                         UpdateResult.UpToDate(release)
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     FileLogger.e(TAG, "Update check failed", e)
                     UpdateResult.Error(e.message ?: "unknown error")
@@ -223,6 +226,9 @@ class UpdateChecker
                         }
                     }
                     outFile
+                } catch (e: CancellationException) {
+                    outFile.delete()
+                    throw e
                 } catch (e: Exception) {
                     FileLogger.e(TAG, "APK download failed", e)
                     outFile.delete()
