@@ -178,3 +178,20 @@ jobs:
             args+=(--latest)
           fi
           gh release create "$GITHUB_REF_NAME" dist/*.apk dist/*.sha256 "${args[@]}"
+
+      - name: Notify Telegram channel
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          IS_RC: ${{ steps.version.outputs.is_rc }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/telegram_notify.py release \
+            --apk "dist/ViPER4Android-${VERSION_NAME}.apk" \
+            --version-name "$VERSION_NAME" \
+            --version-code "$VERSION_CODE" \
+            --tag "$GITHUB_REF_NAME" \
+            --is-rc "$IS_RC" \
+            --notes-file release-notes.md

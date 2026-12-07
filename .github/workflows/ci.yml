@@ -135,6 +135,23 @@ jobs:
           fi
           cp "$apk" "dist/ViPER4Android-${VERSION_NAME}${suffix}.apk"
 
+      - name: Notify Telegram channel
+        if: github.event_name == 'push' && steps.signing.outputs.signed == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/telegram_notify.py ci \
+            --apk "dist/ViPER4Android-${VERSION_NAME}.apk" \
+            --version-name "$VERSION_NAME" \
+            --version-code "$VERSION_CODE" \
+            --before-sha "$BEFORE_SHA" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
       - name: Upload debug APK
         if: always()
         uses: actions/upload-artifact@v7
