@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -671,7 +672,8 @@ fun CloudPresetsScreen(
             },
         ) { paddingValues, scrollModifier ->
             val snackbarHostState = LocalViperSnackbarHostState.current
-            LaunchedEffect(viewModel, snackbarHostState) {
+            val resources = LocalResources.current
+            LaunchedEffect(viewModel, snackbarHostState, resources) {
                 viewModel.events.collect { event ->
                     val message =
                         when (event) {
@@ -680,10 +682,10 @@ fun CloudPresetsScreen(
                                 val assetsLabel = event.companionNames.joinToString(", ")
                                 when {
                                     event.applyFailed ->
-                                        context.getString(R.string.cloud_downloaded_apply_failed, event.name, sizeLabel)
+                                        resources.getString(R.string.cloud_downloaded_apply_failed, event.name, sizeLabel)
 
                                     event.applied && event.companionNames.isNotEmpty() ->
-                                        context.getString(
+                                        resources.getString(
                                             R.string.cloud_downloaded_applied_companions,
                                             event.name,
                                             sizeLabel,
@@ -691,10 +693,10 @@ fun CloudPresetsScreen(
                                         )
 
                                     event.applied ->
-                                        context.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
+                                        resources.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
 
                                     event.companionNames.isNotEmpty() ->
-                                        context.getString(
+                                        resources.getString(
                                             R.string.cloud_downloaded_with_companions,
                                             event.name,
                                             sizeLabel,
@@ -702,7 +704,7 @@ fun CloudPresetsScreen(
                                         )
 
                                     else ->
-                                        context.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
+                                        resources.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
                                 }
                             }
 
@@ -711,10 +713,10 @@ fun CloudPresetsScreen(
                                 val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
                                 when {
                                     summary.succeededCount == 0 && summary.failedCount > 0 ->
-                                        context.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
+                                        resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
 
                                     summary.failedCount > 0 ->
-                                        context.getString(
+                                        resources.getString(
                                             R.string.cloud_batch_partial_failed,
                                             summary.succeededCount,
                                             summary.requestedCount,
@@ -723,7 +725,7 @@ fun CloudPresetsScreen(
                                         )
 
                                     summary.companionCount > 0 ->
-                                        context.getString(
+                                        resources.getString(
                                             R.string.cloud_batch_done_companions,
                                             summary.succeededCount,
                                             summary.requestedCount,
@@ -732,7 +734,7 @@ fun CloudPresetsScreen(
                                         )
 
                                     else ->
-                                        context.getString(
+                                        resources.getString(
                                             R.string.cloud_batch_done,
                                             summary.succeededCount,
                                             summary.requestedCount,
@@ -742,16 +744,16 @@ fun CloudPresetsScreen(
                             }
 
                             is CloudUiEvent.BatchCancelled -> {
-                                context.getString(R.string.cloud_batch_cancelled, event.completed, event.total)
+                                resources.getString(R.string.cloud_batch_cancelled, event.completed, event.total)
                             }
 
                             is CloudUiEvent.RefreshFailed -> {
-                                context.getString(R.string.cloud_refresh_failed, event.detail)
+                                resources.getString(R.string.cloud_refresh_failed, event.detail)
                             }
 
                             is CloudUiEvent.Error -> {
-                                val detail = event.detail ?: context.getString(R.string.cloud_download_failed_generic)
-                                context.getString(R.string.cloud_download_failed, event.name, detail)
+                                val detail = event.detail ?: resources.getString(R.string.cloud_download_failed_generic)
+                                resources.getString(R.string.cloud_download_failed, event.name, detail)
                             }
                         }
                     val duration =
@@ -875,7 +877,6 @@ fun CloudPresetsScreen(
                                 staleError = state.staleError,
                                 listState = listStates[pageIndex],
                                 contentPadding = baseListPadding,
-                                scrollModifier = Modifier.viperPageScroll(pageScrollBehavior),
                                 isSelectionMode = isSelectionMode,
                                 selectedPaths = selectedPaths,
                                 downloadingPaths = downloadingPaths,
@@ -896,6 +897,7 @@ fun CloudPresetsScreen(
                                 onItemLongClick = ::handleItemLongClick,
                                 semanticErrorColor = semanticColors.logLevelError,
                                 semanticSuccessColor = semanticColors.statusActiveGreen,
+                                modifier = Modifier.viperPageScroll(pageScrollBehavior),
                             )
                         }
                     }
@@ -911,7 +913,6 @@ private fun CloudResourcePage(
     staleError: String?,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    scrollModifier: Modifier,
     isSelectionMode: Boolean,
     selectedPaths: Set<String>,
     downloadingPaths: Set<String>,
@@ -923,6 +924,7 @@ private fun CloudResourcePage(
     onItemLongClick: (CloudRepoItem) -> Unit,
     semanticErrorColor: Color,
     semanticSuccessColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
@@ -950,7 +952,7 @@ private fun CloudResourcePage(
             state = listState,
             contentPadding = effectivePadding,
             overscrollEffect = null,
-            modifier = scrollModifier,
+            modifier = modifier,
         ) {
             if (staleError != null) {
                 item(key = "cloud_stale_warning", contentType = "cloud_stale_warning") {
