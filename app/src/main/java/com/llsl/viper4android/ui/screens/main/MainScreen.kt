@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.main
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -151,11 +152,7 @@ fun EffectList(
                 item(key = "master_off_banner", contentType = "banner") {
                     MasterOffBanner(
                         onClick = onOpenHome,
-                        modifier =
-                            Modifier.padding(
-                                horizontal = UiDimens.Standard,
-                                vertical = UiDimens.XSmall,
-                            ),
+                        modifier = Modifier.padding(vertical = UiDimens.XSmall),
                     )
                 }
             }
@@ -167,6 +164,7 @@ fun EffectList(
                 ) { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
                         verticalAlignment = Alignment.Top,
                     ) {
                         androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {

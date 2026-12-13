@@ -639,8 +639,8 @@ fun ViperHomeScreen(
                         )
                     val tuneContentPadding =
                         PaddingValues(
-                            start = horizontalInsetStart,
-                            end = horizontalInsetEnd,
+                            start = horizontalInsetStart + UiDimens.Standard,
+                            end = horizontalInsetEnd + UiDimens.Standard,
                             top = topContentPadding + UiDimens.Medium,
                             bottom = bottomInset,
                         )

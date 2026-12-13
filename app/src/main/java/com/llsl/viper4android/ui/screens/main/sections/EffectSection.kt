@@ -58,7 +58,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val EffectHorizontalPadding = UiDimens.Standard
-private val EffectCardHorizontalPadding = EffectHorizontalPadding
 private val EffectCardVerticalPadding = UiDimens.XSmall
 private val EffectContentPadding = EffectHorizontalPadding
 private val EffectHeaderIconSize = UiDimens.IconMedium
@@ -106,10 +105,7 @@ fun EffectSection(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(
-                    horizontal = EffectCardHorizontalPadding,
-                    vertical = EffectCardVerticalPadding,
-                ),
+                .padding(vertical = EffectCardVerticalPadding),
         colors = CardDefaults.defaultColors(),
     ) {
         Column {

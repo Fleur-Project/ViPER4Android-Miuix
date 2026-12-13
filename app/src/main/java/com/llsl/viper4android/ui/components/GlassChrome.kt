@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.FabPosition
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -75,9 +76,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.material.GlassMaterials
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -305,15 +306,14 @@ fun ViperTopBarIconButton(
 ) {
     val activeTint = tint ?: MiuixTheme.colorScheme.onSurface
     val iconContent: @Composable () -> Unit = {
-        Symbol(
-            symbol = symbol,
+        Icon(
+            painter = rememberSymbolPainter(symbol = symbol, weight = SymbolWeights.Medium),
             contentDescription = contentDescription,
-            weight = SymbolWeights.Medium,
             tint =
                 if (enabled) {
                     activeTint
                 } else {
-                    activeTint.copy(alpha = 0.38f)
+                    MiuixTheme.colorScheme.disabledOnSurface
                 },
             modifier = iconModifier.size(UiDimens.IconLarge),
         )
