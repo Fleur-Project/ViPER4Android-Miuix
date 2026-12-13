@@ -3,7 +3,6 @@ package com.llsl.viper4android.ui.components
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -49,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -367,19 +362,10 @@ fun EqEditorContent(
 
         Spacer(modifier = Modifier.height(UiDimens.Medium))
 
-        val bandRowsContent: @Composable () -> Unit = {
-            val bandContainerModifier =
-                if (scrollableBands) {
-                    Modifier
-                        .heightIn(max = UiDimens.EqBandListMaxHeight)
-                        .overScrollVertical()
-                        .verticalScroll(rememberScrollState())
-                } else {
-                    Modifier.fillMaxWidth()
-                }
+        val bandRowsContent: @Composable (Modifier) -> Unit = { contentModifier ->
             Column(
                 modifier =
-                    bandContainerModifier.padding(
+                    contentModifier.padding(
                         horizontal = UiDimens.Standard,
                         vertical = UiDimens.Medium,
                     ),
@@ -439,11 +425,13 @@ fun EqEditorContent(
             colors = CardDefaults.defaultColors(),
         ) {
             if (scrollableBands) {
-                CompositionLocalProvider(LocalOverscrollFactory provides null) {
-                    bandRowsContent()
+                ScrollableDialogBody(
+                    modifier = Modifier.heightIn(max = UiDimens.EqBandListMaxHeight),
+                ) {
+                    bandRowsContent(Modifier)
                 }
             } else {
-                bandRowsContent()
+                bandRowsContent(Modifier.fillMaxWidth())
             }
         }
     }

@@ -2,6 +2,7 @@ package com.llsl.viper4android.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 private val DialogDividerPadding = UiDimens.Standard
 private val DialogEmptyVerticalPadding = UiDimens.IconLarge
@@ -114,6 +118,24 @@ fun DialogCard(
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column { content() }
+    }
+}
+
+/** Vertically scrollable dialog/sheet body with explicit over-scroll and disabled default overscroll factory. */
+@Composable
+fun ScrollableDialogBody(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
+        Column(
+            modifier =
+                modifier
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState()),
+        ) {
+            content()
+        }
     }
 }
 

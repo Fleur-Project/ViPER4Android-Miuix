@@ -29,8 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
+import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
@@ -39,7 +39,6 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.screens.main.DriverStatus
-import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
 import com.llsl.viper4android.ui.screens.main.signalStages
@@ -62,19 +61,22 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun HomePage(
-    viewModel: MainViewModel,
+    state: EffectState,
+    driverStatus: DriverStatus,
+    activeDeviceName: String,
+    lastLoaded: String?,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onToggleMaster: (Boolean) -> Unit,
+    onToggleEq: (Boolean) -> Unit,
+    onToggleBass: (Boolean) -> Unit,
+    onToggleClarity: (Boolean) -> Unit,
+    onToggleSpectrumExtension: (Boolean) -> Unit,
     onOpenTuneCategory: (TuneCategory) -> Unit,
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
-    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
-    val lastLoaded by viewModel.lastLoadedName.collectAsStateWithLifecycle()
-
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
@@ -86,7 +88,7 @@ fun HomePage(
                 masterOn = state.masterEnable,
                 driverStatus = driverStatus,
                 deviceName = activeDeviceName,
-                onToggle = { viewModel.setMasterEnabled(!state.masterEnable) },
+                onToggle = { onToggleMaster(!state.masterEnable) },
                 modifier = Modifier.padding(bottom = UiDimens.Large),
             )
         }
@@ -166,28 +168,28 @@ fun HomePage(
                     label = stringResource(R.string.section_equalizer),
                     checked = state.eq.enable,
                     enabled = state.masterEnable,
-                    onCheckedChange = viewModel::setEqEnabled,
+                    onCheckedChange = onToggleEq,
                 )
                 RowDivider()
                 ToggleRow(
                     label = stringResource(R.string.section_viper_bass),
                     checked = state.bass.enable,
                     enabled = state.masterEnable,
-                    onCheckedChange = viewModel::setBassEnabled,
+                    onCheckedChange = onToggleBass,
                 )
                 RowDivider()
                 ToggleRow(
                     label = stringResource(R.string.section_viper_clarity),
                     checked = state.clarity.enable,
                     enabled = state.masterEnable,
-                    onCheckedChange = viewModel::setClarityEnabled,
+                    onCheckedChange = onToggleClarity,
                 )
                 RowDivider()
                 ToggleRow(
                     label = stringResource(R.string.section_spectrum_extension),
                     checked = state.spectrumExtension.enable,
                     enabled = state.masterEnable,
-                    onCheckedChange = viewModel::setSpectrumExtensionEnabled,
+                    onCheckedChange = onToggleSpectrumExtension,
                 )
             }
         }

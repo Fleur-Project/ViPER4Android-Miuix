@@ -11,17 +11,40 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.screens.main.sections.AnalogXSection
+import com.llsl.viper4android.ui.screens.main.sections.AuditoryProtectionSection
+import com.llsl.viper4android.ui.screens.main.sections.ConvolverSection
+import com.llsl.viper4android.ui.screens.main.sections.DdcSection
+import com.llsl.viper4android.ui.screens.main.sections.DiffSurroundSection
+import com.llsl.viper4android.ui.screens.main.sections.DynamicEqSection
+import com.llsl.viper4android.ui.screens.main.sections.DynamicSystemSection
+import com.llsl.viper4android.ui.screens.main.sections.EffectActions
+import com.llsl.viper4android.ui.screens.main.sections.EqualizerSection
+import com.llsl.viper4android.ui.screens.main.sections.FetCompressorSection
+import com.llsl.viper4android.ui.screens.main.sections.FieldSurroundSection
+import com.llsl.viper4android.ui.screens.main.sections.HeadphoneSurroundSection
+import com.llsl.viper4android.ui.screens.main.sections.LUFSTargetingSection
+import com.llsl.viper4android.ui.screens.main.sections.MasterLimiterRows
+import com.llsl.viper4android.ui.screens.main.sections.MultibandCompressorSection
+import com.llsl.viper4android.ui.screens.main.sections.PlaybackGainSection
+import com.llsl.viper4android.ui.screens.main.sections.PsychoacousticBassSection
+import com.llsl.viper4android.ui.screens.main.sections.ReverberationSection
+import com.llsl.viper4android.ui.screens.main.sections.SpeakerOptSection
+import com.llsl.viper4android.ui.screens.main.sections.SpectrumExtensionSection
+import com.llsl.viper4android.ui.screens.main.sections.StereoImagerSection
+import com.llsl.viper4android.ui.screens.main.sections.TubeSimulatorSection
+import com.llsl.viper4android.ui.screens.main.sections.ViperBassMonoSection
+import com.llsl.viper4android.ui.screens.main.sections.ViperBassSection
+import com.llsl.viper4android.ui.screens.main.sections.ViperClaritySection
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -34,7 +57,10 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 fun TunePage(
-    viewModel: MainViewModel,
+    state: EffectState,
+    vdcFiles: List<String>,
+    kernelFiles: List<String>,
+    actions: EffectActions,
     category: TuneCategory,
     contentPadding: PaddingValues,
     onOpenHome: () -> Unit,
@@ -42,11 +68,11 @@ fun TunePage(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-
     EffectList(
         state = state,
-        viewModel = viewModel,
+        vdcFiles = vdcFiles,
+        kernelFiles = kernelFiles,
+        actions = actions,
         category = category,
         contentPadding = contentPadding,
         onOpenHome = onOpenHome,
@@ -59,7 +85,9 @@ fun TunePage(
 @Composable
 fun EffectList(
     state: EffectState,
-    viewModel: MainViewModel,
+    vdcFiles: List<String>,
+    kernelFiles: List<String>,
+    actions: EffectActions,
     category: TuneCategory,
     contentPadding: PaddingValues,
     onOpenHome: () -> Unit,
@@ -69,32 +97,32 @@ fun EffectList(
 ) {
     val sections =
         listOf(
-            TuneSection("masterLimiter", TuneCategory.Output) { MasterLimiterRows(state, viewModel) },
-            TuneSection("playbackGainControl", TuneCategory.Dynamics) { PlaybackGainSection(state, viewModel) },
-            TuneSection("lufs", TuneCategory.Dynamics) { LUFSTargetingSection(state, viewModel) },
-            TuneSection("multibandCompressor", TuneCategory.Dynamics) { MultibandCompressorSection(state, viewModel) },
-            TuneSection("fetCompressor", TuneCategory.Dynamics) { FetCompressorSection(state, viewModel) },
-            TuneSection("ddc", TuneCategory.Tone) { DdcSection(state, viewModel) },
-            TuneSection("spectrumExtension", TuneCategory.Tone) { SpectrumExtensionSection(state, viewModel) },
+            TuneSection("masterLimiter", TuneCategory.Output) { MasterLimiterRows(state, actions) },
+            TuneSection("playbackGainControl", TuneCategory.Dynamics) { PlaybackGainSection(state, actions) },
+            TuneSection("lufs", TuneCategory.Dynamics) { LUFSTargetingSection(state, actions) },
+            TuneSection("multibandCompressor", TuneCategory.Dynamics) { MultibandCompressorSection(state, actions) },
+            TuneSection("fetCompressor", TuneCategory.Dynamics) { FetCompressorSection(state, actions) },
+            TuneSection("ddc", TuneCategory.Tone) { DdcSection(state, vdcFiles, actions) },
+            TuneSection("spectrumExtension", TuneCategory.Tone) { SpectrumExtensionSection(state, actions) },
             TuneSection("equalizer", TuneCategory.Tone) {
-                EqualizerSection(state, viewModel, onOpenEqEditor = onOpenEqEditor)
+                EqualizerSection(state, actions, onOpenEqEditor = onOpenEqEditor)
             },
-            TuneSection("dynamicEq", TuneCategory.Tone) { DynamicEqSection(state, viewModel) },
-            TuneSection("convolver", TuneCategory.Tone) { ConvolverSection(state, viewModel) },
-            TuneSection("fieldSurround", TuneCategory.Space) { FieldSurroundSection(state, viewModel) },
-            TuneSection("diffSurround", TuneCategory.Space) { DiffSurroundSection(state, viewModel) },
-            TuneSection("stereoImager", TuneCategory.Space) { StereoImagerSection(state, viewModel) },
-            TuneSection("headphoneSurround", TuneCategory.Space) { HeadphoneSurroundSection(state, viewModel) },
-            TuneSection("reverb", TuneCategory.Space) { ReverberationSection(state, viewModel) },
-            TuneSection("dynamicSystem", TuneCategory.Dynamics) { DynamicSystemSection(state, viewModel) },
-            TuneSection("tubeSimulator", TuneCategory.Tone) { TubeSimulatorSection(state, viewModel) },
-            TuneSection("psychoacousticBass", TuneCategory.Tone) { PsychoacousticBassSection(state, viewModel) },
-            TuneSection("bass", TuneCategory.Tone) { ViperBassSection(state, viewModel) },
-            TuneSection("bassMono", TuneCategory.Tone) { ViperBassMonoSection(state, viewModel) },
-            TuneSection("clarity", TuneCategory.Tone) { ViperClaritySection(state, viewModel) },
-            TuneSection("cure", TuneCategory.Space) { AuditoryProtectionSection(state, viewModel) },
-            TuneSection("analogX", TuneCategory.Tone) { AnalogXSection(state, viewModel) },
-            TuneSection("speakerCorrection", TuneCategory.Output) { SpeakerOptSection(state, viewModel) },
+            TuneSection("dynamicEq", TuneCategory.Tone) { DynamicEqSection(state, actions) },
+            TuneSection("convolver", TuneCategory.Tone) { ConvolverSection(state, kernelFiles, actions) },
+            TuneSection("fieldSurround", TuneCategory.Space) { FieldSurroundSection(state, actions) },
+            TuneSection("diffSurround", TuneCategory.Space) { DiffSurroundSection(state, actions) },
+            TuneSection("stereoImager", TuneCategory.Space) { StereoImagerSection(state, actions) },
+            TuneSection("headphoneSurround", TuneCategory.Space) { HeadphoneSurroundSection(state, actions) },
+            TuneSection("reverb", TuneCategory.Space) { ReverberationSection(state, actions) },
+            TuneSection("dynamicSystem", TuneCategory.Dynamics) { DynamicSystemSection(state, actions) },
+            TuneSection("tubeSimulator", TuneCategory.Tone) { TubeSimulatorSection(state, actions) },
+            TuneSection("psychoacousticBass", TuneCategory.Tone) { PsychoacousticBassSection(state, actions) },
+            TuneSection("bass", TuneCategory.Tone) { ViperBassSection(state, actions) },
+            TuneSection("bassMono", TuneCategory.Tone) { ViperBassMonoSection(state, actions) },
+            TuneSection("clarity", TuneCategory.Tone) { ViperClaritySection(state, actions) },
+            TuneSection("cure", TuneCategory.Space) { AuditoryProtectionSection(state, actions) },
+            TuneSection("analogX", TuneCategory.Tone) { AnalogXSection(state, actions) },
+            TuneSection("speakerCorrection", TuneCategory.Output) { SpeakerOptSection(state, actions) },
         )
 
     LazyColumn(

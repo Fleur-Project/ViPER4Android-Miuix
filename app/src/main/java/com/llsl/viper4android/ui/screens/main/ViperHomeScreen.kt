@@ -64,6 +64,7 @@ import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
 import com.llsl.viper4android.ui.screens.home.HomePage
+import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
 import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
@@ -255,6 +256,12 @@ fun ViperHomeScreen(
             viewModel.queryDriverStatus()
         }
     }
+
+    val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
+    val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
+    val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
+    val effectActions = remember(viewModel) { viewModel.asEffectActions() }
 
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
@@ -691,9 +698,17 @@ fun ViperHomeScreen(
                     when (page) {
                         TAB_HOME -> {
                             HomePage(
-                                viewModel = viewModel,
+                                state = effectState,
+                                driverStatus = driverStatus,
+                                activeDeviceName = activeDeviceName,
+                                lastLoaded = lastLoadedName,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
+                                onToggleMaster = viewModel::setMasterEnabled,
+                                onToggleEq = viewModel::setEqEnabled,
+                                onToggleBass = viewModel::setBassEnabled,
+                                onToggleClarity = viewModel::setClarityEnabled,
+                                onToggleSpectrumExtension = viewModel::setSpectrumExtensionEnabled,
                                 onOpenTuneCategory = { category ->
                                     selectTuneCategory(category)
                                     pagerCoordinator.select(TAB_TUNE)
@@ -706,7 +721,10 @@ fun ViperHomeScreen(
 
                         TAB_TUNE -> {
                             TunePage(
-                                viewModel = viewModel,
+                                state = effectState,
+                                vdcFiles = vdcFiles,
+                                kernelFiles = kernelFiles,
+                                actions = effectActions,
                                 category = tuneCategory,
                                 listState = pageListState,
                                 contentPadding = tuneContentPadding,

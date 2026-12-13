@@ -1,6 +1,5 @@
 package com.llsl.viper4android.ui.screens.settings
 
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,10 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
+import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
@@ -39,7 +36,6 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 fun UpdateDialog(
@@ -100,19 +96,15 @@ fun UpdateDialog(
                             .fillMaxWidth()
                             .weight(1f, fill = false),
                 ) {
-                    CompositionLocalProvider(LocalOverscrollFactory provides null) {
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = UiDimens.ReleaseNotesHeight)
-                                    .overScrollVertical()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(UiDimens.XLarge),
-                        ) {
-                            blocks.forEach { block ->
-                                BlockView(block, bodyColor, headingColor, codeColor, semanticColors)
-                            }
+                    ScrollableDialogBody(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = UiDimens.ReleaseNotesHeight)
+                                .padding(UiDimens.XLarge),
+                    ) {
+                        blocks.forEach { block ->
+                            BlockView(block, bodyColor, headingColor, codeColor, semanticColors)
                         }
                     }
                 }
