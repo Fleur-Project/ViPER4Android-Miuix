@@ -48,12 +48,15 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Bluetooth
+import top.yukonga.miuix.kmp.icon.symbol.Car
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
+import top.yukonga.miuix.kmp.icon.symbol.Usb
 import top.yukonga.miuix.kmp.nav.transition.NavTransitionCorners
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -400,7 +403,14 @@ private fun DeviceDetailCard(
 }
 
 private fun deviceSymbol(device: DeviceSettings): VariableSymbol =
-    if (device.isHeadphone) MiuixIcons.Symbol.Earphones else MiuixIcons.Symbol.Speaker
+    when {
+        device.deviceId == AudioDevice.ID_SPEAKER -> MiuixIcons.Symbol.Speaker
+        device.deviceId == AudioDevice.ID_ANDROID_AUTO -> MiuixIcons.Symbol.Car
+        device.deviceId == AudioDevice.ID_WIRED -> MiuixIcons.Symbol.Earphones
+        device.deviceId.startsWith("usb:") || device.deviceId.startsWith("usb_") -> MiuixIcons.Symbol.Usb
+        device.isHeadphone -> MiuixIcons.Symbol.Bluetooth
+        else -> MiuixIcons.Symbol.Speaker
+    }
 
 @Composable
 private fun deviceTypeName(device: DeviceSettings): String =
