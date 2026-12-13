@@ -1,15 +1,21 @@
 package com.llsl.viper4android.ui.screens.setup
 
 import android.Manifest
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
+import com.llsl.viper4android.R
+import com.llsl.viper4android.data.repository.ViperRepository
+import com.llsl.viper4android.service.MasterTileService
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 
@@ -26,6 +32,13 @@ data class AppSetupState(
     val autoStartEnabled: Boolean = false,
     val themeMode: ViperThemeMode = ViperThemeMode.MonetSystem,
     val blurEnabled: Boolean = true,
+    val appFilterMode: String = ViperRepository.FILTER_MODE_EXCLUDE,
+    val excludedAppsCount: Int = 0,
+    val includedAppsCount: Int = 0,
+    val masterEnabled: Boolean = false,
+    val presetsCount: Int = 0,
+    val autoCheckUpdates: Boolean = false,
+    val includeRcUpdates: Boolean = false,
 ) {
     val hasPerAppAccess: Boolean
         get() = isSystemPrivileged || rootAvailable == true
@@ -37,6 +50,50 @@ data class AppSetupState(
         get() =
             (driverStatus.probed && !driverStatus.installed) ||
                 (!processingModeReady && !checkingRoot && rootAvailable != null)
+}
+
+enum class TilePinOutcome {
+    ADDED,
+    ALREADY_ADDED,
+    DISMISSED,
+    UNAVAILABLE,
+}
+
+internal fun requestAddQuickSettingsTile(
+    context: Context,
+    label: String,
+    onResult: (TilePinOutcome) -> Unit,
+) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        onResult(TilePinOutcome.UNAVAILABLE)
+        return
+    }
+    val statusBarManager = context.getSystemService(StatusBarManager::class.java)
+    if (statusBarManager == null) {
+        onResult(TilePinOutcome.UNAVAILABLE)
+        return
+    }
+    val launched =
+        runCatching {
+            statusBarManager.requestAddTileService(
+                ComponentName(context, MasterTileService::class.java),
+                label,
+                Icon.createWithResource(context, R.drawable.ic_qs_master),
+                ContextCompat.getMainExecutor(context),
+            ) { code ->
+                val outcome =
+                    when (code) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> TilePinOutcome.ADDED
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> TilePinOutcome.ALREADY_ADDED
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> TilePinOutcome.DISMISSED
+                        else -> TilePinOutcome.UNAVAILABLE
+                    }
+                onResult(outcome)
+            }
+        }.isSuccess
+    if (!launched) {
+        onResult(TilePinOutcome.UNAVAILABLE)
+    }
 }
 
 internal fun isNotificationPermissionGranted(context: Context): Boolean =

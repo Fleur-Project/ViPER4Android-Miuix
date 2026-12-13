@@ -136,6 +136,21 @@ private data class SetupPrefSnapshot(
     val autoStartEnabled: Boolean,
     val themeMode: ViperThemeMode,
     val blurEnabled: Boolean,
+    val autoCheckUpdates: Boolean,
+)
+
+private data class SetupRoutingSnapshot(
+    val appFilterMode: String,
+    val excludedAppsCount: Int,
+    val includedAppsCount: Int,
+    val masterEnabled: Boolean,
+    val presetsCount: Int,
+)
+
+private data class SetupFlagSnapshot(
+    val notificationsGranted: Boolean,
+    val ignoringBatteryOptimizations: Boolean,
+    val includeRcUpdates: Boolean,
 )
 
 @Suppress("StaticFieldLeak")
@@ -260,12 +275,44 @@ class MainViewModel
                 autoStartEnabled,
                 themeMode,
                 blurEnabled,
-            ) { global, autoStart, theme, blur ->
+                autoCheckUpdates,
+            ) { global, autoStart, theme, blur, autoCheck ->
                 SetupPrefSnapshot(
                     globalModeEnabled = global,
                     autoStartEnabled = autoStart,
                     themeMode = theme,
                     blurEnabled = blur,
+                    autoCheckUpdates = autoCheck,
+                )
+            }
+
+        private val setupRoutingState =
+            combine(
+                appFilterMode,
+                excludedApps,
+                includedApps,
+                masterEnable,
+                presetList,
+            ) { filterMode, excluded, included, master, presets ->
+                SetupRoutingSnapshot(
+                    appFilterMode = filterMode,
+                    excludedAppsCount = excluded.size,
+                    includedAppsCount = included.size,
+                    masterEnabled = master,
+                    presetsCount = presets?.size ?: 0,
+                )
+            }
+
+        private val setupFlagState =
+            combine(
+                notificationsGranted,
+                ignoringBatteryOptimizations,
+                includeRcUpdates,
+            ) { notifications, battery, includeRc ->
+                SetupFlagSnapshot(
+                    notificationsGranted = notifications,
+                    ignoringBatteryOptimizations = battery,
+                    includeRcUpdates = includeRc,
                 )
             }
 
@@ -273,9 +320,9 @@ class MainViewModel
             combine(
                 setupSystemState,
                 setupPrefState,
-                notificationsGranted,
-                ignoringBatteryOptimizations,
-            ) { system, prefs, notifications, battery ->
+                setupRoutingState,
+                setupFlagState,
+            ) { system, prefs, routing, flags ->
                 AppSetupState(
                     driverStatus = system.driverStatus,
                     aidlModeEnabled = system.aidlModeEnabled,
@@ -283,11 +330,18 @@ class MainViewModel
                     isSystemPrivileged = system.isSystemPrivileged,
                     rootAvailable = system.rootAvailable,
                     checkingRoot = system.checkingRoot,
-                    notificationsGranted = notifications,
-                    ignoringBatteryOptimizations = battery,
+                    notificationsGranted = flags.notificationsGranted,
+                    ignoringBatteryOptimizations = flags.ignoringBatteryOptimizations,
                     autoStartEnabled = prefs.autoStartEnabled,
                     themeMode = prefs.themeMode,
                     blurEnabled = prefs.blurEnabled,
+                    appFilterMode = routing.appFilterMode,
+                    excludedAppsCount = routing.excludedAppsCount,
+                    includedAppsCount = routing.includedAppsCount,
+                    masterEnabled = routing.masterEnabled,
+                    presetsCount = routing.presetsCount,
+                    autoCheckUpdates = prefs.autoCheckUpdates,
+                    includeRcUpdates = flags.includeRcUpdates,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSetupState())
 
