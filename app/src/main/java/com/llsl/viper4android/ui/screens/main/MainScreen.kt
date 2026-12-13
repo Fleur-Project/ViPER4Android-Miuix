@@ -1,6 +1,7 @@
 package com.llsl.viper4android.ui.screens.main
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,39 +102,9 @@ fun EffectList(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val sections =
-        listOf(
-            TuneSection("masterLimiter", TuneCategory.Output) { MasterLimiterRows(state, actions) },
-            TuneSection("playbackGainControl", TuneCategory.Dynamics) { PlaybackGainSection(state, actions) },
-            TuneSection("lufs", TuneCategory.Dynamics) { LUFSTargetingSection(state, actions) },
-            TuneSection("multibandCompressor", TuneCategory.Dynamics) { MultibandCompressorSection(state, actions) },
-            TuneSection("fetCompressor", TuneCategory.Dynamics) { FetCompressorSection(state, actions) },
-            TuneSection("ddc", TuneCategory.Tone) { DdcSection(state, vdcFiles, actions) },
-            TuneSection("spectrumExtension", TuneCategory.Tone) { SpectrumExtensionSection(state, actions) },
-            TuneSection("equalizer", TuneCategory.Tone) {
-                EqualizerSection(state, actions, onOpenEqEditor = onOpenEqEditor)
-            },
-            TuneSection("dynamicEq", TuneCategory.Tone) { DynamicEqSection(state, actions) },
-            TuneSection("convolver", TuneCategory.Tone) { ConvolverSection(state, kernelFiles, actions) },
-            TuneSection("fieldSurround", TuneCategory.Space) { FieldSurroundSection(state, actions) },
-            TuneSection("diffSurround", TuneCategory.Space) { DiffSurroundSection(state, actions) },
-            TuneSection("stereoImager", TuneCategory.Space) { StereoImagerSection(state, actions) },
-            TuneSection("headphoneSurround", TuneCategory.Space) { HeadphoneSurroundSection(state, actions) },
-            TuneSection("reverb", TuneCategory.Space) { ReverberationSection(state, actions) },
-            TuneSection("dynamicSystem", TuneCategory.Dynamics) { DynamicSystemSection(state, actions) },
-            TuneSection("tubeSimulator", TuneCategory.Tone) { TubeSimulatorSection(state, actions) },
-            TuneSection("psychoacousticBass", TuneCategory.Tone) { PsychoacousticBassSection(state, actions) },
-            TuneSection("bass", TuneCategory.Tone) { ViperBassSection(state, actions) },
-            TuneSection("bassMono", TuneCategory.Tone) { ViperBassMonoSection(state, actions) },
-            TuneSection("clarity", TuneCategory.Tone) { ViperClaritySection(state, actions) },
-            TuneSection("cure", TuneCategory.Space) { AuditoryProtectionSection(state, actions) },
-            TuneSection("analogX", TuneCategory.Tone) { AnalogXSection(state, actions) },
-            TuneSection("speakerCorrection", TuneCategory.Output) { SpeakerOptSection(state, actions) },
-        )
-
     val filteredSections =
-        remember(sections, category) {
-            sections.filter { category == TuneCategory.All || it.category == category }
+        remember(category) {
+            TUNE_SECTIONS.filter { category == TuneCategory.All || it.category == category }
         }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -167,12 +139,26 @@ fun EffectList(
                         horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
-                            pair[0].content()
+                        Box(modifier = Modifier.weight(1f)) {
+                            TuneSectionContent(
+                                key = pair[0].key,
+                                state = state,
+                                vdcFiles = vdcFiles,
+                                kernelFiles = kernelFiles,
+                                actions = actions,
+                                onOpenEqEditor = onOpenEqEditor,
+                            )
                         }
                         if (pair.size > 1) {
-                            androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
-                                pair[1].content()
+                            Box(modifier = Modifier.weight(1f)) {
+                                TuneSectionContent(
+                                    key = pair[1].key,
+                                    state = state,
+                                    vdcFiles = vdcFiles,
+                                    kernelFiles = kernelFiles,
+                                    actions = actions,
+                                    onOpenEqEditor = onOpenEqEditor,
+                                )
                             }
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
@@ -185,10 +171,54 @@ fun EffectList(
                     key = { section -> section.key },
                     contentType = { "effect_section" },
                 ) { section ->
-                    section.content()
+                    TuneSectionContent(
+                        key = section.key,
+                        state = state,
+                        vdcFiles = vdcFiles,
+                        kernelFiles = kernelFiles,
+                        actions = actions,
+                        onOpenEqEditor = onOpenEqEditor,
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TuneSectionContent(
+    key: String,
+    state: EffectState,
+    vdcFiles: List<String>,
+    kernelFiles: List<String>,
+    actions: EffectActions,
+    onOpenEqEditor: (Int) -> Unit,
+) {
+    when (key) {
+        "masterLimiter" -> MasterLimiterRows(state, actions)
+        "playbackGainControl" -> PlaybackGainSection(state, actions)
+        "lufs" -> LUFSTargetingSection(state, actions)
+        "multibandCompressor" -> MultibandCompressorSection(state, actions)
+        "fetCompressor" -> FetCompressorSection(state, actions)
+        "ddc" -> DdcSection(state, vdcFiles, actions)
+        "spectrumExtension" -> SpectrumExtensionSection(state, actions)
+        "equalizer" -> EqualizerSection(state, actions, onOpenEqEditor = onOpenEqEditor)
+        "dynamicEq" -> DynamicEqSection(state, actions)
+        "convolver" -> ConvolverSection(state, kernelFiles, actions)
+        "fieldSurround" -> FieldSurroundSection(state, actions)
+        "diffSurround" -> DiffSurroundSection(state, actions)
+        "stereoImager" -> StereoImagerSection(state, actions)
+        "headphoneSurround" -> HeadphoneSurroundSection(state, actions)
+        "reverb" -> ReverberationSection(state, actions)
+        "dynamicSystem" -> DynamicSystemSection(state, actions)
+        "tubeSimulator" -> TubeSimulatorSection(state, actions)
+        "psychoacousticBass" -> PsychoacousticBassSection(state, actions)
+        "bass" -> ViperBassSection(state, actions)
+        "bassMono" -> ViperBassMonoSection(state, actions)
+        "clarity" -> ViperClaritySection(state, actions)
+        "cure" -> AuditoryProtectionSection(state, actions)
+        "analogX" -> AnalogXSection(state, actions)
+        "speakerCorrection" -> SpeakerOptSection(state, actions)
     }
 }
 
@@ -245,8 +275,36 @@ private fun MasterOffBanner(
     }
 }
 
-private class TuneSection(
+@Immutable
+private data class TuneSectionDescriptor(
     val key: String,
     val category: TuneCategory,
-    val content: @Composable () -> Unit,
 )
+
+private val TUNE_SECTIONS =
+    listOf(
+        TuneSectionDescriptor("masterLimiter", TuneCategory.Output),
+        TuneSectionDescriptor("playbackGainControl", TuneCategory.Dynamics),
+        TuneSectionDescriptor("lufs", TuneCategory.Dynamics),
+        TuneSectionDescriptor("multibandCompressor", TuneCategory.Dynamics),
+        TuneSectionDescriptor("fetCompressor", TuneCategory.Dynamics),
+        TuneSectionDescriptor("ddc", TuneCategory.Tone),
+        TuneSectionDescriptor("spectrumExtension", TuneCategory.Tone),
+        TuneSectionDescriptor("equalizer", TuneCategory.Tone),
+        TuneSectionDescriptor("dynamicEq", TuneCategory.Tone),
+        TuneSectionDescriptor("convolver", TuneCategory.Tone),
+        TuneSectionDescriptor("fieldSurround", TuneCategory.Space),
+        TuneSectionDescriptor("diffSurround", TuneCategory.Space),
+        TuneSectionDescriptor("stereoImager", TuneCategory.Space),
+        TuneSectionDescriptor("headphoneSurround", TuneCategory.Space),
+        TuneSectionDescriptor("reverb", TuneCategory.Space),
+        TuneSectionDescriptor("dynamicSystem", TuneCategory.Dynamics),
+        TuneSectionDescriptor("tubeSimulator", TuneCategory.Tone),
+        TuneSectionDescriptor("psychoacousticBass", TuneCategory.Tone),
+        TuneSectionDescriptor("bass", TuneCategory.Tone),
+        TuneSectionDescriptor("bassMono", TuneCategory.Tone),
+        TuneSectionDescriptor("clarity", TuneCategory.Tone),
+        TuneSectionDescriptor("cure", TuneCategory.Space),
+        TuneSectionDescriptor("analogX", TuneCategory.Tone),
+        TuneSectionDescriptor("speakerCorrection", TuneCategory.Output),
+    )
