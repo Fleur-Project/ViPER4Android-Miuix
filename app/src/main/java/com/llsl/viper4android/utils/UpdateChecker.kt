@@ -52,18 +52,12 @@ class UpdateChecker
             private const val REPO = "ViPER4Android-Miuix"
             private const val RELEASES_URL =
                 "https://api.github.com/repos/$OWNER/$REPO/releases?per_page=100"
-            private val RC_PATTERN = Regex("(?i)rc[.\\-_]?(\\d+)")
         }
 
         private data class GitHubRelease(
             val info: ReleaseInfo,
             val draft: Boolean,
             val prerelease: Boolean,
-        )
-
-        private data class ParsedVersion(
-            val numbers: List<Int>,
-            val rc: Int?,
         )
 
         suspend fun check(
@@ -77,10 +71,7 @@ class UpdateChecker
                             .filter { !it.draft && it.info.tagName.isNotBlank() }
                             .filter { includePrerelease || !it.prerelease }
                             .maxWithOrNull { a, b ->
-                                compareVersions(
-                                    parseVersion(a.info.tagName),
-                                    parseVersion(b.info.tagName),
-                                )
+                                ReleaseVersion.compare(a.info.tagName, b.info.tagName)
                             }?.info
                             ?: return@withContext UpdateResult.Error("No matching releases found")
                     if (isNewer(currentVersion, release.tagName)) {
@@ -151,47 +142,7 @@ class UpdateChecker
         internal fun isNewer(
             current: String,
             latest: String,
-        ): Boolean = compareVersions(parseVersion(current), parseVersion(latest)) < 0
-
-        private fun compareVersions(
-            a: ParsedVersion,
-            b: ParsedVersion,
-        ): Int {
-            val size = maxOf(a.numbers.size, b.numbers.size)
-            for (i in 0 until size) {
-                val diff = a.numbers.getOrElse(i) { 0 } - b.numbers.getOrElse(i) { 0 }
-                if (diff != 0) return diff
-            }
-            // A stable release outranks RCs of the same version.
-            return when {
-                a.rc == null && b.rc == null -> 0
-                a.rc == null -> 1
-                b.rc == null -> -1
-                else -> a.rc.compareTo(b.rc)
-            }
-        }
-
-        private fun parseVersion(v: String): ParsedVersion {
-            val cleaned = v.trim().removePrefix("v").removePrefix("V")
-            val numbers =
-                cleaned
-                    .substringBefore('-')
-                    .split(".")
-                    .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
-            val suffix = cleaned.substringAfter('-', missingDelimiterValue = "")
-            val rc =
-                if (suffix.isEmpty()) {
-                    null
-                } else {
-                    RC_PATTERN
-                        .find(suffix)
-                        ?.groupValues
-                        ?.getOrNull(1)
-                        ?.toIntOrNull()
-                        ?: 0
-                }
-            return ParsedVersion(numbers, rc)
-        }
+        ): Boolean = ReleaseVersion.isNewer(current, latest)
 
         suspend fun download(
             release: ReleaseInfo,

@@ -115,15 +115,9 @@ class ViperRepository
             }
 
         val aidlMode: Boolean by lazy {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@lazy false
-            runCatching {
-                val services =
-                    Class
-                        .forName("android.os.ServiceManager")
-                        .getDeclaredMethod("listServices")
-                        .invoke(null) as? Array<*>
-                "android.hardware.audio.effect.IFactory/default" in services.orEmpty()
-            }.getOrDefault(false)
+            // AIDL audio effect HAL starts at API 33 (Android 13); legacy effect plugins fail on API 35+.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@lazy false
+            hasAidlEffectFactoryService()
         }
 
         suspend fun setBooleanPreference(
@@ -259,6 +253,18 @@ class ViperRepository
         }
 
         companion object {
+            const val AIDL_EFFECT_FACTORY_SERVICE = "android.hardware.audio.effect.IFactory/default"
+
+            internal fun hasAidlEffectFactoryService(): Boolean =
+                runCatching {
+                    val services =
+                        Class
+                            .forName("android.os.ServiceManager")
+                            .getDeclaredMethod("listServices")
+                            .invoke(null) as? Array<*>
+                    AIDL_EFFECT_FACTORY_SERVICE in services.orEmpty()
+                }.getOrDefault(false)
+
             const val PREF_MASTER_ENABLE = "master_enable"
             const val PREF_AUTO_START = "auto_start"
             const val PREF_GLOBAL_MODE = "global_mode"
