@@ -32,11 +32,13 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -296,8 +298,6 @@ fun SetupScreenContent(
         },
     )
 
-    val isCurrentStepScrolled = stepListStates[safeStepIndex].canScrollBackward
-
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
 
@@ -309,7 +309,7 @@ fun SetupScreenContent(
                     stepIndex = safeStepIndex,
                     stepCount = steps.size,
                     isFirstRun = isFirstRun,
-                    isScrolled = isCurrentStepScrolled,
+                    listState = stepListStates[safeStepIndex],
                     contentBackdrop = contentBackdrop,
                     onBack = {
                         if (safeStepIndex > 0) {
@@ -363,7 +363,7 @@ fun SetupScreenContent(
 
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 0,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = false,
                 overscrollEffect = null,
                 modifier = Modifier.fillMaxSize(),
@@ -440,7 +440,7 @@ private fun SetupTopStrip(
     stepIndex: Int,
     stepCount: Int,
     isFirstRun: Boolean,
-    isScrolled: Boolean,
+    listState: LazyListState,
     contentBackdrop: Backdrop?,
     onBack: () -> Unit,
     onSkip: () -> Unit,
@@ -448,6 +448,7 @@ private fun SetupTopStrip(
 ) {
     val blurEnabled = LocalViperBlurEnabled.current
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val blurAlpha by animateFloatAsState(
         targetValue = if (isScrolled) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
