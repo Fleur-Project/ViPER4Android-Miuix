@@ -28,7 +28,7 @@ class SetupScreenUiTest {
             var state by remember {
                 mutableStateOf(
                     AppSetupState(
-                        driverStatus = DriverStatus(installed = true, versionName = "v2.5.0.4", architecture = "arm64"),
+                        driverStatus = DriverStatus(installed = true, probed = true, versionName = "v2.5.0.4", architecture = "arm64"),
                         aidlModeEnabled = true,
                         globalModeEnabled = false,
                         rootAvailable = false,
@@ -81,7 +81,7 @@ class SetupScreenUiTest {
                 SetupScreenContent(
                     state =
                         AppSetupState(
-                            driverStatus = DriverStatus(installed = false),
+                            driverStatus = DriverStatus(installed = false, probed = true),
                             aidlModeEnabled = false,
                             globalModeEnabled = true,
                             notificationsGranted = true,
@@ -109,5 +109,36 @@ class SetupScreenUiTest {
         assertTrue(rechecked)
         composeRule.onNodeWithText("Done").performClick()
         assertTrue(doneClicked)
+    }
+
+    @Test
+    fun unprobedDriverShowsCheckingStateWithoutMissingPrompt() {
+        composeRule.setContent {
+            ViperTheme(themeMode = ViperThemeMode.Light, blurEnabled = false) {
+                SetupScreenContent(
+                    state =
+                        AppSetupState(
+                            driverStatus = DriverStatus(installed = false, probed = false),
+                            globalModeEnabled = true,
+                        ),
+                    isFirstRun = true,
+                    onGlobalModeChanged = {},
+                    onAutoStartChanged = {},
+                    onThemeModeChanged = {},
+                    onBlurEnabledChanged = {},
+                    onRequestNotifications = {},
+                    onOpenBatterySettings = {},
+                    onOpenDriverModule = {},
+                    onRecheck = {},
+                    onSkip = {},
+                    onFinish = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Checking DSP driver…").assertExists()
+        composeRule.onNodeWithText("Missing").assertDoesNotExist()
+        composeRule.onNodeWithText("Get ViPERFX driver module").assertDoesNotExist()
     }
 }

@@ -23,9 +23,15 @@ class AppSetupStateTest {
 
     @Test
     fun missingPrerequisiteFlagsDriverAndUnprivilegedPerAppMode() {
+        assertFalse(
+            AppSetupState(
+                driverStatus = DriverStatus(installed = false, probed = false),
+                globalModeEnabled = true,
+            ).hasMissingPrerequisite,
+        )
         assertTrue(
             AppSetupState(
-                driverStatus = DriverStatus(installed = false),
+                driverStatus = DriverStatus(installed = false, probed = true),
                 globalModeEnabled = true,
             ).hasMissingPrerequisite,
         )
