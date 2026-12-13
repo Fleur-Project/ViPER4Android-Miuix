@@ -2,7 +2,6 @@ package com.llsl.viper4android.ui.components
 
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -56,6 +56,23 @@ private val DB_GRID_LINES = listOf(-12f, -6f, 0f, 6f, 12f)
 @Composable
 fun EqCurveGraph(
     bands: List<Float>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    bandCount: Int = 10,
+    clickable: Boolean = true,
+) {
+    EqCurveGraph(
+        bandsProvider = { bands },
+        onClick = onClick,
+        modifier = modifier,
+        bandCount = bandCount,
+        clickable = clickable,
+    )
+}
+
+@Composable
+fun EqCurveGraph(
+    bandsProvider: () -> List<Float>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     bandCount: Int = 10,
@@ -123,125 +140,136 @@ fun EqCurveGraph(
                     },
                 ),
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val paddingLeft = max(UiDimens.ChipHeight.toPx(), dbLabelPaint.measureText("-12") + UiDimens.Large.toPx())
-            val paddingRight = UiDimens.Standard.toPx()
-            val paddingTop = UiDimens.IconLarge.toPx()
-            val paddingBottom = UiDimens.ChipHeight.toPx()
+        Spacer(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val paddingLeft = max(UiDimens.ChipHeight.toPx(), dbLabelPaint.measureText("-12") + UiDimens.Large.toPx())
+                        val paddingRight = UiDimens.Standard.toPx()
+                        val paddingTop = UiDimens.IconLarge.toPx()
+                        val paddingBottom = UiDimens.ChipHeight.toPx()
+                        val graphWidth = size.width - paddingLeft - paddingRight
+                        val graphHeight = size.height - paddingTop - paddingBottom
+                        val stepX = if (bandCount > 1) graphWidth / (bandCount - 1) else graphWidth
+                        val dbLabelOffsetX = paddingLeft - UiDimens.XSmall.toPx()
+                        val dbLabelOffsetY = UiDimens.Mini.toPx()
+                        val freqLabelY = size.height - UiDimens.Medium.toPx()
+                        val fillBrush =
+                            Brush.verticalGradient(
+                                colors = listOf(primary.copy(alpha = 0.25f), Color.Transparent),
+                                startY = paddingTop,
+                                endY = paddingTop + graphHeight,
+                            )
+                        val curveStroke = Stroke(width = UiDimens.Tiny.toPx())
+                        val dotRadius = (if (bandCount > 15) UiDimens.Mini else UiDimens.XSmall).toPx()
+                        val dbGridYs =
+                            FloatArray(DB_GRID_LINES.size) { idx ->
+                                val db = DB_GRID_LINES[idx]
+                                paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
+                            }
+                        val dbGridLabels =
+                            Array(DB_GRID_LINES.size) { idx ->
+                                val db = DB_GRID_LINES[idx]
+                                when {
+                                    db > 0f -> "+${db.toInt()}"
+                                    db < 0f -> "${db.toInt()}"
+                                    else -> "0"
+                                }
+                            }
+                        val points = ArrayList<Offset>(bandCount)
+                        val curvePath = Path()
+                        val fillPath = Path()
 
-            val graphWidth = size.width - paddingLeft - paddingRight
-            val graphHeight = size.height - paddingTop - paddingBottom
+                        onDrawBehind {
+                            for (idx in DB_GRID_LINES.indices) {
+                                val y = dbGridYs[idx]
+                                if (DB_GRID_LINES[idx] == 0f) {
+                                    drawLine(
+                                        color = outlineColor,
+                                        start = Offset(paddingLeft, y),
+                                        end = Offset(size.width - paddingRight, y),
+                                        strokeWidth = 1.5f,
+                                    )
+                                } else {
+                                    drawContext.canvas.nativeCanvas.drawLine(
+                                        paddingLeft,
+                                        y,
+                                        size.width - paddingRight,
+                                        y,
+                                        gridPaint,
+                                    )
+                                }
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    dbGridLabels[idx],
+                                    dbLabelOffsetX,
+                                    y + dbLabelOffsetY,
+                                    dbLabelPaint,
+                                )
+                            }
 
-            DB_GRID_LINES.forEach { db ->
-                val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
-                if (db == 0f) {
-                    drawLine(
-                        color = outlineColor,
-                        start = Offset(paddingLeft, y),
-                        end = Offset(size.width - paddingRight, y),
-                        strokeWidth = 1.5f,
-                    )
-                } else {
-                    drawContext.canvas.nativeCanvas.drawLine(
-                        paddingLeft,
-                        y,
-                        size.width - paddingRight,
-                        y,
-                        gridPaint,
-                    )
-                }
-                val label =
-                    when {
-                        db > 0f -> "+${db.toInt()}"
-                        db < 0f -> "${db.toInt()}"
-                        else -> "0"
-                    }
-                drawContext.canvas.nativeCanvas.drawText(
-                    label,
-                    paddingLeft - UiDimens.XSmall.toPx(),
-                    y + UiDimens.Mini.toPx(),
-                    dbLabelPaint,
-                )
-            }
+                            val bands = bandsProvider()
+                            if (bands.isEmpty()) return@onDrawBehind
 
-            if (bands.isEmpty()) return@Canvas
+                            points.clear()
+                            for (i in 0 until bandCount) {
+                                val x = paddingLeft + i * stepX
+                                val db = bands.getOrElse(i) { 0f }.coerceIn(DB_MIN, DB_MAX)
+                                val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
+                                points.add(Offset(x, y))
+                                drawContext.canvas.nativeCanvas.drawLine(
+                                    x,
+                                    paddingTop,
+                                    x,
+                                    paddingTop + graphHeight,
+                                    gridPaint,
+                                )
+                                val label = freqLabels.getOrElse(i) { "" }
+                                if (label.isNotEmpty()) {
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        label,
+                                        x,
+                                        freqLabelY,
+                                        freqTextPaint,
+                                    )
+                                }
+                            }
 
-            val stepX = if (bandCount > 1) graphWidth / (bandCount - 1) else graphWidth
+                            buildSmoothCurvePath(points, curvePath)
+                            fillPath.reset()
+                            fillPath.addPath(curvePath)
+                            fillPath.lineTo(points.last().x, paddingTop + graphHeight)
+                            fillPath.lineTo(points.first().x, paddingTop + graphHeight)
+                            fillPath.close()
 
-            val points =
-                List(bandCount) { i ->
-                    val x = paddingLeft + i * stepX
-                    val db = bands.getOrElse(i) { 0f }.coerceIn(DB_MIN, DB_MAX)
-                    val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
-                    Offset(x, y)
-                }
+                            drawPath(path = fillPath, brush = fillBrush)
+                            drawPath(path = curvePath, color = primary, style = curveStroke)
 
-            for (i in 0 until bandCount) {
-                val x = paddingLeft + i * stepX
-                drawContext.canvas.nativeCanvas.drawLine(
-                    x,
-                    paddingTop,
-                    x,
-                    paddingTop + graphHeight,
-                    gridPaint,
-                )
-                val label = freqLabels.getOrElse(i) { "" }
-                if (label.isNotEmpty()) {
-                    drawContext.canvas.nativeCanvas.drawText(
-                        label,
-                        x,
-                        size.height - UiDimens.Medium.toPx(),
-                        freqTextPaint,
-                    )
-                }
-            }
-
-            val curvePath = buildSmoothCurvePath(points)
-
-            val fillPath =
-                Path().apply {
-                    addPath(curvePath)
-                    lineTo(points.last().x, paddingTop + graphHeight)
-                    lineTo(points.first().x, paddingTop + graphHeight)
-                    close()
-                }
-            drawPath(
-                path = fillPath,
-                brush =
-                    Brush.verticalGradient(
-                        colors = listOf(primary.copy(alpha = 0.25f), Color.Transparent),
-                        startY = paddingTop,
-                        endY = paddingTop + graphHeight,
-                    ),
-            )
-
-            drawPath(
-                path = curvePath,
-                color = primary,
-                style = Stroke(width = UiDimens.Tiny.toPx()),
-            )
-
-            val dotRadius = (if (bandCount > 15) UiDimens.Mini else UiDimens.XSmall).toPx()
-            points.forEach { pt ->
-                drawCircle(
-                    color = primary,
-                    radius = dotRadius,
-                    center = pt,
-                )
-            }
-        }
+                            for (i in points.indices) {
+                                drawCircle(
+                                    color = primary,
+                                    radius = dotRadius,
+                                    center = points[i],
+                                )
+                            }
+                        }
+                    },
+        )
     }
 }
 
-private fun buildSmoothCurvePath(points: List<Offset>): Path {
-    val path = Path()
+private fun buildSmoothCurvePath(
+    points: List<Offset>,
+    path: Path,
+) {
+    path.reset()
     val n = points.size
-    if (n == 0) return path
+    if (n == 0) return
     path.moveTo(points[0].x, points[0].y)
-    if (n == 1) return path
+    if (n == 1) return
     if (n == 2) {
         path.lineTo(points[1].x, points[1].y)
-        return path
+        return
     }
 
     val tension = 0.3f
@@ -270,7 +298,6 @@ private fun buildSmoothCurvePath(points: List<Offset>): Path {
 
         path.cubicTo(cp1x, cp1y, cp2x, cp2y, next.x, next.y)
     }
-    return path
 }
 
 @Composable
@@ -318,7 +345,7 @@ fun EqEditorContent(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         EqCurveGraph(
-            bands = localBands.toList(),
+            bandsProvider = { localBands },
             onClick = {},
             clickable = false,
             modifier = Modifier.height(UiDimens.EqEditGraphHeight),

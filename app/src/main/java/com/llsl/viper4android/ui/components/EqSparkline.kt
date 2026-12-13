@@ -1,8 +1,9 @@
 package com.llsl.viper4android.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -21,35 +22,42 @@ fun EqSparkline(
 ) {
     val lineColor = MiuixTheme.colorScheme.primary
     val baselineColor = MiuixTheme.colorScheme.dividerLine
-    Canvas(modifier = modifier) {
-        if (bands.size < 2) return@Canvas
-        val midY = size.height / 2f
-        drawLine(
-            color = baselineColor,
-            start = Offset(0f, midY),
-            end = Offset(size.width, midY),
-            strokeWidth = 1.dp.toPx(),
-        )
-        val stepX = size.width / (bands.size - 1)
-        val path = Path()
-        bands.forEachIndexed { index, db ->
-            val fraction =
-                (
-                    (db.coerceIn(SPARKLINE_MIN_DB, SPARKLINE_MAX_DB) - SPARKLINE_MIN_DB) /
-                        (SPARKLINE_MAX_DB - SPARKLINE_MIN_DB)
-                )
-            val y = size.height - fraction * size.height
-            if (index == 0) path.moveTo(0f, y) else path.lineTo(index * stepX, y)
-        }
-        drawPath(
-            path = path,
-            color = lineColor,
-            style =
-                Stroke(
-                    width = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-        )
-    }
+    Spacer(
+        modifier =
+            modifier.drawWithCache {
+                val baselineStrokePx = 1.dp.toPx()
+                val lineStroke =
+                    Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    )
+                val path = Path()
+                onDrawBehind {
+                    if (bands.size < 2) return@onDrawBehind
+                    val midY = size.height / 2f
+                    drawLine(
+                        color = baselineColor,
+                        start = Offset(0f, midY),
+                        end = Offset(size.width, midY),
+                        strokeWidth = baselineStrokePx,
+                    )
+                    val stepX = size.width / (bands.size - 1)
+                    path.reset()
+                    for (index in bands.indices) {
+                        val db = bands[index]
+                        val fraction =
+                            (db.coerceIn(SPARKLINE_MIN_DB, SPARKLINE_MAX_DB) - SPARKLINE_MIN_DB) /
+                                (SPARKLINE_MAX_DB - SPARKLINE_MIN_DB)
+                        val y = size.height - fraction * size.height
+                        if (index == 0) path.moveTo(0f, y) else path.lineTo(index * stepX, y)
+                    }
+                    drawPath(
+                        path = path,
+                        color = lineColor,
+                        style = lineStroke,
+                    )
+                }
+            },
+    )
 }

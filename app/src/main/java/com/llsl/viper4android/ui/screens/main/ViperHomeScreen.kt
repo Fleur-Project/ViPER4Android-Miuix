@@ -46,6 +46,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
@@ -570,12 +571,13 @@ fun ViperHomeScreen(
                     },
                     bottomContent = { pageBackdrop ->
                         if (page == TAB_TUNE) {
+                            val blurEnabled = LocalViperBlurEnabled.current
                             GlassScrollableTabRow(
                                 tabs = tuneCategoryLabels,
                                 selectedIndex = tuneCategory.ordinal,
                                 onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
                                 backdrop = pageBackdrop,
-                                surfaceAlpha = if (isPageScrolled) 1f else 0f,
+                                surfaceAlpha = if (blurEnabled && isPageScrolled) 1f else 0f,
                                 contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
                                 modifier =
                                     Modifier

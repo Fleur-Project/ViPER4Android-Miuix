@@ -11,6 +11,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.rememberViperBackdrop
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -19,6 +21,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 
 /** Per-tab scaffold owning an isolated [GlassTopAppBar] and body backdrop inside the pager. */
@@ -36,6 +39,7 @@ internal fun HomeTabScaffold(
     bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
+    val blurEnabled = LocalViperBlurEnabled.current
     val pageBackdrop = rememberViperBackdrop()
     Scaffold(
         containerColor = Color.Transparent,
@@ -62,6 +66,7 @@ internal fun HomeTabScaffold(
                 expandable = expandable,
                 progressiveBlur = pageBackdrop != null,
                 backdrop = pageBackdrop,
+                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
                 actions = actions,

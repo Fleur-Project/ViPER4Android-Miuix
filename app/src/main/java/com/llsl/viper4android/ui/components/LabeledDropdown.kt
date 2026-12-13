@@ -134,6 +134,15 @@ fun LabeledDropdown(
                                 .fillMaxWidth()
                                 .padding(bottom = sheetPadding.calculateBottomPadding() + UiDimens.Standard),
                     ) {
+                        val optionKeys =
+                            remember(options) {
+                                val counts = HashMap<String, Int>(options.size)
+                                options.map { option ->
+                                    val count = counts.getOrDefault(option, 0)
+                                    counts[option] = count + 1
+                                    if (count == 0) option else "$option#$count"
+                                }
+                            }
                         LazyColumn(
                             overscrollEffect = null,
                             modifier =
@@ -142,7 +151,11 @@ fun LabeledDropdown(
                                     .heightIn(max = UiDimens.DialogListMaxHeight)
                                     .overScrollVertical(),
                         ) {
-                            itemsIndexed(options, key = { index, option -> "$index:$option" }) { index, option ->
+                            itemsIndexed(
+                                items = options,
+                                key = { index, _ -> optionKeys[index] },
+                                contentType = { _, _ -> "dropdown_option" },
+                            ) { index, option ->
                                 val canDelete = onDeleteOption != null && isOptionDeletable(index, option)
                                 val isSelected = index == selectedIndex || option == selectedValue
                                 Box(

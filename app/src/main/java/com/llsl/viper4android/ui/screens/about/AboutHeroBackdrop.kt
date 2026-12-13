@@ -1,26 +1,38 @@
 package com.llsl.viper4android.ui.screens.about
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -57,13 +69,22 @@ fun AboutHeroBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val context = LocalContext.current
+    val blurEnabled = LocalViperBlurEnabled.current
     val shaderSupported = remember { isRuntimeShaderSupported() }
+    val isPowerSaveMode = rememberPowerSaveMode(context)
+    val animatorDisabled =
+        remember(context) {
+            runCatching {
+                Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            }.getOrDefault(false)
+        }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val primaryColor = MiuixTheme.colorScheme.primary
     val accentColor = MiuixTheme.colorScheme.tertiaryContainer
 
     Box(modifier = modifier) {
-        if (shaderSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (blurEnabled && !isPowerSaveMode && !animatorDisabled && shaderSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ShaderMeshLayer(
                 baseColor = surfaceColor,
                 primaryColor = primaryColor,
@@ -80,6 +101,33 @@ fun AboutHeroBackdrop(
         }
         content()
     }
+}
+
+@Composable
+private fun rememberPowerSaveMode(context: Context): Boolean {
+    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var powerSave by remember(powerManager) { mutableStateOf(powerManager?.isPowerSaveMode == true) }
+    DisposableEffect(context, powerManager) {
+        if (powerManager == null) return@DisposableEffect onDispose {}
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    ctx: Context?,
+                    intent: Intent?,
+                ) {
+                    powerSave = powerManager.isPowerSaveMode
+                }
+            }
+        context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        powerSave = powerManager.isPowerSaveMode
+        onDispose {
+            try {
+                context.unregisterReceiver(receiver)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+    return powerSave
 }
 
 private const val MESH_CYCLE_SECONDS = 14f
@@ -161,9 +209,7 @@ private fun FallbackGradientLayer(
         modifier =
             Modifier
                 .fillMaxSize()
-                .drawBehind {
-                    val currentAlpha = alphaProvider()
-                    if (currentAlpha <= 0.005f) return@drawBehind
+                .drawWithCache {
                     val primaryWash =
                         Brush.radialGradient(
                             colors = listOf(primaryColor.copy(alpha = 0.24f), baseColor.copy(alpha = 0f)),
@@ -176,8 +222,12 @@ private fun FallbackGradientLayer(
                             center = Offset(size.width * 0.74f, size.height * 0.24f),
                             radius = size.maxDimension * 0.50f,
                         )
-                    drawRect(brush = primaryWash, alpha = currentAlpha)
-                    drawRect(brush = accentWash, alpha = currentAlpha)
+                    onDrawBehind {
+                        val currentAlpha = alphaProvider()
+                        if (currentAlpha <= 0.005f) return@onDrawBehind
+                        drawRect(brush = primaryWash, alpha = currentAlpha)
+                        drawRect(brush = accentWash, alpha = currentAlpha)
+                    }
                 },
     )
 }

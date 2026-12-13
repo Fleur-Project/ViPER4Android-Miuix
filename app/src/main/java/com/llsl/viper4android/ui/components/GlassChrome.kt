@@ -29,6 +29,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -65,6 +66,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -89,6 +91,9 @@ val LocalViperContentBackdrop = compositionLocalOf<Backdrop?> { null }
 /** Scaffold-hosted snackbar state for transient in-page operation feedback. */
 val LocalViperSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
 
+/** User preference controlling runtime backdrop blur and animated shader effects. */
+val LocalViperBlurEnabled = staticCompositionLocalOf { true }
+
 /** Dismisses any visible snackbar before displaying [message] so rapid triggers never queue duplicates. */
 fun CoroutineScope.showViperSnackbar(
     hostState: SnackbarHostState?,
@@ -102,10 +107,10 @@ fun CoroutineScope.showViperSnackbar(
     }
 }
 
-/** Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null below API 33. */
+/** Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null when blur is disabled/unsupported. */
 @Composable
-fun rememberViperBackdrop(): LayerBackdrop? =
-    if (isRuntimeShaderSupported()) {
+fun rememberViperBackdrop(blurEnabled: Boolean = LocalViperBlurEnabled.current): LayerBackdrop? =
+    if (blurEnabled && isRuntimeShaderSupported()) {
         rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     } else {
         null
@@ -213,6 +218,7 @@ fun ViperGlassScaffold(
     overlay: @Composable BoxScope.(Backdrop?) -> Unit = {},
     content: @Composable (paddingValues: PaddingValues, scrollModifier: Modifier) -> Unit,
 ) {
+    val blurEnabled = LocalViperBlurEnabled.current
     val scrollModifier = Modifier.viperPageScroll(scrollBehavior)
     val contentScrolled by remember(scrollBehavior, isContentScrolled) {
         derivedStateOf {
@@ -232,6 +238,7 @@ fun ViperGlassScaffold(
                 expandable = expandable,
                 progressiveBlur = contentBackdrop != null,
                 backdrop = contentBackdrop,
+                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = navigationIcon,
                 actions = actions,

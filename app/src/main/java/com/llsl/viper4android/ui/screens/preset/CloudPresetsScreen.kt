@@ -54,6 +54,7 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.ui.components.ConfirmDialog
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -414,12 +415,13 @@ fun CloudPresetsScreen(
         },
         topBarBottomContent = { contentBackdrop ->
             if (catalogState !is CloudCatalogUiState.Error) {
+                val blurEnabled = LocalViperBlurEnabled.current
                 GlassTabRow(
                     tabs = tabLabels,
                     selectedIndex = tabCoordinator.selectedTab,
                     onSelect = tabCoordinator::select,
                     backdrop = contentBackdrop,
-                    surfaceAlpha = if (isContentScrolled) 1f else 0f,
+                    surfaceAlpha = if (blurEnabled && isContentScrolled) 1f else 0f,
                     modifier =
                         Modifier
                             .fillMaxWidth()

@@ -39,6 +39,7 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
@@ -59,6 +60,7 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val GITHUB_SOURCE_URL = "https://github.com/Fleur-Project/ViPER4Android-Miuix"
@@ -142,12 +144,14 @@ fun AboutScreen(
 
     ViperLayeredScaffold(
         topBar = { contentBackdrop ->
+            val blurEnabled = LocalViperBlurEnabled.current
             GlassTopAppBar(
                 title = stringResource(R.string.settings_about_section),
                 isContentScrolled = isContentScrolled,
                 expandable = false,
                 progressiveBlur = contentBackdrop != null,
                 backdrop = contentBackdrop,
+                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
                 scrollBehavior = scrollBehavior,
                 titleAlpha = { topBarTitleAlpha },
                 backgroundAlpha = { ((scrollProgress - 0.25f) / 0.30f).coerceIn(0f, 1f) },

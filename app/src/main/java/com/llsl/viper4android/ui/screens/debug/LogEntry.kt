@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.debug
 
+import androidx.compose.runtime.Immutable
 import java.util.concurrent.atomic.AtomicLong
 
 private val nextLogId = AtomicLong(1L)
@@ -17,6 +18,7 @@ internal enum class LogLevel {
     UNKNOWN,
 }
 
+@Immutable
 internal data class LogEntry(
     val source: LogSource,
     val level: LogLevel,
