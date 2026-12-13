@@ -100,7 +100,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Device
-import top.yukonga.miuix.kmp.icon.symbol.HomeButton
+import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -252,7 +252,7 @@ fun ViperHomeScreen(
         remember(homeLabel, tuneLabel, devicesLabel, presetsLabel, settingsLabel) {
             listOf(
                 GlassNavigationItem(
-                    icon = MiuixIcons.Symbol.HomeButton.toImageVector(weight = SymbolWeights.Medium),
+                    icon = MiuixIcons.Symbol.HomeScreen.toImageVector(weight = SymbolWeights.Medium),
                     label = homeLabel,
                 ),
                 GlassNavigationItem(

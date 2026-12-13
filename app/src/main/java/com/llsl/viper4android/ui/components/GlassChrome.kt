@@ -372,6 +372,8 @@ fun ViperSearchOverlay(
         GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
     val topClearance = topBarInsets.asPaddingValues().calculateTopPadding() + searchBarSpace + UiDimens.Medium
     val bottomClearance = bottomClearanceInsets.asPaddingValues().calculateBottomPadding() + UiDimens.Standard
+    val searchIcon = remember { MiuixIcons.Symbol.Search.toImageVector(weight = SymbolWeights.Medium) }
+    val closeIcon = remember { MiuixIcons.Symbol.Close1.toImageVector(weight = SymbolWeights.Medium) }
 
     GlassSearchOverlay(
         expanded = expanded,
@@ -387,8 +389,8 @@ fun ViperSearchOverlay(
         },
         topInsets = topBarInsets,
         horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
-        searchIcon = MiuixIcons.Symbol.Search.toImageVector(weight = SymbolWeights.Medium),
-        closeIcon = MiuixIcons.Symbol.Close1.toImageVector(weight = SymbolWeights.Medium),
+        searchIcon = searchIcon,
+        closeIcon = closeIcon,
     ) { query ->
         val trimmedQuery = query.trim()
         LaunchedEffect(trimmedQuery) {
