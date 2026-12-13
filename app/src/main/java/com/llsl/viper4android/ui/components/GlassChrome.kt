@@ -315,7 +315,7 @@ fun ViperTopBarIconButton(
                 } else {
                     MiuixTheme.colorScheme.disabledOnSurface
                 },
-            modifier = iconModifier.size(UiDimens.IconLarge),
+            modifier = iconModifier.size(UiDimens.GlassTopBarIcon),
         )
     }
     if (enabled) {

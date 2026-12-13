@@ -95,7 +95,7 @@ fun MiuixBackButton(
             tint = MiuixTheme.colorScheme.onSurface,
             modifier =
                 Modifier
-                    .size(UiDimens.IconLarge)
+                    .size(UiDimens.GlassTopBarIcon)
                     .graphicsLayer {
                         if (isRtl) scaleX = -1f
                     },

@@ -407,7 +407,7 @@ fun ViperHomeScreen(
                             contentDescription = null,
                             weight = SymbolWeights.Medium,
                             tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(UiDimens.IconLarge),
+                            modifier = Modifier.size(UiDimens.GlassTopBarIcon),
                         )
                     },
                     entries = presetsMoreEntries,
@@ -744,7 +744,7 @@ private fun PresetsTopActions(
                     tint = MiuixTheme.colorScheme.onSurface,
                     modifier =
                         Modifier
-                            .size(UiDimens.IconLarge)
+                            .size(UiDimens.GlassTopBarIcon)
                             .glassPopupAnchorContent(presetsMoreAnchor),
                 )
             }

@@ -509,7 +509,7 @@ fun CloudPresetsScreen(
                                 contentDescription = filterContentDesc,
                                 weight = SymbolWeights.Medium,
                                 tint = filterIconTint,
-                                modifier = Modifier.size(UiDimens.IconLarge).glassPopupAnchorContent(filterAnchor),
+                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(filterAnchor),
                             )
                         }
                     }
@@ -566,7 +566,7 @@ fun CloudPresetsScreen(
                                 contentDescription = stringResource(R.string.cloud_more_actions),
                                 weight = SymbolWeights.Medium,
                                 tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(UiDimens.IconLarge).glassPopupAnchorContent(moreAnchor),
+                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(moreAnchor),
                             )
                         }
                     }
@@ -731,7 +731,7 @@ fun CloudPresetsScreen(
                         contentDescription = null,
                         weight = SymbolWeights.Medium,
                         tint = filterIconTint,
-                        modifier = Modifier.size(UiDimens.IconLarge),
+                        modifier = Modifier.size(UiDimens.GlassTopBarIcon),
                     )
                 },
                 entries = filterEntries,
@@ -748,7 +748,7 @@ fun CloudPresetsScreen(
                         contentDescription = null,
                         weight = SymbolWeights.Medium,
                         tint = MiuixTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(UiDimens.IconLarge),
+                        modifier = Modifier.size(UiDimens.GlassTopBarIcon),
                     )
                 },
                 entries = moreEntries,

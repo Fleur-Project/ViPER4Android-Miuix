@@ -22,6 +22,7 @@ object UiDimens {
     val IconSmall = 18.dp
     val IconMedium = 20.dp
     val IconLarge = 24.dp
+    val GlassTopBarIcon = 28.dp
     val HeroPowerIconSize = 28.dp
     val ChipHeight = 28.dp
     val AppIcon = 40.dp
