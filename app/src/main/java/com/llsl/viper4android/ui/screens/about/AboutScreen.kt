@@ -99,7 +99,10 @@ fun AboutScreen(
     val scrollProgress by remember {
         derivedStateOf {
             when {
-                listState.firstVisibleItemIndex > 0 -> 1f
+                listState.firstVisibleItemIndex > 0 -> {
+                    1f
+                }
+
                 else -> {
                     val spacer = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "hero_spacer" }
                     if (spacer != null && spacer.size > 0) {

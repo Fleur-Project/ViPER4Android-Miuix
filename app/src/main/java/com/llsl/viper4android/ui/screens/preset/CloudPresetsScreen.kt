@@ -557,7 +557,7 @@ fun CloudPresetsScreen(
                     )
                 }
 
-                null -> Unit
+                null -> {}
             }
         },
         overlay = { overlayBackdrop ->
@@ -632,30 +632,35 @@ fun CloudPresetsScreen(
                             val sizeLabel = Formatter.formatShortFileSize(context, event.totalDownloadedBytes)
                             val assetsLabel = event.companionNames.joinToString(", ")
                             when {
-                                event.applyFailed ->
+                                event.applyFailed -> {
                                     resources.getString(R.string.cloud_downloaded_apply_failed, event.name, sizeLabel)
+                                }
 
-                                event.applied && event.companionNames.isNotEmpty() ->
+                                event.applied && event.companionNames.isNotEmpty() -> {
                                     resources.getString(
                                         R.string.cloud_downloaded_applied_companions,
                                         event.name,
                                         sizeLabel,
                                         assetsLabel,
                                     )
+                                }
 
-                                event.applied ->
+                                event.applied -> {
                                     resources.getString(R.string.cloud_downloaded_applied, event.name, sizeLabel)
+                                }
 
-                                event.companionNames.isNotEmpty() ->
+                                event.companionNames.isNotEmpty() -> {
                                     resources.getString(
                                         R.string.cloud_downloaded_with_companions,
                                         event.name,
                                         sizeLabel,
                                         assetsLabel,
                                     )
+                                }
 
-                                else ->
+                                else -> {
                                     resources.getString(R.string.cloud_downloaded_single, event.name, sizeLabel)
+                                }
                             }
                         }
 
@@ -663,10 +668,11 @@ fun CloudPresetsScreen(
                             val summary = event.summary
                             val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
                             when {
-                                summary.succeededCount == 0 && summary.failedCount > 0 ->
+                                summary.succeededCount == 0 && summary.failedCount > 0 -> {
                                     resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
+                                }
 
-                                summary.failedCount > 0 ->
+                                summary.failedCount > 0 -> {
                                     resources.getString(
                                         R.string.cloud_batch_partial_failed,
                                         summary.succeededCount,
@@ -674,8 +680,9 @@ fun CloudPresetsScreen(
                                         sizeLabel,
                                         summary.failedCount,
                                     )
+                                }
 
-                                summary.companionCount > 0 ->
+                                summary.companionCount > 0 -> {
                                     resources.getString(
                                         R.string.cloud_batch_done_companions,
                                         summary.succeededCount,
@@ -683,14 +690,16 @@ fun CloudPresetsScreen(
                                         sizeLabel,
                                         summary.companionCount,
                                     )
+                                }
 
-                                else ->
+                                else -> {
                                     resources.getString(
                                         R.string.cloud_batch_done,
                                         summary.succeededCount,
                                         summary.requestedCount,
                                         sizeLabel,
                                     )
+                                }
                             }
                         }
 
@@ -858,7 +867,7 @@ fun CloudPresetsScreen(
                                 )
                             }
 
-                            is CloudCatalogUiState.Error -> Unit
+                            is CloudCatalogUiState.Error -> {}
                         }
                     }
                 }

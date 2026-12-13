@@ -28,39 +28,39 @@ fun EqSparkline(
             modifier
                 .clearAndSetSemantics {}
                 .drawWithCache {
-                val baselineStrokePx = 1.dp.toPx()
-                val lineStroke =
-                    Stroke(
-                        width = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    )
-                val path = Path()
-                onDrawBehind {
-                    if (bands.size < 2) return@onDrawBehind
-                    val midY = size.height / 2f
-                    drawLine(
-                        color = baselineColor,
-                        start = Offset(0f, midY),
-                        end = Offset(size.width, midY),
-                        strokeWidth = baselineStrokePx,
-                    )
-                    val stepX = size.width / (bands.size - 1)
-                    path.reset()
-                    for (index in bands.indices) {
-                        val db = bands[index]
-                        val fraction =
-                            (db.coerceIn(SPARKLINE_MIN_DB, SPARKLINE_MAX_DB) - SPARKLINE_MIN_DB) /
-                                (SPARKLINE_MAX_DB - SPARKLINE_MIN_DB)
-                        val y = size.height - fraction * size.height
-                        if (index == 0) path.moveTo(0f, y) else path.lineTo(index * stepX, y)
+                    val baselineStrokePx = 1.dp.toPx()
+                    val lineStroke =
+                        Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
+                    val path = Path()
+                    onDrawBehind {
+                        if (bands.size < 2) return@onDrawBehind
+                        val midY = size.height / 2f
+                        drawLine(
+                            color = baselineColor,
+                            start = Offset(0f, midY),
+                            end = Offset(size.width, midY),
+                            strokeWidth = baselineStrokePx,
+                        )
+                        val stepX = size.width / (bands.size - 1)
+                        path.reset()
+                        for (index in bands.indices) {
+                            val db = bands[index]
+                            val fraction =
+                                (db.coerceIn(SPARKLINE_MIN_DB, SPARKLINE_MAX_DB) - SPARKLINE_MIN_DB) /
+                                    (SPARKLINE_MAX_DB - SPARKLINE_MIN_DB)
+                            val y = size.height - fraction * size.height
+                            if (index == 0) path.moveTo(0f, y) else path.lineTo(index * stepX, y)
+                        }
+                        drawPath(
+                            path = path,
+                            color = lineColor,
+                            style = lineStroke,
+                        )
                     }
-                    drawPath(
-                        path = path,
-                        color = lineColor,
-                        style = lineStroke,
-                    )
-                }
-            },
+                },
     )
 }

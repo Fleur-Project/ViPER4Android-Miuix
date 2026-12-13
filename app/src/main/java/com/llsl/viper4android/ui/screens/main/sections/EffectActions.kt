@@ -114,15 +114,13 @@ fun MainViewModel.asEffectActions(): EffectActions =
             count: Int,
         ) = this@asEffectActions.applyBandPref(pref, band, value, count)
 
-        override fun setPlaybackGainControlEnabled(enabled: Boolean) =
-            this@asEffectActions.setPlaybackGainControlEnabled(enabled)
+        override fun setPlaybackGainControlEnabled(enabled: Boolean) = this@asEffectActions.setPlaybackGainControlEnabled(enabled)
 
         override fun setLufsEnabled(enabled: Boolean) = this@asEffectActions.setLufsEnabled(enabled)
 
         override fun setFetCompressorEnabled(enabled: Boolean) = this@asEffectActions.setFetCompressorEnabled(enabled)
 
-        override fun setMultibandCompressorEnabled(enabled: Boolean) =
-            this@asEffectActions.setMultibandCompressorEnabled(enabled)
+        override fun setMultibandCompressorEnabled(enabled: Boolean) = this@asEffectActions.setMultibandCompressorEnabled(enabled)
 
         override fun setDdcEnabled(enabled: Boolean) = this@asEffectActions.setDdcEnabled(enabled)
 
@@ -132,8 +130,7 @@ fun MainViewModel.asEffectActions(): EffectActions =
             this@asEffectActions.deleteVdcFile(name)
         }
 
-        override fun setSpectrumExtensionEnabled(enabled: Boolean) =
-            this@asEffectActions.setSpectrumExtensionEnabled(enabled)
+        override fun setSpectrumExtensionEnabled(enabled: Boolean) = this@asEffectActions.setSpectrumExtensionEnabled(enabled)
 
         override fun setEqEnabled(enabled: Boolean) = this@asEffectActions.setEqEnabled(enabled)
 
@@ -159,8 +156,7 @@ fun MainViewModel.asEffectActions(): EffectActions =
 
         override fun setStereoImagerEnabled(enabled: Boolean) = this@asEffectActions.setStereoImagerEnabled(enabled)
 
-        override fun setHeadphoneSurroundEnabled(enabled: Boolean) =
-            this@asEffectActions.setHeadphoneSurroundEnabled(enabled)
+        override fun setHeadphoneSurroundEnabled(enabled: Boolean) = this@asEffectActions.setHeadphoneSurroundEnabled(enabled)
 
         override fun setReverbEnabled(enabled: Boolean) = this@asEffectActions.setReverbEnabled(enabled)
 
@@ -176,23 +172,19 @@ fun MainViewModel.asEffectActions(): EffectActions =
 
         override fun setDynamicSystemYHigh(value: Int) = this@asEffectActions.setDynamicSystemYHigh(value)
 
-        override fun setDynamicSystemSideGainLow(value: Float) =
-            this@asEffectActions.setDynamicSystemSideGainLow(value)
+        override fun setDynamicSystemSideGainLow(value: Float) = this@asEffectActions.setDynamicSystemSideGainLow(value)
 
-        override fun setDynamicSystemSideGainHigh(value: Float) =
-            this@asEffectActions.setDynamicSystemSideGainHigh(value)
+        override fun setDynamicSystemSideGainHigh(value: Float) = this@asEffectActions.setDynamicSystemSideGainHigh(value)
 
         override fun addDynamicSystemPreset(name: String) = this@asEffectActions.addDynamicSystemPreset(name)
 
-        override fun deleteDynamicSystemPreset(presetId: Long) =
-            this@asEffectActions.deleteDynamicSystemPreset(presetId)
+        override fun deleteDynamicSystemPreset(presetId: Long) = this@asEffectActions.deleteDynamicSystemPreset(presetId)
 
         override fun resetDynamicSystemCoefficients() = this@asEffectActions.resetDynamicSystemCoefficients()
 
         override fun setTubeSimulatorEnabled(enabled: Boolean) = this@asEffectActions.setTubeSimulatorEnabled(enabled)
 
-        override fun setPsychoacousticBassEnabled(enabled: Boolean) =
-            this@asEffectActions.setPsychoacousticBassEnabled(enabled)
+        override fun setPsychoacousticBassEnabled(enabled: Boolean) = this@asEffectActions.setPsychoacousticBassEnabled(enabled)
 
         override fun setBassEnabled(enabled: Boolean) = this@asEffectActions.setBassEnabled(enabled)
 
@@ -204,6 +196,5 @@ fun MainViewModel.asEffectActions(): EffectActions =
 
         override fun setAnalogXEnabled(enabled: Boolean) = this@asEffectActions.setAnalogXEnabled(enabled)
 
-        override fun setSpeakerCorrectionEnabled(enabled: Boolean) =
-            this@asEffectActions.setSpeakerCorrectionEnabled(enabled)
+        override fun setSpeakerCorrectionEnabled(enabled: Boolean) = this@asEffectActions.setSpeakerCorrectionEnabled(enabled)
     }

@@ -241,7 +241,10 @@ fun AlphabetFastScroller(
                     }.pointerInput(sections, railHeightPx) {
                         var lastDispatchedSection: Char? = null
 
-                        fun dispatchAt(rawY: Float, triggerHaptic: Boolean) {
+                        fun dispatchAt(
+                            rawY: Float,
+                            triggerHaptic: Boolean,
+                        ) {
                             val height = railHeightPx.toFloat().coerceAtLeast(1f)
                             val clampedY = rawY.coerceIn(0f, height)
                             dragYOffsetPx = clampedY

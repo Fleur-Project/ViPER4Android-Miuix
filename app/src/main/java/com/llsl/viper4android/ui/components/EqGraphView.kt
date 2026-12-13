@@ -187,7 +187,11 @@ fun EqCurveGraph(
         remember(onSurfaceVariant, density) {
             Paint().apply {
                 color = onSurfaceVariant.toArgb()
-                textSize = with(density) { UiDimens.GraphLabel.value.sp.toPx() }
+                textSize =
+                    with(density) {
+                        UiDimens.GraphLabel.value.sp
+                            .toPx()
+                    }
                 textAlign = Paint.Align.RIGHT
                 isAntiAlias = true
                 typeface = Typeface.DEFAULT

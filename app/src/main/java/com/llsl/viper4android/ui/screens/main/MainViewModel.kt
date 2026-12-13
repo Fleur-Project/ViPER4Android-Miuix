@@ -34,7 +34,6 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INC
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
-import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
 import com.llsl.viper4android.effect.DoubleListPref
@@ -55,6 +54,7 @@ import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
+import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.ReleaseInfo
 import com.llsl.viper4android.utils.UpdateChecker

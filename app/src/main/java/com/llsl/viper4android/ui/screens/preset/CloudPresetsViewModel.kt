@@ -185,6 +185,7 @@ class CloudPresetsViewModel
         private var batchJob: Job? = null
         private var previewJob: Job? = null
         private var batchPreviewJob: Job? = null
+
         @Volatile
         private var batchCancelRequested = false
 

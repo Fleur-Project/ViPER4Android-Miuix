@@ -234,6 +234,7 @@ class CloudPresetRepository
         private val fileLocks = ConcurrentHashMap<String, Mutex>()
         private val previewJsonCache = LinkedHashMap<String, String>(PREVIEW_RAM_CACHE_LIMIT, 0.75f, true)
         private var depsCacheMap: ConcurrentHashMap<String, CachedPresetDeps>? = null
+
         @Volatile
         private var depsCacheDirty = false
 
@@ -313,7 +314,10 @@ class CloudPresetRepository
                     val unavailableNames = mutableListOf<String>()
                     discovered.values.forEach { asset ->
                         when {
-                            !asset.availableInRepo -> unavailableNames.add(asset.name)
+                            !asset.availableInRepo -> {
+                                unavailableNames.add(asset.name)
+                            }
+
                             asset.alreadyInstalled -> {
                                 alreadySavedCount++
                                 alreadySavedBytes += asset.sizeBytes
@@ -332,7 +336,7 @@ class CloudPresetRepository
                                         kernelBytes += asset.sizeBytes
                                     }
 
-                                    CloudResourceKind.PRESET -> Unit
+                                    CloudResourceKind.PRESET -> {}
                                 }
                             }
                         }
@@ -520,7 +524,10 @@ class CloudPresetRepository
         ): CachedPresetDeps {
             val parsed = deserializeEffectPrefs(JSONObject(rawJson), EffectState())
             val ddc = stripVdcExtension(parsed.ddc.device.trim()).takeIf { parsed.ddc.enable && it.isNotEmpty() }
-            val kernel = parsed.convolver.kernelFile.trim().takeIf { parsed.convolver.enable && it.isNotEmpty() }
+            val kernel =
+                parsed.convolver.kernelFile
+                    .trim()
+                    .takeIf { parsed.convolver.enable && it.isNotEmpty() }
             val entry = CachedPresetDeps(ddc = ddc, kernel = kernel, lastAccessMs = System.currentTimeMillis())
             getDepsCache()[presetCacheKey(item)] = entry
             depsCacheDirty = true
@@ -1210,8 +1217,7 @@ class CloudPresetRepository
             return catalog.kernelByLowerFileName[clean]
         }
 
-        private fun stripVdcExtension(name: String): String =
-            if (name.endsWith(".vdc", ignoreCase = true)) name.dropLast(4) else name
+        private fun stripVdcExtension(name: String): String = if (name.endsWith(".vdc", ignoreCase = true)) name.dropLast(4) else name
 
         private suspend fun Call.awaitResponse(): Response =
             suspendCancellableCoroutine { continuation ->

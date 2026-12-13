@@ -84,7 +84,9 @@ fun AboutHeroBackdrop(
     val accentColor = MiuixTheme.colorScheme.tertiaryContainer
 
     Box(modifier = modifier) {
-        if (blurEnabled && !isPowerSaveMode && !animatorDisabled && shaderSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (blurEnabled && !isPowerSaveMode && !animatorDisabled && shaderSupported &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
             ShaderMeshLayer(
                 baseColor = surfaceColor,
                 primaryColor = primaryColor,

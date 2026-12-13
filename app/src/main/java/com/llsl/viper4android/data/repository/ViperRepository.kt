@@ -46,8 +46,7 @@ class ViperRepository
 
         suspend fun getPresetByName(name: String): Preset? = presetDao.getByName(name)
 
-        suspend fun getPresetMetaMap(): Map<String, PresetMeta> =
-            presetDao.getAllMeta().associateBy { it.name }
+        suspend fun getPresetMetaMap(): Map<String, PresetMeta> = presetDao.getAllMeta().associateBy { it.name }
 
         suspend fun savePreset(preset: Preset): Long = presetDao.insert(preset)
 

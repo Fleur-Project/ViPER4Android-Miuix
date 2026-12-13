@@ -148,7 +148,10 @@ fun LabeledDropdown(
                             }
                         val maxSheetListHeight =
                             with(LocalDensity.current) {
-                                (LocalWindowInfo.current.containerSize.height.toDp() * 0.55f).coerceIn(160.dp, 420.dp)
+                                (
+                                    LocalWindowInfo.current.containerSize.height
+                                        .toDp() * 0.55f
+                                ).coerceIn(160.dp, 420.dp)
                             }
                         LazyColumn(
                             overscrollEffect = null,
