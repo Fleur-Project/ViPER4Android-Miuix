@@ -10,6 +10,9 @@ import androidx.compose.ui.test.performClick
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperTheme
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.utils.DriverAsset
+import com.llsl.viper4android.utils.DriverReleaseInfo
+import com.llsl.viper4android.utils.DriverVariant
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -140,5 +143,57 @@ class SetupScreenUiTest {
         composeRule.onNodeWithText("Checking DSP driver…").assertExists()
         composeRule.onNodeWithText("Missing").assertDoesNotExist()
         composeRule.onNodeWithText("Get ViPERFX driver module").assertDoesNotExist()
+    }
+
+    @Test
+    fun installedOlderDriverShowsUpdateRowAndOpensDownloadDialog() {
+        var downloadOpened = false
+        val release =
+            DriverReleaseInfo(
+                tagName = "v2.1.3",
+                name = "2.1.3",
+                body = "",
+                htmlUrl = "https://github.com/likelikeslike/ViPERFX_RE/releases/tag/v2.1.3",
+                minAppVersion = null,
+                prerelease = false,
+                assets =
+                    listOf(
+                        DriverAsset(
+                            name = "ViPER4Android-RE-AIDL-v2.1.3.zip",
+                            downloadUrl = "https://example.com/aidl-2.1.3.zip",
+                            sizeBytes = 940000L,
+                            sha256 = null,
+                            variant = DriverVariant.AIDL,
+                        ),
+                    ),
+            )
+
+        composeRule.setContent {
+            ViperTheme(themeMode = ViperThemeMode.Light, blurEnabled = false) {
+                SetupScreenContent(
+                    state =
+                        AppSetupState(
+                            driverStatus = DriverStatus(installed = true, probed = true, versionName = "v2.1.2"),
+                            globalModeEnabled = true,
+                        ),
+                    driverDownloadState = DriverDownloadState(release = release),
+                    isFirstRun = false,
+                    onGlobalModeChanged = {},
+                    onAutoStartChanged = {},
+                    onThemeModeChanged = {},
+                    onBlurEnabledChanged = {},
+                    onRequestNotifications = {},
+                    onOpenBatterySettings = {},
+                    onOpenDriverModule = { downloadOpened = true },
+                    onRecheck = {},
+                    onSkip = {},
+                    onFinish = {},
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Driver update available").performClick()
+        assertTrue(downloadOpened)
     }
 }

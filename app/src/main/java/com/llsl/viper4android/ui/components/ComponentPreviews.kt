@@ -12,8 +12,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialog
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.SetupScreenContent
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.utils.DriverAsset
+import com.llsl.viper4android.utils.DriverReleaseInfo
+import com.llsl.viper4android.utils.DriverVariant
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -184,5 +189,61 @@ private fun AppSetupDarkPreview() {
             onFinish = {},
             onBack = {},
         )
+    }
+}
+
+@Preview(name = "Driver Download Dialog Light", showBackground = true)
+@Composable
+private fun DriverDownloadDialogLightPreview() {
+    val controller = remember { ThemeController(ColorSchemeMode.Light) }
+    val aidlAsset =
+        DriverAsset(
+            name = "ViPER4Android-RE-AIDL-v2.1.2.zip",
+            downloadUrl = "https://github.com/likelikeslike/ViPERFX_RE/releases/download/v2.1.2/ViPER4Android-RE-AIDL-v2.1.2.zip",
+            sizeBytes = 938331L,
+            sha256 = null,
+            variant = DriverVariant.AIDL,
+        )
+    val legacyAsset =
+        DriverAsset(
+            name = "ViPER4Android-RE-v2.1.2.zip",
+            downloadUrl = "https://github.com/likelikeslike/ViPERFX_RE/releases/download/v2.1.2/ViPER4Android-RE-v2.1.2.zip",
+            sizeBytes = 618428L,
+            sha256 = null,
+            variant = DriverVariant.NON_AIDL,
+        )
+    MiuixTheme(controller = controller) {
+        Scaffold {
+            DriverDownloadDialog(
+                state =
+                    DriverDownloadState(
+                        dialogOpen = true,
+                        aidlRecommended = true,
+                        recommendedAssetUrl = aidlAsset.downloadUrl,
+                        selectedAssetUrl = aidlAsset.downloadUrl,
+                        release =
+                            DriverReleaseInfo(
+                                tagName = "v2.1.2",
+                                name = "2.1.2",
+                                body = "App Requirements: 2.1.1+",
+                                htmlUrl = "https://github.com/likelikeslike/ViPERFX_RE/releases/tag/v2.1.2",
+                                minAppVersion = "2.1.1",
+                                prerelease = false,
+                                assets = listOf(aidlAsset, legacyAsset),
+                            ),
+                    ),
+                driverStatus = DriverStatus(installed = false, probed = true),
+                currentAppVersion = "2.1.2",
+                show = true,
+                onSelectAsset = {},
+                onDownload = {},
+                onSaveAs = {},
+                onOpenWith = {},
+                onViewOnGithub = {},
+                onRetry = {},
+                onCancelDownload = {},
+                onDismiss = {},
+            )
+        }
     }
 }
