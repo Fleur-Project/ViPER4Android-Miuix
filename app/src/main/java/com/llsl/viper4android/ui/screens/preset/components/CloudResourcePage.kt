@@ -36,6 +36,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
+import com.llsl.viper4android.data.remote.CloudPresetDeviceFilter
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.ui.components.AlphabetFastScroller
@@ -45,6 +46,8 @@ import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.centeredEmptyItem
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -77,6 +80,7 @@ internal fun CloudResourcePage(
     semanticErrorColor: Color,
     semanticSuccessColor: Color,
     modifier: Modifier = Modifier,
+    onResetFilter: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
@@ -135,7 +139,37 @@ internal fun CloudResourcePage(
             }
 
             if (items.isEmpty()) {
-                centeredEmptyItem(R.string.cloud_empty)
+                if (onResetFilter != null) {
+                    item(key = "cloud_filter_empty", contentType = "empty_filter") {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.cloud_filter_empty),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(modifier = Modifier.height(UiDimens.Large))
+                                val primaryColors = ButtonDefaults.buttonColorsPrimary()
+                                Button(
+                                    onClick = onResetFilter,
+                                    colors = primaryColors,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.cloud_filter_reset),
+                                        style = MiuixTheme.textStyles.button,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    centeredEmptyItem(R.string.cloud_empty)
+                }
             } else {
                 cloudRepoItems(
                     items = items,
@@ -165,6 +199,15 @@ internal fun CloudResourcePage(
         }
     }
 }
+
+internal fun CloudPresetDeviceFilter.labelRes(): Int =
+    when (this) {
+        CloudPresetDeviceFilter.ALL -> R.string.cloud_filter_all
+        CloudPresetDeviceFilter.SPEAKER -> R.string.device_type_speaker
+        CloudPresetDeviceFilter.HEADSET -> R.string.cloud_filter_headset
+        CloudPresetDeviceFilter.BLUETOOTH -> R.string.device_type_bluetooth
+        CloudPresetDeviceFilter.USB -> R.string.device_type_usb
+    }
 
 internal fun LazyListScope.cloudRepoItems(
     items: List<CloudRepoItem>,

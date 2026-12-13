@@ -325,6 +325,11 @@
     <string name="cloud_refresh_done">Refreshed</string>
     <string name="cloud_installed_label">Saved</string>
     <string name="cloud_item_installed_subtitle">%1$s · %2$s</string>
+    <string name="cloud_filter_all">All</string>
+    <string name="cloud_filter_headset">Headset</string>
+    <string name="cloud_action_filter">Filter by output</string>
+    <string name="cloud_filter_empty">No presets match this filter</string>
+    <string name="cloud_filter_reset">Reset filter</string>
 
     <!-- Driver Status -->
     <string name="driver_not_found">Driver not found</string>

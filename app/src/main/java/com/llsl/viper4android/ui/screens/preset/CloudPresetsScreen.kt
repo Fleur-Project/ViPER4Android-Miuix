@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +52,10 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.data.remote.CloudPresetDeviceFilter
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
+import com.llsl.viper4android.data.remote.filterByPresetDevice
 import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
@@ -74,6 +77,7 @@ import com.llsl.viper4android.ui.screens.preset.components.CloudResourcePage
 import com.llsl.viper4android.ui.screens.preset.components.CloudSelectionBottomBar
 import com.llsl.viper4android.ui.screens.preset.components.CloudTabCoordinator
 import com.llsl.viper4android.ui.screens.preset.components.cloudRepoItems
+import com.llsl.viper4android.ui.screens.preset.components.labelRes
 import com.llsl.viper4android.ui.screens.preset.components.localizedLabel
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.launch
@@ -97,6 +101,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
@@ -142,6 +147,15 @@ fun CloudPresetsScreen(
     val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
     var showMoreMenu by remember { mutableStateOf(false) }
     val moreAnchor = rememberGlassPopupAnchor()
+    var showFilterMenu by remember { mutableStateOf(false) }
+    val filterAnchor = rememberGlassPopupAnchor()
+    var presetDeviceFilter by rememberSaveable { mutableStateOf(CloudPresetDeviceFilter.ALL) }
+
+    LaunchedEffect(tabCoordinator.selectedTab) {
+        if (tabCoordinator.selectedTab != CloudResourceKind.PRESET.ordinal) {
+            showFilterMenu = false
+        }
+    }
 
     var activeOverlay by remember { mutableStateOf<CloudActiveOverlay?>(null) }
     var retainedOverlay by remember { mutableStateOf<CloudActiveOverlay?>(null) }
@@ -156,7 +170,7 @@ fun CloudPresetsScreen(
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isSelectionMode && !searchExpanded && activeOverlay == null,
+        isBackEnabled = isSelectionMode && !searchExpanded && !showFilterMenu && !showMoreMenu && activeOverlay == null,
         onBackCompleted = {
             if (batchProgress != null) {
                 viewModel.cancelBatchDownload()
@@ -214,23 +228,43 @@ fun CloudPresetsScreen(
                 CloudResourceKind.KERNEL -> readyCatalog?.kernels.orEmpty()
             }
         }
+    val activeVisibleItems =
+        remember(activeRawItems, activeKind, presetDeviceFilter) {
+            if (activeKind == CloudResourceKind.PRESET) {
+                activeRawItems.filterByPresetDevice(presetDeviceFilter)
+            } else {
+                activeRawItems
+            }
+        }
 
-    val indexedByKind =
+    val presetIndexed =
+        remember(readyCatalog, presetDeviceFilter, itemComparator) {
+            readyCatalog?.presets?.let { items ->
+                buildAlphabetIndex(
+                    items = items.filterByPresetDevice(presetDeviceFilter),
+                    comparator = itemComparator,
+                    nameSelector = { it.displayName },
+                )
+            }
+        }
+    val ddcIndexed =
         remember(readyCatalog, itemComparator) {
-            readyCatalog?.let { catalog ->
-                CloudResourceKind.entries.map { kind ->
-                    val items =
-                        when (kind) {
-                            CloudResourceKind.PRESET -> catalog.presets
-                            CloudResourceKind.DDC -> catalog.ddcs
-                            CloudResourceKind.KERNEL -> catalog.kernels
-                        }
-                    buildAlphabetIndex(
-                        items = items,
-                        comparator = itemComparator,
-                        nameSelector = { it.displayName },
-                    )
-                }
+            readyCatalog?.ddcs?.let { items ->
+                buildAlphabetIndex(
+                    items = items,
+                    comparator = itemComparator,
+                    nameSelector = { it.displayName },
+                )
+            }
+        }
+    val kernelIndexed =
+        remember(readyCatalog, itemComparator) {
+            readyCatalog?.kernels?.let { items ->
+                buildAlphabetIndex(
+                    items = items,
+                    comparator = itemComparator,
+                    nameSelector = { it.displayName },
+                )
             }
         }
 
@@ -345,12 +379,81 @@ fun CloudPresetsScreen(
             )
         }
 
+    val allFilterLabel = stringResource(CloudPresetDeviceFilter.ALL.labelRes())
+    val speakerFilterLabel = stringResource(CloudPresetDeviceFilter.SPEAKER.labelRes())
+    val headsetFilterLabel = stringResource(CloudPresetDeviceFilter.HEADSET.labelRes())
+    val bluetoothFilterLabel = stringResource(CloudPresetDeviceFilter.BLUETOOTH.labelRes())
+    val usbFilterLabel = stringResource(CloudPresetDeviceFilter.USB.labelRes())
+    val presetFilterCounts =
+        remember(readyCatalog) {
+            readyCatalog?.presets?.let { presets ->
+                val counts = IntArray(CloudPresetDeviceFilter.entries.size)
+                counts[CloudPresetDeviceFilter.ALL.ordinal] = presets.size
+                for (item in presets) {
+                    val filter = item.deviceFilter
+                    if (filter != CloudPresetDeviceFilter.ALL) {
+                        counts[filter.ordinal]++
+                    }
+                }
+                counts
+            }
+        }
+    val filterEntries =
+        remember(
+            presetDeviceFilter,
+            presetFilterCounts,
+            allFilterLabel,
+            speakerFilterLabel,
+            headsetFilterLabel,
+            bluetoothFilterLabel,
+            usbFilterLabel,
+        ) {
+            val labels =
+                listOf(
+                    allFilterLabel,
+                    speakerFilterLabel,
+                    headsetFilterLabel,
+                    bluetoothFilterLabel,
+                    usbFilterLabel,
+                )
+            listOf(
+                DropdownEntry(
+                    items =
+                        CloudPresetDeviceFilter.entries.map { option ->
+                            val count = presetFilterCounts?.get(option.ordinal) ?: 0
+                            DropdownItem(
+                                text = labels[option.ordinal],
+                                summary = if (presetFilterCounts != null) count.toString() else null,
+                                enabled = option == CloudPresetDeviceFilter.ALL || count > 0,
+                                selected = presetDeviceFilter == option,
+                                onClick = { presetDeviceFilter = option },
+                            )
+                        },
+                ),
+            )
+        }
+    val filterContentDesc = stringResource(R.string.cloud_action_filter)
+    val filterActive = presetDeviceFilter != CloudPresetDeviceFilter.ALL
+    val filterIconTint =
+        if (filterActive) {
+            MiuixTheme.colorScheme.primary
+        } else {
+            MiuixTheme.colorScheme.onSurface
+        }
+    val showFilterAction = activeKind == CloudResourceKind.PRESET && hasActiveItems
+
     ViperGlassScaffold(
         title =
             if (isSelectionMode) {
                 stringResource(R.string.cloud_selection_title)
             } else {
                 stringResource(R.string.cloud_presets_title)
+            },
+        subtitle =
+            if (activeKind == CloudResourceKind.PRESET && filterActive) {
+                stringResource(presetDeviceFilter.labelRes())
+            } else {
+                ""
             },
         expandable = false,
         isContentScrolled = isContentScrolled,
@@ -385,18 +488,49 @@ fun CloudPresetsScreen(
         actions = {
             if (readyCatalog != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                    if (showFilterAction && (!isSelectionMode || batchProgress == null)) {
+                        GlassIconButton(
+                            onClick = {
+                                showMoreMenu = false
+                                showFilterMenu = !showFilterMenu
+                            },
+                            inheritTopBarMaterial = true,
+                            modifier =
+                                Modifier
+                                    .semantics { role = Role.Button }
+                                    .glassPopupAnchor(
+                                        anchor = filterAnchor,
+                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                        floating = isContentScrolled,
+                                    ),
+                        ) {
+                            Symbol(
+                                symbol = MiuixIcons.Symbol.Filter,
+                                contentDescription = filterContentDesc,
+                                weight = SymbolWeights.Medium,
+                                tint = filterIconTint,
+                                modifier = Modifier.size(UiDimens.IconLarge).glassPopupAnchorContent(filterAnchor),
+                            )
+                        }
+                    }
                     if (isSelectionMode) {
                         if (batchProgress == null && hasActiveItems) {
                             ViperTopBarIconButton(
                                 symbol = MiuixIcons.Symbol.Search,
                                 contentDescription = stringResource(R.string.cloud_search_desc),
-                                onClick = { searchExpanded = true },
+                                onClick = {
+                                    showFilterMenu = false
+                                    showMoreMenu = false
+                                    searchExpanded = true
+                                },
                             )
                             ViperTopBarIconButton(
                                 symbol = MiuixIcons.Symbol.SelectAll,
                                 contentDescription = stringResource(R.string.cloud_action_select_all),
+                                enabled = activeVisibleItems.isNotEmpty(),
                                 onClick = {
-                                    viewModel.toggleSelectAllVisible(activeRawItems.map { it.path })
+                                    showFilterMenu = false
+                                    viewModel.toggleSelectAllVisible(activeVisibleItems.map { it.path })
                                 },
                             )
                         }
@@ -405,11 +539,18 @@ fun CloudPresetsScreen(
                             ViperTopBarIconButton(
                                 symbol = MiuixIcons.Symbol.Search,
                                 contentDescription = stringResource(R.string.cloud_search_desc),
-                                onClick = { searchExpanded = true },
+                                onClick = {
+                                    showFilterMenu = false
+                                    showMoreMenu = false
+                                    searchExpanded = true
+                                },
                             )
                         }
                         GlassIconButton(
-                            onClick = { showMoreMenu = !showMoreMenu },
+                            onClick = {
+                                showFilterMenu = false
+                                showMoreMenu = !showMoreMenu
+                            },
                             inheritTopBarMaterial = true,
                             modifier =
                                 Modifier
@@ -581,6 +722,23 @@ fun CloudPresetsScreen(
         },
         overlay = { overlayBackdrop ->
             GlassIconDropdownMenu(
+                show = showFilterMenu,
+                onDismissRequest = { showFilterMenu = false },
+                anchor = filterAnchor,
+                anchorContent = {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Filter,
+                        contentDescription = null,
+                        weight = SymbolWeights.Medium,
+                        tint = filterIconTint,
+                        modifier = Modifier.size(UiDimens.IconLarge),
+                    )
+                },
+                entries = filterEntries,
+                backdrop = overlayBackdrop,
+                collapseOnSelection = true,
+            )
+            GlassIconDropdownMenu(
                 show = showMoreMenu,
                 onDismissRequest = { showMoreMenu = false },
                 anchor = moreAnchor,
@@ -597,18 +755,24 @@ fun CloudPresetsScreen(
                 backdrop = overlayBackdrop,
                 collapseOnSelection = true,
             )
+            val searchCategoryLabel =
+                if (activeKind == CloudResourceKind.PRESET && presetDeviceFilter != CloudPresetDeviceFilter.ALL) {
+                    "${activeKind.localizedLabel()} · ${stringResource(presetDeviceFilter.labelRes())}"
+                } else {
+                    activeKind.localizedLabel()
+                }
             ViperSearchOverlay(
                 expanded = searchExpanded,
-                label = stringResource(R.string.cloud_search_category_hint, activeKind.localizedLabel()),
+                label = stringResource(R.string.cloud_search_category_hint, searchCategoryLabel),
                 onDismissRequest = { searchExpanded = false },
             ) { searchPadding, searchModifier, searchListState, query ->
                 val filtered =
-                    remember(activeRawItems, query, itemComparator) {
+                    remember(activeVisibleItems, query, itemComparator) {
                         val matched =
                             if (query.isEmpty()) {
-                                activeRawItems
+                                activeVisibleItems
                             } else {
-                                activeRawItems.filter { it.displayName.contains(query, ignoreCase = true) }
+                                activeVisibleItems.filter { it.displayName.contains(query, ignoreCase = true) }
                             }
                         matched.sortedWith(itemComparator)
                     }
@@ -844,20 +1008,43 @@ fun CloudPresetsScreen(
                             is CloudCatalogUiState.Ready -> {
                                 val pageKind = CloudResourceKind.entries[pageIndex]
                                 val indexed =
-                                    indexedByKind?.get(pageIndex)
-                                        ?: remember(state.catalog, pageKind, itemComparator) {
-                                            val rawItems =
-                                                when (pageKind) {
-                                                    CloudResourceKind.PRESET -> state.catalog.presets
-                                                    CloudResourceKind.DDC -> state.catalog.ddcs
-                                                    CloudResourceKind.KERNEL -> state.catalog.kernels
+                                    when (pageKind) {
+                                        CloudResourceKind.PRESET -> presetIndexed
+                                        CloudResourceKind.DDC -> ddcIndexed
+                                        CloudResourceKind.KERNEL -> kernelIndexed
+                                    } ?: remember(state.catalog, pageKind, presetDeviceFilter, itemComparator) {
+                                        val rawItems =
+                                            when (pageKind) {
+                                                CloudResourceKind.PRESET -> {
+                                                    state.catalog.presets.filterByPresetDevice(presetDeviceFilter)
                                                 }
-                                            buildAlphabetIndex(
-                                                items = rawItems,
-                                                comparator = itemComparator,
-                                                nameSelector = { it.displayName },
-                                            )
+
+                                                CloudResourceKind.DDC -> {
+                                                    state.catalog.ddcs
+                                                }
+
+                                                CloudResourceKind.KERNEL -> {
+                                                    state.catalog.kernels
+                                                }
+                                            }
+                                        buildAlphabetIndex(
+                                            items = rawItems,
+                                            comparator = itemComparator,
+                                            nameSelector = { it.displayName },
+                                        )
+                                    }
+                                val isPresetTabWithItems =
+                                    pageKind == CloudResourceKind.PRESET && state.catalog.presets.isNotEmpty()
+                                LaunchedEffect(presetDeviceFilter) {
+                                    if (pageKind == CloudResourceKind.PRESET) {
+                                        val listState = listStates[pageIndex]
+                                        if (listState.firstVisibleItemIndex != 0 ||
+                                            listState.firstVisibleItemScrollOffset != 0
+                                        ) {
+                                            listState.scrollToItem(0)
                                         }
+                                    }
+                                }
                                 CloudResourcePage(
                                     indexed = indexed,
                                     staleError = state.staleError,
@@ -880,6 +1067,12 @@ fun CloudPresetsScreen(
                                     onItemLongClick = ::handleItemLongClick,
                                     semanticErrorColor = semanticColors.logLevelError,
                                     semanticSuccessColor = semanticColors.statusActiveGreen,
+                                    onResetFilter =
+                                        if (isPresetTabWithItems && filterActive) {
+                                            { presetDeviceFilter = CloudPresetDeviceFilter.ALL }
+                                        } else {
+                                            null
+                                        },
                                     modifier = Modifier.viperPageScroll(pageScrollBehavior),
                                 )
                             }
