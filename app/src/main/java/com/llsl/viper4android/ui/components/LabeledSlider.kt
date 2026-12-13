@@ -29,6 +29,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.llsl.viper4android.R
@@ -94,12 +97,15 @@ fun LabeledSlider(
                     },
                 modifier = Modifier.weight(1f),
             )
+            val resolvedValueText = valueLabel ?: value.roundToInt().toString()
             val valueModifier =
                 if (canEdit) {
                     Modifier
                         .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
                         .squircleClip(UiDimens.Medium)
-                        .clickable(
+                        .semantics {
+                            contentDescription = "$label, $resolvedValueText"
+                        }.clickable(
                             role = Role.Button,
                             onClickLabel = stringResource(R.string.action_edit_value, label),
                         ) {
@@ -114,7 +120,7 @@ fun LabeledSlider(
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(
-                    text = valueLabel ?: value.roundToInt().toString(),
+                    text = resolvedValueText,
                     style = MiuixTheme.textStyles.body2,
                     color =
                         if (canEdit) {
@@ -131,7 +137,15 @@ fun LabeledSlider(
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = label
+                        if (valueLabel != null) {
+                            stateDescription = valueLabel
+                        }
+                    },
         )
     }
 
@@ -148,6 +162,30 @@ fun LabeledSlider(
     }
 }
 
+internal fun formatSliderValue(
+    value: Double,
+    decimals: Int,
+): String =
+    if (decimals <= 0) {
+        value.roundToInt().toString()
+    } else {
+        String.format(Locale.US, "%.${decimals}f", value)
+    }
+
+internal fun parseDecimalInput(text: String): Double? =
+    text
+        .trim()
+        .replace(',', '.')
+        .toDoubleOrNull()
+        ?.takeIf { it.isFinite() }
+
+internal fun stepSliderValue(
+    current: Double,
+    delta: Double,
+    range: ClosedFloatingPointRange<Double>,
+    decimals: Int,
+): String = formatSliderValue((current + delta).coerceIn(range.start, range.endInclusive), decimals)
+
 @Composable
 fun NumberInputDialog(
     label: String,
@@ -159,14 +197,7 @@ fun NumberInputDialog(
     val min = edit.displayRange.start
     val max = edit.displayRange.endInclusive
 
-    fun fmt(v: Double): String =
-        if (edit.decimals <= 0) {
-            v.roundToInt().toString()
-        } else {
-            String.format(Locale.US, "%.${edit.decimals}f", v)
-        }
-
-    val initialText = fmt(edit.displayValue)
+    val initialText = formatSliderValue(edit.displayValue, edit.decimals)
     val state = remember { TextFieldState(initialText) }
     val latestInitialText by rememberUpdatedState(initialText)
     val focusRequester = remember { FocusRequester() }
@@ -180,30 +211,34 @@ fun NumberInputDialog(
         }
     }
 
-    val text = state.text.toString()
-    val parsed = text.trim().replace(',', '.').toDoubleOrNull()
-    val isValidNumber = parsed != null && parsed.isFinite()
+    val parsed = parseDecimalInput(state.text.toString())
+    val isValidNumber = parsed != null
     val isInRange = isValidNumber && parsed in min..max
     val stepSize = remember(edit.decimals) { 10.0.pow(-edit.decimals.coerceAtLeast(0)) }
-    val stepBaseValue = if (isValidNumber) parsed else edit.displayValue.coerceIn(min, max)
+    val stepBaseValue = parsed ?: edit.displayValue.coerceIn(min, max)
     val canDecrement = stepBaseValue > min + stepSize * 1e-4
     val canIncrement = stepBaseValue < max - stepSize * 1e-4
 
     fun stepBy(delta: Double) {
-        val next = (stepBaseValue + delta).coerceIn(min, max)
-        state.setTextAndPlaceCursorAtEnd(fmt(next))
+        state.setTextAndPlaceCursorAtEnd(
+            stepSliderValue(stepBaseValue, delta, edit.displayRange, edit.decimals),
+        )
     }
 
     val rangeHint =
         if (edit.unit.isNotEmpty()) {
             stringResource(
                 R.string.dialog_value_range_unit,
-                fmt(min),
-                fmt(max),
+                formatSliderValue(min, edit.decimals),
+                formatSliderValue(max, edit.decimals),
                 edit.unit,
             )
         } else {
-            stringResource(R.string.dialog_value_range, fmt(min), fmt(max))
+            stringResource(
+                R.string.dialog_value_range,
+                formatSliderValue(min, edit.decimals),
+                formatSliderValue(max, edit.decimals),
+            )
         }
     val statusHint =
         when {

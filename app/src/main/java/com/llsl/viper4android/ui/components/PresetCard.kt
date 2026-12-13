@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
@@ -50,7 +51,10 @@ fun PresetCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
-        modifier = modifier.fillMaxWidth(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
     ) {
         Column(modifier = Modifier.padding(UiDimens.Standard)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

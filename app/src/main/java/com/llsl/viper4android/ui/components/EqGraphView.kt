@@ -52,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.EqPreset
@@ -215,11 +216,14 @@ fun EqCurveGraph(
                     cornerRadius = UiDimens.Large,
                 ).then(
                     if (clickable) {
-                        Modifier.clickable(
-                            role = Role.Button,
-                            onClickLabel = editEqDesc,
-                            onClick = onClick,
-                        )
+                        Modifier
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = editEqDesc
+                            }.clickable(
+                                role = Role.Button,
+                                onClickLabel = editEqDesc,
+                                onClick = onClick,
+                            )
                     } else if (onBandChange != null) {
                         Modifier
                             .semantics { contentDescription = interactiveHintDesc }
@@ -580,11 +584,18 @@ fun EqEditorContent(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.width(UiDimens.EqBandLabelWidth),
                         )
+                        val bandDbText = String.format(Locale.US, "%.1fdB", localBands[index])
                         Slider(
                             value = localBands[index],
                             onValueChange = { applyBandChange(index, it) },
                             valueRange = DB_MIN..DB_MAX,
-                            modifier = Modifier.weight(1f),
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .semantics {
+                                        contentDescription = label
+                                        stateDescription = bandDbText
+                                    },
                         )
                         Spacer(modifier = Modifier.width(UiDimens.Medium))
                         Box(
@@ -593,7 +604,9 @@ fun EqEditorContent(
                                     .width(UiDimens.ValueColumnWidth)
                                     .defaultMinSize(minHeight = UiDimens.MinTouchTarget)
                                     .squircleClip(UiDimens.Medium)
-                                    .clickable(
+                                    .semantics {
+                                        contentDescription = "$label, $bandDbText"
+                                    }.clickable(
                                         role = Role.Button,
                                         onClickLabel = stringResource(R.string.action_edit_value, label),
                                     ) {
@@ -603,7 +616,7 @@ fun EqEditorContent(
                             contentAlignment = Alignment.CenterEnd,
                         ) {
                             Text(
-                                text = String.format(Locale.US, "%.1fdB", localBands[index]),
+                                text = bandDbText,
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.primary,
                                 maxLines = 1,

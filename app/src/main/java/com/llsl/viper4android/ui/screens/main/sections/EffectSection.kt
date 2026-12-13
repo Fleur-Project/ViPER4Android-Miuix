@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -166,7 +167,12 @@ fun EffectSection(
                             Switch(
                                 checked = enabled,
                                 onCheckedChange = if (toggleOnly) null else onEnabledChange,
-                                modifier = if (toggleOnly) Modifier.clearAndSetSemantics {} else Modifier,
+                                modifier =
+                                    if (toggleOnly) {
+                                        Modifier.clearAndSetSemantics {}
+                                    } else {
+                                        Modifier.semantics { contentDescription = title }
+                                    },
                             )
                         }
                         if (!toggleOnly) {

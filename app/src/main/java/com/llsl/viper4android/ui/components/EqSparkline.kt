@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -24,7 +25,9 @@ fun EqSparkline(
     val baselineColor = MiuixTheme.colorScheme.dividerLine
     Spacer(
         modifier =
-            modifier.drawWithCache {
+            modifier
+                .clearAndSetSemantics {}
+                .drawWithCache {
                 val baselineStrokePx = 1.dp.toPx()
                 val lineStroke =
                     Stroke(
