@@ -2,6 +2,8 @@ package com.llsl.viper4android.ui.screens.about
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.Card
@@ -41,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -75,7 +78,7 @@ internal fun AboutHeroHeader(
                 Modifier
                     .size(iconSize)
                     .graphicsLayer {
-                        val iconFade = ((scrollProgress() - 0.30f) / 0.25f).coerceIn(0f, 1f)
+                        val iconFade = ((scrollProgress() - 0.30f) / 0.18f).coerceIn(0f, 1f)
                         alpha = 1f - iconFade
                         val scale = 1f - (iconFade * 0.06f)
                         scaleX = scale
@@ -109,11 +112,11 @@ internal fun AboutHeroHeader(
             text = stringResource(R.string.app_name),
             style = MiuixTheme.textStyles.title1,
             fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.onBackground,
+            color = MiuixTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier =
                 Modifier.graphicsLayer {
-                    val titleFade = ((scrollProgress() - 0.15f) / 0.25f).coerceIn(0f, 1f)
+                    val titleFade = ((scrollProgress() - 0.15f) / 0.20f).coerceIn(0f, 1f)
                     alpha = 1f - titleFade
                     val scale = 1f - (titleFade * 0.04f)
                     scaleX = scale
@@ -123,37 +126,31 @@ internal fun AboutHeroHeader(
 
         if (versionName.isNotEmpty()) {
             Spacer(modifier = Modifier.height(UiDimens.Compact))
-            Box(
+            val versionTagText =
+                if (versionCode > 0L) {
+                    stringResource(R.string.about_version_tag_code, versionName, versionCode)
+                } else {
+                    stringResource(R.string.about_version_tag, versionName)
+                }
+            ViperCompactTag(
+                text = versionTagText,
+                containerColor = MiuixTheme.colorScheme.secondaryVariant,
+                contentColor = MiuixTheme.colorScheme.onSecondaryVariant,
                 modifier =
-                    Modifier
-                        .graphicsLayer {
-                            val badgeFade = ((scrollProgress() - 0.02f) / 0.20f).coerceIn(0f, 1f)
-                            alpha = 1f - badgeFade
-                            val scale = 1f - (badgeFade * 0.04f)
-                            scaleX = scale
-                            scaleY = scale
-                        }.squircleSurface(
-                            color = MiuixTheme.colorScheme.secondaryVariant,
-                            cornerRadius = UiDimens.Large,
-                        ).padding(horizontal = UiDimens.Large, vertical = UiDimens.XSmall),
-            ) {
-                Text(
-                    text = if (versionCode > 0L) "v$versionName ($versionCode)" else "v$versionName",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSecondaryVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                    Modifier.graphicsLayer {
+                        val badgeFade = ((scrollProgress() - 0.02f) / 0.18f).coerceIn(0f, 1f)
+                        alpha = 1f - badgeFade
+                        val scale = 1f - (badgeFade * 0.04f)
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
         }
     }
 }
 
 @Composable
 internal fun AboutVersionBannerCard(
-    versionName: String,
-    versionCode: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -171,18 +168,13 @@ internal fun AboutVersionBannerCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.settings_app_version),
+                    text = stringResource(R.string.about_updates_section),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(modifier = Modifier.height(UiDimens.Tiny))
                 Text(
-                    text =
-                        when {
-                            versionName.isEmpty() -> "-"
-                            versionCode > 0L -> "$versionName ($versionCode)"
-                            else -> versionName
-                        },
+                    text = stringResource(R.string.about_check_updates),
                     style = MiuixTheme.textStyles.title3,
                     fontWeight = FontWeight.SemiBold,
                     color = MiuixTheme.colorScheme.onSurface,
@@ -261,7 +253,7 @@ internal fun AudioSpecGrid(
                 SpecTile(
                     label = stringResource(R.string.settings_driver_version),
                     value = driverVersionValue,
-                    onClick = onDriverVersionClick,
+                    onQuietTap = onDriverVersionClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SpecTile(
@@ -293,7 +285,7 @@ internal fun AudioSpecGrid(
                     SpecTile(
                         label = stringResource(R.string.settings_driver_version),
                         value = driverVersionValue,
-                        onClick = onDriverVersionClick,
+                        onQuietTap = onDriverVersionClick,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     SpecTile(
@@ -334,40 +326,75 @@ private fun SpecTile(
     secondary: String? = null,
     indicatorColor: Color? = null,
     onClick: (() -> Unit)? = null,
+    onQuietTap: (() -> Unit)? = null,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val content: @Composable () -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(UiDimens.Small))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (indicatorColor != null) {
-                    Canvas(modifier = Modifier.size(StatusDotSize)) {
-                        drawCircle(indicatorColor)
-                    }
-                    Spacer(modifier = Modifier.width(UiDimens.Compact))
-                }
-                Text(
-                    text = value,
-                    style = MiuixTheme.textStyles.subtitle,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        val bodyModifier =
+            if (onQuietTap != null) {
+                val interactionSource = remember { MutableInteractionSource() }
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onQuietTap,
+                    )
+            } else {
+                Modifier.fillMaxWidth()
             }
-            if (secondary != null) {
-                Spacer(modifier = Modifier.height(UiDimens.Tiny))
+        Row(
+            modifier = bodyModifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = secondary,
+                    text = label,
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(UiDimens.Small))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (indicatorColor != null) {
+                        Canvas(modifier = Modifier.size(StatusDotSize)) {
+                            drawCircle(indicatorColor)
+                        }
+                        Spacer(modifier = Modifier.width(UiDimens.Compact))
+                    }
+                    Text(
+                        text = value,
+                        style = MiuixTheme.textStyles.subtitle,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (secondary != null) {
+                    Spacer(modifier = Modifier.height(UiDimens.Tiny))
+                    Text(
+                        text = secondary,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onClick != null) {
+                Spacer(modifier = Modifier.width(UiDimens.Medium))
+                Symbol(
+                    symbol = MiuixIcons.Symbol.Next,
+                    contentDescription = null,
+                    weight = SymbolWeights.Light,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    modifier =
+                        Modifier
+                            .size(UiDimens.IconSmall)
+                            .graphicsLayer {
+                                if (isRtl) scaleX = -1f
+                            },
                 )
             }
         }

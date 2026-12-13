@@ -4,9 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.RequiresApi
@@ -32,6 +35,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -67,30 +73,27 @@ half4 main(float2 fragCoord) {
 fun AboutHeroBackdrop(
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val blurEnabled = LocalViperBlurEnabled.current
     val shaderSupported = remember { isRuntimeShaderSupported() }
     val isPowerSaveMode = rememberPowerSaveMode(context)
-    val animatorDisabled =
-        remember(context) {
-            runCatching {
-                Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-            }.getOrDefault(false)
-        }
+    val animatorEnabled = rememberAnimatorEnabled(context)
     val surfaceColor = MiuixTheme.colorScheme.surface
     val primaryColor = MiuixTheme.colorScheme.primary
     val accentColor = MiuixTheme.colorScheme.tertiaryContainer
 
     Box(modifier = modifier) {
-        if (blurEnabled && !isPowerSaveMode && !animatorDisabled && shaderSupported &&
+        if (blurEnabled && !isPowerSaveMode && animatorEnabled && shaderSupported &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
             ShaderMeshLayer(
                 baseColor = surfaceColor,
                 primaryColor = primaryColor,
                 accentColor = accentColor,
+                isRouteActive = isActive,
                 alphaProvider = { (1f - scrollProgress()).coerceIn(0f, 1f) },
             )
         } else {
@@ -103,6 +106,38 @@ fun AboutHeroBackdrop(
         }
         content()
     }
+}
+
+private fun readAnimatorEnabled(context: Context): Boolean =
+    runCatching {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+    }.getOrDefault(true)
+
+@Composable
+private fun rememberAnimatorEnabled(context: Context): Boolean {
+    var enabled by remember(context) { mutableStateOf(readAnimatorEnabled(context)) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    enabled = readAnimatorEnabled(context)
+                }
+            }
+        try {
+            resolver.registerContentObserver(uri, false, observer)
+        } catch (_: SecurityException) {
+        }
+        enabled = readAnimatorEnabled(context)
+        onDispose {
+            try {
+                resolver.unregisterContentObserver(observer)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+    return enabled
 }
 
 @Composable
@@ -141,24 +176,28 @@ private fun ShaderMeshLayer(
     baseColor: Color,
     primaryColor: Color,
     accentColor: Color,
+    isRouteActive: Boolean,
     alphaProvider: () -> Float,
 ) {
     val shader = remember { RuntimeShader(HERO_MESH_SHADER) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val phaseState = remember { mutableFloatStateOf(0f) }
-    val isVisible by remember(alphaProvider) {
-        derivedStateOf { alphaProvider() > 0.005f }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isVisible by remember(isRouteActive, alphaProvider) {
+        derivedStateOf { isRouteActive && alphaProvider() > 0.005f }
     }
 
-    LaunchedEffect(isVisible) {
+    LaunchedEffect(lifecycleOwner, isVisible) {
         if (!isVisible) return@LaunchedEffect
-        var lastFrameNs = withFrameNanos { it }
-        val radPerSec = TWO_PI / MESH_CYCLE_SECONDS
-        while (isActive) {
-            withFrameNanos { frameNs ->
-                val dtSec = ((frameNs - lastFrameNs).coerceIn(0L, 50_000_000L)) / 1_000_000_000f
-                lastFrameNs = frameNs
-                phaseState.floatValue = (phaseState.floatValue + dtSec * radPerSec) % TWO_PI
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastFrameNs = withFrameNanos { it }
+            val radPerSec = TWO_PI / MESH_CYCLE_SECONDS
+            while (isActive) {
+                withFrameNanos { frameNs ->
+                    val dtSec = ((frameNs - lastFrameNs).coerceIn(0L, 50_000_000L)) / 1_000_000_000f
+                    lastFrameNs = frameNs
+                    phaseState.floatValue = (phaseState.floatValue + dtSec * radPerSec) % TWO_PI
+                }
             }
         }
     }
