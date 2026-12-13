@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.about
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,10 +38,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.DialogCard
+import com.llsl.viper4android.ui.components.NavRow
+import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -416,6 +422,41 @@ private fun SpecTile(
             modifier = modifier,
         ) {
             content()
+        }
+    }
+}
+
+@Immutable
+internal data class CreditLink(
+    val title: String,
+    @param:StringRes val subtitleRes: Int,
+    val url: String? = null,
+)
+
+@Composable
+internal fun CreditsSectionCard(
+    links: List<CreditLink>,
+    onOpenLink: (url: String, label: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DialogCard(modifier = modifier) {
+        links.forEachIndexed { index, entry ->
+            if (index > 0) {
+                RowDivider()
+            }
+            val url = entry.url
+            if (url != null) {
+                NavRow(
+                    label = entry.title,
+                    subtitle = stringResource(entry.subtitleRes),
+                    onClick = { onOpenLink(url, entry.title) },
+                )
+            } else {
+                BasicComponent(
+                    title = entry.title,
+                    summary = stringResource(entry.subtitleRes),
+                )
+            }
         }
     }
 }

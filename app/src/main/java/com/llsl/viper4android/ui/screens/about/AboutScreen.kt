@@ -78,6 +78,47 @@ private const val GITHUB_REPO_DISPLAY = "Fleur-Project/ViPER4Android-Miuix"
 private const val TELEGRAM_CHANNEL_URL = "https://t.me/v4amiuix"
 private const val TELEGRAM_CHANNEL_DISPLAY = "t.me/v4amiuix"
 
+private val UPSTREAM_CREDITS =
+    listOf(
+        CreditLink(
+            title = "ViPER4Android",
+            subtitleRes = R.string.about_credit_viper4android_desc,
+            url = "https://github.com/likelikeslike/ViPER4Android",
+        ),
+        CreditLink(
+            title = "ViPERFX_RE",
+            subtitleRes = R.string.about_credit_viperfx_re_desc,
+            url = "https://github.com/likelikeslike/ViPERFX_RE",
+        ),
+        CreditLink(
+            title = "Miuix",
+            subtitleRes = R.string.about_credit_miuix_desc,
+            url = "https://github.com/compose-miuix-ui/miuix",
+        ),
+        CreditLink(
+            title = "Zhuhang & ViPER520",
+            subtitleRes = R.string.about_credit_original_desc,
+        ),
+        CreditLink(
+            title = "Martmists, Iscle & llsl",
+            subtitleRes = R.string.about_credit_dsp_re_desc,
+        ),
+    )
+
+private val TRANSLATOR_CREDITS =
+    listOf(
+        CreditLink(
+            title = "@maurerdv",
+            subtitleRes = R.string.about_translator_ru,
+            url = "https://github.com/maurerdv",
+        ),
+        CreditLink(
+            title = "@Arissekai",
+            subtitleRes = R.string.about_translator_zh_cn,
+            url = "https://github.com/Arissekai",
+        ),
+    )
+
 private val CompactHeroHeightThreshold = 480.dp
 private val AboutMaxContentWidth = 600.dp
 private val HeroSpacerExtraHeight = 96.dp
@@ -419,36 +460,31 @@ fun AboutScreen(
                                                 )
                                             }
 
+                                            val openExternalLink: (String, String) -> Unit = { url, label ->
+                                                openUrlOrCopy(context, url, label) {
+                                                    coroutineScope.showViperSnackbar(
+                                                        snackbarHostState,
+                                                        openLinkFailedStr,
+                                                    )
+                                                }
+                                            }
+
                                             DialogSectionLabel(
                                                 label = stringResource(R.string.about_project_section),
                                                 modifier = constrainedCardModifier.fillMaxWidth(),
                                             )
 
-                                            DialogCard(modifier = constrainedCardModifier) {
+                                            DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
                                                 NavRow(
                                                     label = sourceLabel,
                                                     subtitle = GITHUB_REPO_DISPLAY,
-                                                    onClick = {
-                                                        openUrlOrCopy(context, GITHUB_SOURCE_URL, sourceLabel) {
-                                                            coroutineScope.showViperSnackbar(
-                                                                snackbarHostState,
-                                                                openLinkFailedStr,
-                                                            )
-                                                        }
-                                                    },
+                                                    onClick = { openExternalLink(GITHUB_SOURCE_URL, sourceLabel) },
                                                 )
                                                 RowDivider()
                                                 NavRow(
                                                     label = releasesLabel,
                                                     subtitle = stringResource(R.string.update_view_on_github),
-                                                    onClick = {
-                                                        openUrlOrCopy(context, GITHUB_RELEASES_URL, releasesLabel) {
-                                                            coroutineScope.showViperSnackbar(
-                                                                snackbarHostState,
-                                                                openLinkFailedStr,
-                                                            )
-                                                        }
-                                                    },
+                                                    onClick = { openExternalLink(GITHUB_RELEASES_URL, releasesLabel) },
                                                 )
                                                 RowDivider()
                                                 NavRow(
@@ -459,12 +495,7 @@ fun AboutScreen(
                                                             TELEGRAM_CHANNEL_DISPLAY,
                                                         ),
                                                     onClick = {
-                                                        openUrlOrCopy(context, TELEGRAM_CHANNEL_URL, telegramChannelLabel) {
-                                                            coroutineScope.showViperSnackbar(
-                                                                snackbarHostState,
-                                                                openLinkFailedStr,
-                                                            )
-                                                        }
+                                                        openExternalLink(TELEGRAM_CHANNEL_URL, telegramChannelLabel)
                                                     },
                                                 )
                                                 RowDivider()
@@ -473,6 +504,28 @@ fun AboutScreen(
                                                     value = stringResource(R.string.about_license_value),
                                                 )
                                             }
+
+                                            DialogSectionLabel(
+                                                label = stringResource(R.string.about_credits_section),
+                                                modifier = constrainedCardModifier.fillMaxWidth(),
+                                            )
+
+                                            CreditsSectionCard(
+                                                links = UPSTREAM_CREDITS,
+                                                onOpenLink = openExternalLink,
+                                                modifier = constrainedCardModifier.padding(bottom = UiDimens.Large),
+                                            )
+
+                                            DialogSectionLabel(
+                                                label = stringResource(R.string.about_translators_section),
+                                                modifier = constrainedCardModifier.fillMaxWidth(),
+                                            )
+
+                                            CreditsSectionCard(
+                                                links = TRANSLATOR_CREDITS,
+                                                onOpenLink = openExternalLink,
+                                                modifier = constrainedCardModifier,
+                                            )
                                         }
                                     }
                                 }
