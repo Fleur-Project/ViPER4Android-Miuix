@@ -19,6 +19,8 @@ class ViperRouteSerializationTest {
                 ViperRoute.About,
                 ViperRoute.DebugLog,
                 ViperRoute.EqEditor(bandCount = 15),
+                ViperRoute.Setup(isFirstRun = true),
+                ViperRoute.Setup(isFirstRun = false),
             )
 
         routes.forEach { route ->
