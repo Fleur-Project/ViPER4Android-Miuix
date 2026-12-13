@@ -3,4 +3,7 @@
     <cache-path
         name="update_apk"
         path="update/" />
+    <cache-path
+        name="driver_zip"
+        path="driver/" />
 </paths>
