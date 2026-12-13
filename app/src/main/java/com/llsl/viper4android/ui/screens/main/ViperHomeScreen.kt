@@ -47,7 +47,9 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -71,6 +73,7 @@ import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
@@ -78,12 +81,14 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -175,37 +180,19 @@ fun ViperHomeScreen(
         }
     }
 
-    val effectState by viewModel.uiState.collectAsStateWithLifecycle()
-    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
-    val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
-    val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
-    val effectActions = remember(viewModel) { viewModel.asEffectActions() }
-
-    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
-    val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
-    val presets by viewModel.presetList.collectAsStateWithLifecycle()
-    val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
-    val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
-    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
-    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
-    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
-    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
-    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
-    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
-    val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
-
     var showDriverStatusDialog by remember { mutableStateOf(false) }
     var mountDriverStatusDialog by remember { mutableStateOf(false) }
     var showSavePresetInput by remember { mutableStateOf(false) }
     var showClearAllPresetsConfirm by remember { mutableStateOf(false) }
 
     if (showDriverStatusDialog) {
-        LaunchedEffect(Unit) {
-            while (true) {
-                viewModel.queryDriverStatus()
-                delay(500.milliseconds)
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    viewModel.queryDriverStatus()
+                    delay(500.milliseconds)
+                }
             }
         }
     }
@@ -332,12 +319,6 @@ fun ViperHomeScreen(
             )
         }
 
-    LaunchedEffect(presets) {
-        if (presets.isNullOrEmpty()) {
-            showPresetsMoreMenu = false
-        }
-    }
-
     val pagerFlingBehavior =
         PagerDefaults.flingBehavior(
             state = pagerState,
@@ -390,17 +371,11 @@ fun ViperHomeScreen(
                     )
                 }
 
-                val driverUpdateTag =
-                    driverDownloadState.release?.tagName?.takeIf {
-                        driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
-                    }
-
                 if (mountDriverStatusDialog) {
-                    DriverStatusDialog(
-                        driverStatus = driverStatus,
+                    HomeDriverStatusOverlay(
+                        viewModel = viewModel,
+                        driverDownloadState = driverDownloadState,
                         show = showDriverStatusDialog,
-                        driverUpdateTag = driverUpdateTag,
-                        onDownloadDriver = viewModel::openDriverDownloadDialog,
                         onDismiss = { showDriverStatusDialog = false },
                         onDismissFinished = {
                             if (!showDriverStatusDialog) mountDriverStatusDialog = false
@@ -408,21 +383,18 @@ fun ViperHomeScreen(
                     )
                 }
 
-                PresetsTabDialogs(
-                    presetsCount = presets?.size ?: 0,
+                HomePresetsOverlay(
+                    viewModel = viewModel,
                     showSaveInput = showSavePresetInput,
                     showClearAllConfirm = showClearAllPresetsConfirm,
-                    onSave = viewModel::savePreset,
-                    onClearAll = {
-                        viewModel.clearAllPresets(
-                            notificationTitle = clearAllProgressStr,
-                            successStr = clearedStr,
-                        ) { count ->
-                            coroutineScope.showViperSnackbar(snackbarHostState, "$clearedStr: $count")
-                        }
-                    },
+                    presetSearchExpanded = presetSearchExpanded,
+                    clearAllProgressStr = clearAllProgressStr,
+                    clearedStr = clearedStr,
+                    onEmptyPresets = { showPresetsMoreMenu = false },
                     onDismissSave = { showSavePresetInput = false },
                     onDismissClearAll = { showClearAllPresetsConfirm = false },
+                    onSelectPreset = onOpenPresetDetail,
+                    onDismissSearch = { presetSearchExpanded = false },
                 )
 
                 GlassIconDropdownMenu(
@@ -464,9 +436,9 @@ fun ViperHomeScreen(
                     active = updateOverlayActive,
                 )
 
-                DriverDownloadDialogHost(
-                    state = driverDownloadState,
-                    driverStatus = driverStatus,
+                HomeDriverDownloadOverlay(
+                    viewModel = viewModel,
+                    driverDownloadState = driverDownloadState,
                     currentAppVersion = appVersionName,
                     active =
                         isTopRoute &&
@@ -475,21 +447,6 @@ fun ViperHomeScreen(
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
                             (driverDownloadState.dialogOpen || updateState.release == null),
-                    onSelectAsset = viewModel::selectDriverAsset,
-                    onStartDownload = viewModel::startDriverDownload,
-                    onSaveToUri = viewModel::saveDownloadedDriverToUri,
-                    onOpenWithManager = viewModel::openDownloadedDriverWithManager,
-                    onRetry = { viewModel.checkForDriverRelease(silent = false, openDialogOnResult = true) },
-                    onCancelDownload = viewModel::cancelDriverDownload,
-                    onDismiss = viewModel::dismissDriverDownloadDialog,
-                )
-
-                PresetSearchOverlay(
-                    expanded = presetSearchExpanded,
-                    presets = presets.orEmpty(),
-                    lastLoadedName = lastLoadedName,
-                    onSelectPreset = onOpenPresetDetail,
-                    onDismissRequest = { presetSearchExpanded = false },
                 )
             },
         ) { paddingValues ->
@@ -500,7 +457,7 @@ fun ViperHomeScreen(
 
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 0,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = false,
                 overscrollEffect = null,
                 flingBehavior = pagerFlingBehavior,
@@ -550,109 +507,31 @@ fun ViperHomeScreen(
                             TAB_HOME,
                             TAB_TUNE,
                             -> {
-                                val haptic = LocalHapticFeedback.current
-                                val bypassStateDesc =
-                                    stringResource(
-                                        if (effectState.masterEnable) R.string.status_active else R.string.status_inactive,
-                                    )
-                                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
-                                    ViperTopBarIconButton(
-                                        symbol = MiuixIcons.Symbol.Power,
-                                        contentDescription = stringResource(R.string.action_ab_bypass),
-                                        tint =
-                                            if (effectState.masterEnable) {
-                                                MiuixTheme.colorScheme.primary
-                                            } else {
-                                                MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                            },
-                                        semanticRole = Role.Switch,
-                                        modifier =
-                                            Modifier.semantics {
-                                                toggleableState =
-                                                    if (effectState.masterEnable) {
-                                                        ToggleableState.On
-                                                    } else {
-                                                        ToggleableState.Off
-                                                    }
-                                                stateDescription = bypassStateDesc
-                                            },
-                                        onClick = {
-                                            val next = !effectState.masterEnable
-                                            haptic.performHapticFeedback(
-                                                if (next) {
-                                                    HapticFeedbackType.ToggleOn
-                                                } else {
-                                                    HapticFeedbackType.ToggleOff
-                                                },
-                                            )
-                                            viewModel.setMasterEnabled(next)
-                                        },
-                                    )
-                                    ViperTopBarIconButton(
-                                        symbol = MiuixIcons.Symbol.Info,
-                                        contentDescription = stringResource(R.string.menu_driver_status),
-                                        onClick = {
-                                            mountDriverStatusDialog = true
-                                            showDriverStatusDialog = true
-                                        },
-                                    )
-                                    if (debugMode) {
-                                        ViperTopBarIconButton(
-                                            symbol = MiuixIcons.Symbol.Log1,
-                                            contentDescription = stringResource(R.string.debug_log_title),
-                                            onClick = onOpenDebugLog,
-                                        )
-                                    }
-                                }
+                                HomeTopActions(
+                                    viewModel = viewModel,
+                                    onOpenDriverStatus = {
+                                        mountDriverStatusDialog = true
+                                        showDriverStatusDialog = true
+                                    },
+                                    onOpenDebugLog = onOpenDebugLog,
+                                )
                             }
 
                             TAB_PRESETS -> {
-                                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
-                                    if (presets.isNullOrEmpty()) {
-                                        ViperTopBarIconButton(
-                                            symbol = MiuixIcons.Symbol.CloudFill,
-                                            contentDescription = cloudPresetsLabel,
-                                            onClick = onOpenCloudPresets,
-                                        )
-                                        ViperTopBarIconButton(
-                                            symbol = MiuixIcons.Symbol.Add,
-                                            contentDescription = savePresetLabel,
-                                            onClick = { showSavePresetInput = true },
-                                        )
-                                    } else {
-                                        ViperTopBarIconButton(
-                                            symbol = MiuixIcons.Symbol.Search,
-                                            contentDescription = stringResource(R.string.preset_search),
-                                            onClick = {
-                                                showPresetsMoreMenu = false
-                                                presetSearchExpanded = true
-                                            },
-                                        )
-                                        GlassIconButton(
-                                            onClick = { showPresetsMoreMenu = !showPresetsMoreMenu },
-                                            inheritTopBarMaterial = true,
-                                            modifier =
-                                                Modifier
-                                                    .semantics { role = Role.Button }
-                                                    .glassPopupAnchor(
-                                                        anchor = presetsMoreAnchor,
-                                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                                        floating = isPageScrolled,
-                                                    ),
-                                        ) {
-                                            Symbol(
-                                                symbol = MiuixIcons.Symbol.More,
-                                                contentDescription = stringResource(R.string.cloud_more_actions),
-                                                weight = SymbolWeights.Medium,
-                                                tint = MiuixTheme.colorScheme.onSurface,
-                                                modifier =
-                                                    Modifier
-                                                        .size(UiDimens.IconLarge)
-                                                        .glassPopupAnchorContent(presetsMoreAnchor),
-                                            )
-                                        }
-                                    }
-                                }
+                                PresetsTopActions(
+                                    viewModel = viewModel,
+                                    isPageScrolled = isPageScrolled,
+                                    presetsMoreAnchor = presetsMoreAnchor,
+                                    cloudPresetsLabel = cloudPresetsLabel,
+                                    savePresetLabel = savePresetLabel,
+                                    onOpenCloudPresets = onOpenCloudPresets,
+                                    onShowSavePreset = { showSavePresetInput = true },
+                                    onOpenSearch = {
+                                        showPresetsMoreMenu = false
+                                        presetSearchExpanded = true
+                                    },
+                                    onToggleMoreMenu = { showPresetsMoreMenu = !showPresetsMoreMenu },
+                                )
                             }
                         }
                     },
@@ -691,50 +570,24 @@ fun ViperHomeScreen(
 
                     when (page) {
                         TAB_HOME -> {
-                            val setupBannerRes =
-                                when {
-                                    setupState.driverStatus.probed && !setupState.driverStatus.installed -> {
-                                        R.string.setup_banner_driver_missing
-                                    }
-
-                                    setupState.hasMissingPrerequisite -> {
-                                        R.string.setup_banner_mode_blocked
-                                    }
-
-                                    else -> {
-                                        null
-                                    }
-                                }
-                            HomePage(
-                                state = effectState,
-                                driverStatus = driverStatus,
-                                activeDeviceName = activeDeviceName,
-                                lastLoaded = lastLoadedName,
+                            HomeTabSlot(
+                                viewModel = viewModel,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
-                                onToggleMaster = viewModel::setMasterEnabled,
-                                onToggleEq = viewModel::setEqEnabled,
-                                onToggleBass = viewModel::setBassEnabled,
-                                onToggleClarity = viewModel::setClarityEnabled,
-                                onToggleSpectrumExtension = viewModel::setSpectrumExtensionEnabled,
                                 onOpenTuneCategory = { category ->
                                     selectTuneCategory(category)
                                     pagerCoordinator.select(TAB_TUNE)
                                 },
                                 onSaveCurrent = { showSavePresetInput = true },
                                 onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
-                                setupBannerRes = setupBannerRes,
                                 onOpenSetup = onOpenSetup,
                                 modifier = pageScrollModifier,
                             )
                         }
 
                         TAB_TUNE -> {
-                            TunePage(
-                                state = effectState,
-                                vdcFiles = vdcFiles,
-                                kernelFiles = kernelFiles,
-                                actions = effectActions,
+                            TuneTabSlot(
+                                viewModel = viewModel,
                                 category = tuneCategory,
                                 listState = pageListState,
                                 contentPadding = tuneContentPadding,
@@ -745,55 +598,32 @@ fun ViperHomeScreen(
                         }
 
                         TAB_DEVICES -> {
-                            DevicesTabContent(
-                                devices = deviceSettings,
-                                activeDeviceId = activeDeviceId,
+                            DevicesTabSlot(
+                                viewModel = viewModel,
+                                listState = pageListState,
                                 contentPadding = listContentPadding,
                                 onSelectDevice = onOpenDeviceDetail,
-                                listState = pageListState,
                                 modifier = pageScrollModifier,
                             )
                         }
 
                         TAB_PRESETS -> {
-                            PresetsTabContent(
-                                presets = presets,
-                                lastLoadedName = lastLoadedName,
+                            PresetsTabSlot(
+                                viewModel = viewModel,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
+                                scrollBehavior = presetsScrollBehavior,
                                 onSelectPreset = onOpenPresetDetail,
-                                onJumpScroll = { isAtTop ->
-                                    val barState = presetsScrollBehavior.state
-                                    if (isAtTop) {
-                                        barState.heightOffset = 0f
-                                        barState.contentOffset = 0f
-                                    } else {
-                                        barState.heightOffset = barState.heightOffsetLimit
-                                    }
-                                },
                                 modifier = pageScrollModifier,
                             )
                         }
 
                         TAB_SETTINGS -> {
-                            SettingsPage(
-                                autoStart = autoStart,
-                                globalMode = globalMode,
-                                themeMode = themeMode,
-                                blurEnabled = blurEnabled,
-                                appFilterMode = appFilterMode,
-                                excludedAppsCount = excludedApps.size,
-                                includedAppsCount = includedApps.size,
+                            SettingsTabSlot(
+                                viewModel = viewModel,
                                 appVersionName = appVersionName,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
-                                onAutoStartChanged = viewModel::toggleAutoStart,
-                                onGlobalModeChanged = viewModel::toggleGlobalMode,
-                                onThemeModeChanged = viewModel::setThemeMode,
-                                onBlurEnabledChanged = viewModel::toggleBlurEnabled,
-                                onImportPresets = viewModel::importPresetFiles,
-                                onImportKernels = viewModel::importKernels,
-                                onImportVdcs = viewModel::importVdcs,
                                 onOpenAppFilter = onOpenAppFilter,
                                 onOpenSetup = onOpenSetup,
                                 onOpenAbout = onOpenAbout,
@@ -805,6 +635,396 @@ fun ViperHomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun HomeTopActions(
+    viewModel: MainViewModel,
+    onOpenDriverStatus: () -> Unit,
+    onOpenDebugLog: () -> Unit,
+) {
+    val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
+    val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val bypassStateDesc =
+        stringResource(
+            if (masterEnable) R.string.status_active else R.string.status_inactive,
+        )
+    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+        ViperTopBarIconButton(
+            symbol = MiuixIcons.Symbol.Power,
+            contentDescription = stringResource(R.string.action_ab_bypass),
+            tint =
+                if (masterEnable) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
+            semanticRole = Role.Switch,
+            modifier =
+                Modifier.semantics {
+                    toggleableState =
+                        if (masterEnable) {
+                            ToggleableState.On
+                        } else {
+                            ToggleableState.Off
+                        }
+                    stateDescription = bypassStateDesc
+                },
+            onClick = {
+                val next = !masterEnable
+                haptic.performHapticFeedback(
+                    if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                )
+                viewModel.setMasterEnabled(next)
+            },
+        )
+        ViperTopBarIconButton(
+            symbol = MiuixIcons.Symbol.Info,
+            contentDescription = stringResource(R.string.menu_driver_status),
+            onClick = onOpenDriverStatus,
+        )
+        if (debugMode) {
+            ViperTopBarIconButton(
+                symbol = MiuixIcons.Symbol.Log1,
+                contentDescription = stringResource(R.string.debug_log_title),
+                onClick = onOpenDebugLog,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PresetsTopActions(
+    viewModel: MainViewModel,
+    isPageScrolled: Boolean,
+    presetsMoreAnchor: GlassPopupAnchor,
+    cloudPresetsLabel: String,
+    savePresetLabel: String,
+    onOpenCloudPresets: () -> Unit,
+    onShowSavePreset: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onToggleMoreMenu: () -> Unit,
+) {
+    val presets by viewModel.presetList.collectAsStateWithLifecycle()
+    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+        if (presets.isNullOrEmpty()) {
+            ViperTopBarIconButton(
+                symbol = MiuixIcons.Symbol.CloudFill,
+                contentDescription = cloudPresetsLabel,
+                onClick = onOpenCloudPresets,
+            )
+            ViperTopBarIconButton(
+                symbol = MiuixIcons.Symbol.Add,
+                contentDescription = savePresetLabel,
+                onClick = onShowSavePreset,
+            )
+        } else {
+            ViperTopBarIconButton(
+                symbol = MiuixIcons.Symbol.Search,
+                contentDescription = stringResource(R.string.preset_search),
+                onClick = onOpenSearch,
+            )
+            GlassIconButton(
+                onClick = onToggleMoreMenu,
+                inheritTopBarMaterial = true,
+                modifier =
+                    Modifier
+                        .semantics { role = Role.Button }
+                        .glassPopupAnchor(
+                            anchor = presetsMoreAnchor,
+                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                            floating = isPageScrolled,
+                        ),
+            ) {
+                Symbol(
+                    symbol = MiuixIcons.Symbol.More,
+                    contentDescription = stringResource(R.string.cloud_more_actions),
+                    weight = SymbolWeights.Medium,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier =
+                        Modifier
+                            .size(UiDimens.IconLarge)
+                            .glassPopupAnchorContent(presetsMoreAnchor),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeDriverStatusOverlay(
+    viewModel: MainViewModel,
+    driverDownloadState: DriverDownloadState,
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+    val driverUpdateTag =
+        driverDownloadState.release?.tagName?.takeIf {
+            driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
+        }
+    DriverStatusDialog(
+        driverStatus = driverStatus,
+        show = show,
+        driverUpdateTag = driverUpdateTag,
+        onDownloadDriver = viewModel::openDriverDownloadDialog,
+        onDismiss = onDismiss,
+        onDismissFinished = onDismissFinished,
+    )
+}
+
+@Composable
+private fun HomePresetsOverlay(
+    viewModel: MainViewModel,
+    showSaveInput: Boolean,
+    showClearAllConfirm: Boolean,
+    presetSearchExpanded: Boolean,
+    clearAllProgressStr: String,
+    clearedStr: String,
+    onEmptyPresets: () -> Unit,
+    onDismissSave: () -> Unit,
+    onDismissClearAll: () -> Unit,
+    onSelectPreset: (Long) -> Unit,
+    onDismissSearch: () -> Unit,
+) {
+    val presets by viewModel.presetList.collectAsStateWithLifecycle()
+    val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
+
+    LaunchedEffect(presets) {
+        if (presets.isNullOrEmpty()) {
+            onEmptyPresets()
+        }
+    }
+
+    PresetsTabDialogs(
+        presetsCount = presets?.size ?: 0,
+        showSaveInput = showSaveInput,
+        showClearAllConfirm = showClearAllConfirm,
+        onSave = viewModel::savePreset,
+        onClearAll = {
+            viewModel.clearAllPresets(
+                notificationTitle = clearAllProgressStr,
+                successStr = clearedStr,
+            ) { count ->
+                coroutineScope.showViperSnackbar(snackbarHostState, "$clearedStr: $count")
+            }
+        },
+        onDismissSave = onDismissSave,
+        onDismissClearAll = onDismissClearAll,
+    )
+
+    PresetSearchOverlay(
+        expanded = presetSearchExpanded,
+        presets = presets.orEmpty(),
+        lastLoadedName = lastLoadedName,
+        onSelectPreset = onSelectPreset,
+        onDismissRequest = onDismissSearch,
+    )
+}
+
+@Composable
+private fun HomeDriverDownloadOverlay(
+    viewModel: MainViewModel,
+    driverDownloadState: DriverDownloadState,
+    currentAppVersion: String,
+    active: Boolean,
+) {
+    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+    DriverDownloadDialogHost(
+        state = driverDownloadState,
+        driverStatus = driverStatus,
+        currentAppVersion = currentAppVersion,
+        active = active,
+        onSelectAsset = viewModel::selectDriverAsset,
+        onStartDownload = viewModel::startDriverDownload,
+        onSaveToUri = viewModel::saveDownloadedDriverToUri,
+        onOpenWithManager = viewModel::openDownloadedDriverWithManager,
+        onRetry = { viewModel.checkForDriverRelease(silent = false, openDialogOnResult = true) },
+        onCancelDownload = viewModel::cancelDriverDownload,
+        onDismiss = viewModel::dismissDriverDownloadDialog,
+    )
+}
+
+@Composable
+private fun HomeTabSlot(
+    viewModel: MainViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onOpenTuneCategory: (TuneCategory) -> Unit,
+    onSaveCurrent: () -> Unit,
+    onOpenPresets: () -> Unit,
+    onOpenSetup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+    val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
+    val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+    val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
+
+    val setupBannerRes =
+        when {
+            setupState.driverStatus.probed && !setupState.driverStatus.installed -> {
+                R.string.setup_banner_driver_missing
+            }
+
+            setupState.hasMissingPrerequisite -> {
+                R.string.setup_banner_mode_blocked
+            }
+
+            else -> {
+                null
+            }
+        }
+
+    HomePage(
+        state = effectState,
+        driverStatus = driverStatus,
+        activeDeviceName = activeDeviceName,
+        lastLoaded = lastLoadedName,
+        listState = listState,
+        contentPadding = contentPadding,
+        onToggleMaster = viewModel::setMasterEnabled,
+        onToggleEq = viewModel::setEqEnabled,
+        onToggleBass = viewModel::setBassEnabled,
+        onToggleClarity = viewModel::setClarityEnabled,
+        onToggleSpectrumExtension = viewModel::setSpectrumExtensionEnabled,
+        onOpenTuneCategory = onOpenTuneCategory,
+        onSaveCurrent = onSaveCurrent,
+        onOpenPresets = onOpenPresets,
+        setupBannerRes = setupBannerRes,
+        onOpenSetup = onOpenSetup,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TuneTabSlot(
+    viewModel: MainViewModel,
+    category: TuneCategory,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onOpenHome: () -> Unit,
+    onOpenEqEditor: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+    val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
+    val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
+    val effectActions = remember(viewModel) { viewModel.asEffectActions() }
+
+    TunePage(
+        state = effectState,
+        vdcFiles = vdcFiles,
+        kernelFiles = kernelFiles,
+        actions = effectActions,
+        category = category,
+        listState = listState,
+        contentPadding = contentPadding,
+        onOpenHome = onOpenHome,
+        onOpenEqEditor = onOpenEqEditor,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun DevicesTabSlot(
+    viewModel: MainViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onSelectDevice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
+    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
+
+    DevicesTabContent(
+        devices = deviceSettings,
+        activeDeviceId = activeDeviceId,
+        contentPadding = contentPadding,
+        onSelectDevice = onSelectDevice,
+        listState = listState,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun PresetsTabSlot(
+    viewModel: MainViewModel,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    scrollBehavior: ScrollBehavior,
+    onSelectPreset: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val presets by viewModel.presetList.collectAsStateWithLifecycle()
+    val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+
+    PresetsTabContent(
+        presets = presets,
+        lastLoadedName = lastLoadedName,
+        listState = listState,
+        contentPadding = contentPadding,
+        onSelectPreset = onSelectPreset,
+        onJumpScroll = { isAtTop ->
+            val barState = scrollBehavior.state
+            if (isAtTop) {
+                barState.heightOffset = 0f
+                barState.contentOffset = 0f
+            } else {
+                barState.heightOffset = barState.heightOffsetLimit
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SettingsTabSlot(
+    viewModel: MainViewModel,
+    appVersionName: String,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    onOpenAppFilter: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onOpenAbout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
+    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
+    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
+
+    SettingsPage(
+        autoStart = autoStart,
+        globalMode = globalMode,
+        themeMode = themeMode,
+        blurEnabled = blurEnabled,
+        appFilterMode = appFilterMode,
+        excludedAppsCount = excludedApps.size,
+        includedAppsCount = includedApps.size,
+        appVersionName = appVersionName,
+        listState = listState,
+        contentPadding = contentPadding,
+        onAutoStartChanged = viewModel::toggleAutoStart,
+        onGlobalModeChanged = viewModel::toggleGlobalMode,
+        onThemeModeChanged = viewModel::setThemeMode,
+        onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onImportPresets = viewModel::importPresetFiles,
+        onImportKernels = viewModel::importKernels,
+        onImportVdcs = viewModel::importVdcs,
+        onOpenAppFilter = onOpenAppFilter,
+        onOpenSetup = onOpenSetup,
+        onOpenAbout = onOpenAbout,
+        modifier = modifier,
+    )
 }
 
 @Composable

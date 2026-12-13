@@ -36,6 +36,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
@@ -152,10 +155,13 @@ fun AboutScreen(
     }
 
     if (showDriverStatusDialog) {
-        LaunchedEffect(Unit) {
-            while (true) {
-                onRefreshDriverStatus()
-                delay(500.milliseconds)
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    onRefreshDriverStatus()
+                    delay(500.milliseconds)
+                }
             }
         }
     }
