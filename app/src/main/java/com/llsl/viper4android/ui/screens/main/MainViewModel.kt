@@ -2019,7 +2019,8 @@ class MainViewModel
                 viewModelScope.launch {
                     val halInfo = DriverHalProbe.probe(rootAvailable)
                     if (generation != halProbeGeneration) return@launch
-                    aidlModeEnabled.value = halInfo.useAidl
+                    val runtimeAidl = repository.aidlMode || halInfo.useAidl
+                    aidlModeEnabled.value = runtimeAidl
                     driverDownloadState.update { current ->
                         val recommendedUrl = current.release?.preferredAsset(halInfo.useAidl)?.downloadUrl
                         val shouldUpdateSelection =

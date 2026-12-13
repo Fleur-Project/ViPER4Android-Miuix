@@ -115,8 +115,7 @@ class ViperRepository
             }
 
         val aidlMode: Boolean by lazy {
-            // AIDL audio effect HAL starts at API 33 (Android 13); legacy effect plugins fail on API 35+.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@lazy false
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@lazy false
             hasAidlEffectFactoryService()
         }
 

@@ -20,29 +20,50 @@ data class DriverHalInfo(
 internal object DriverHalProbe {
     suspend fun probe(rootAvailable: Boolean?): DriverHalInfo =
         withContext(Dispatchers.IO) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val sdkInt = Build.VERSION.SDK_INT
+            if (sdkInt < Build.VERSION_CODES.TIRAMISU) {
                 return@withContext DriverHalInfo(useAidl = false, source = HalProbeSource.ApiBaseline)
             }
-            if (ViperRepository.hasAidlEffectFactoryService()) {
-                return@withContext DriverHalInfo(useAidl = true, source = HalProbeSource.ServiceManager)
-            }
-            if (rootAvailable == true) {
-                val rootDetected = checkWithRoot()
-                if (rootDetected) {
-                    return@withContext DriverHalInfo(useAidl = true, source = HalProbeSource.RootShell)
+            val serviceManagerHasIFactory = ViperRepository.hasAidlEffectFactoryService()
+            val rootHasIFactory =
+                if (!serviceManagerHasIFactory && rootAvailable == true) {
+                    checkEffectFactoryWithRoot()
+                } else {
+                    null
                 }
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    return@withContext DriverHalInfo(useAidl = false, source = HalProbeSource.RootShell)
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                DriverHalInfo(useAidl = true, source = HalProbeSource.ApiBaseline)
-            } else {
-                DriverHalInfo(useAidl = false, source = HalProbeSource.ServiceManager)
-            }
+            evaluate(
+                sdkInt = sdkInt,
+                serviceManagerHasIFactory = serviceManagerHasIFactory,
+                rootHasIFactory = rootHasIFactory,
+            )
         }
 
-    private fun checkWithRoot(): Boolean =
+    internal fun evaluate(
+        sdkInt: Int,
+        serviceManagerHasIFactory: Boolean,
+        rootHasIFactory: Boolean?,
+    ): DriverHalInfo {
+        if (sdkInt < Build.VERSION_CODES.TIRAMISU) {
+            return DriverHalInfo(useAidl = false, source = HalProbeSource.ApiBaseline)
+        }
+        // Devices upgraded from Android 13/14 keep Legacy/HIDL without registering IFactory/default.
+        if (sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            return when {
+                serviceManagerHasIFactory -> DriverHalInfo(useAidl = true, source = HalProbeSource.ServiceManager)
+                rootHasIFactory == true -> DriverHalInfo(useAidl = true, source = HalProbeSource.RootShell)
+                rootHasIFactory == false -> DriverHalInfo(useAidl = false, source = HalProbeSource.RootShell)
+                else -> DriverHalInfo(useAidl = false, source = HalProbeSource.ServiceManager)
+            }
+        }
+        // Android 13-14 runtime transport stays Legacy/HIDL, so keep recommendations matched.
+        return if (rootHasIFactory != null) {
+            DriverHalInfo(useAidl = false, source = HalProbeSource.RootShell)
+        } else {
+            DriverHalInfo(useAidl = false, source = HalProbeSource.ServiceManager)
+        }
+    }
+
+    private fun checkEffectFactoryWithRoot(): Boolean =
         runCatching {
             val serviceOut =
                 RootShell
@@ -50,15 +71,6 @@ internal object DriverHalProbe {
                     .inputStream
                     .bufferedReader()
                     .readText()
-            if (serviceOut.contains("IFactory", ignoreCase = true)) {
-                return@runCatching true
-            }
-            val psOut =
-                RootShell
-                    .exec("ps -A | grep 'audio.*aidl'", timeoutSec = 5L)
-                    .inputStream
-                    .bufferedReader()
-                    .readText()
-            psOut.contains("aidl", ignoreCase = true)
+            serviceOut.contains(ViperRepository.AIDL_EFFECT_FACTORY_SERVICE, ignoreCase = true)
         }.getOrDefault(false)
 }
