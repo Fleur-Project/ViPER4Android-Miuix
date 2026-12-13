@@ -11,7 +11,7 @@ import com.llsl.viper4android.ui.components.LabeledSwitch
 import com.llsl.viper4android.ui.components.SliderEdit
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
-import top.yukonga.miuix.kmp.icon.symbol.HealthyPhoneUsage
+import top.yukonga.miuix.kmp.icon.symbol.SecurityStatus
 import top.yukonga.miuix.kmp.icon.symbol.SoundVibration
 import top.yukonga.miuix.kmp.icon.symbol.StereoSpeaker
 import top.yukonga.miuix.kmp.icon.symbol.Surround
@@ -446,7 +446,7 @@ fun AuditoryProtectionSection(
         enabled = enabled,
         onEnabledChange = actions::setCureEnabled,
         descriptionRes = R.string.effect_desc_cure,
-        icon = MiuixIcons.Symbol.HealthyPhoneUsage,
+        icon = MiuixIcons.Symbol.SecurityStatus,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_cure_strength),

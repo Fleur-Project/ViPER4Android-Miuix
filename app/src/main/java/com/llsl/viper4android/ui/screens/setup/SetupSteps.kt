@@ -44,8 +44,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Error1
-import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -367,7 +367,7 @@ internal fun DriverStepContent(
                         } else {
                             stringResource(R.string.setup_driver_download_hint)
                         },
-                    leadingSymbol = MiuixIcons.Symbol.FileDownloads,
+                    leadingSymbol = MiuixIcons.Symbol.Download,
                     onClick = onOpenDriverModule,
                 )
             } else if (driverUpdateAvailable && latestTag != null) {
@@ -380,7 +380,7 @@ internal fun DriverStepContent(
                             latestTag,
                             state.driverStatus.versionName.ifBlank { "-" },
                         ),
-                    leadingSymbol = MiuixIcons.Symbol.FileDownloads,
+                    leadingSymbol = MiuixIcons.Symbol.Download,
                     statusColor = MiuixTheme.colorScheme.primary,
                     onClick = onOpenDriverModule,
                 )

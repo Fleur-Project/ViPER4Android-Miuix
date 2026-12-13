@@ -53,7 +53,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Car
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
 import top.yukonga.miuix.kmp.icon.symbol.Edit
-import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
+import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
 import top.yukonga.miuix.kmp.icon.symbol.Usb
@@ -369,7 +369,7 @@ private fun DeviceDetailCard(
             RowDivider()
             DialogIconActionRow {
                 IconActionItem(
-                    symbol = MiuixIcons.Symbol.PhoneBackupRestore,
+                    symbol = MiuixIcons.Symbol.Import,
                     label = stringResource(R.string.action_load),
                     onClick = onLoad,
                     modifier = Modifier.weight(1f),

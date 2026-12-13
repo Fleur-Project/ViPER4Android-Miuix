@@ -12,8 +12,8 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Audio
 import top.yukonga.miuix.kmp.icon.symbol.Earphones
 import top.yukonga.miuix.kmp.icon.symbol.File
-import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
 import top.yukonga.miuix.kmp.icon.symbol.Music1
+import top.yukonga.miuix.kmp.icon.symbol.Processor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -248,7 +248,7 @@ fun AnalogXSection(
         enabled = enabled,
         onEnabledChange = actions::setAnalogXEnabled,
         descriptionRes = R.string.effect_desc_analogx,
-        icon = MiuixIcons.Symbol.MemoryFunction,
+        icon = MiuixIcons.Symbol.Processor,
     ) {
         LabeledDropdown(
             label = stringResource(R.string.label_mode),

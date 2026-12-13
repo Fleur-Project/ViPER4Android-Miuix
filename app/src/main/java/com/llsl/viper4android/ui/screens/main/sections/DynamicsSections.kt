@@ -21,9 +21,9 @@ import com.llsl.viper4android.ui.components.SliderEdit
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.resolvePresetName
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.EarphonesWithMicrophone
 import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
-import top.yukonga.miuix.kmp.icon.symbol.XiaomiListen
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -195,7 +195,7 @@ fun DynamicSystemSection(
         enabled = enabled,
         onEnabledChange = actions::setDynamicSystemEnabled,
         descriptionRes = R.string.effect_desc_dynamic_system,
-        icon = MiuixIcons.Symbol.XiaomiListen,
+        icon = MiuixIcons.Symbol.EarphonesWithMicrophone,
     ) {
         val presetName =
             dsPresets.find { it.id == dsPresetId }?.let { resolvePresetName(it) }
