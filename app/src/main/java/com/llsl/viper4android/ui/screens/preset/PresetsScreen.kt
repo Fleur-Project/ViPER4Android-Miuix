@@ -51,12 +51,16 @@ import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
+import com.llsl.viper4android.ui.navigation.ViperRoute
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Save
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -149,6 +153,7 @@ fun PresetsTabContent(
                         key = { pair -> pair.first().id },
                         contentType = { "preset_pair" },
                     ) { pair ->
+                        val cardColor = CardDefaults.defaultColors().color
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
@@ -157,14 +162,32 @@ fun PresetsTabContent(
                                 preset = pair[0],
                                 lastLoaded = pair[0].name == lastLoadedName,
                                 onClick = { onSelectPreset(pair[0].id) },
-                                modifier = Modifier.weight(1f),
+                                pressFeedbackType = PressFeedbackType.None,
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .navTransitionSource(
+                                            route = ViperRoute.PresetDetail(pair[0].id),
+                                            cornerRadius = CardDefaults.CornerRadius,
+                                            containerColor = cardColor,
+                                            sourceKey = pair[0].id.toString(),
+                                        ),
                             )
                             if (pair.size > 1) {
                                 PresetCard(
                                     preset = pair[1],
                                     lastLoaded = pair[1].name == lastLoadedName,
                                     onClick = { onSelectPreset(pair[1].id) },
-                                    modifier = Modifier.weight(1f),
+                                    pressFeedbackType = PressFeedbackType.None,
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .navTransitionSource(
+                                                route = ViperRoute.PresetDetail(pair[1].id),
+                                                cornerRadius = CardDefaults.CornerRadius,
+                                                containerColor = cardColor,
+                                                sourceKey = pair[1].id.toString(),
+                                            ),
                                 )
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
@@ -178,6 +201,7 @@ fun PresetsTabContent(
                         presets = indexed.sortedItems,
                         lastLoadedName = lastLoadedName,
                         onSelectPreset = onSelectPreset,
+                        useTransitionSource = true,
                     )
                 }
             }
@@ -199,6 +223,7 @@ private fun LazyListScope.presetListItems(
     presets: List<Preset>,
     lastLoadedName: String?,
     onSelectPreset: (Long) -> Unit,
+    useTransitionSource: Boolean = false,
 ) {
     items(
         items = presets,
@@ -209,6 +234,18 @@ private fun LazyListScope.presetListItems(
             preset = preset,
             lastLoaded = preset.name == lastLoadedName,
             onClick = { onSelectPreset(preset.id) },
+            pressFeedbackType = if (useTransitionSource) PressFeedbackType.None else PressFeedbackType.Sink,
+            modifier =
+                if (useTransitionSource) {
+                    Modifier.navTransitionSource(
+                        route = ViperRoute.PresetDetail(preset.id),
+                        cornerRadius = CardDefaults.CornerRadius,
+                        containerColor = CardDefaults.defaultColors().color,
+                        sourceKey = preset.id.toString(),
+                    )
+                } else {
+                    Modifier
+                },
         )
     }
 }

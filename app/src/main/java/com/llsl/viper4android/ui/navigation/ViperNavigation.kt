@@ -126,6 +126,10 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 backdropColor = backdropColor,
             )
         }
+    val expansionTransition =
+        remember(backdropColor) {
+            NavTransitions.expansion(containerColor = backdropColor)
+        }
 
     NavDisplay(
         backStack = backStack,
@@ -149,8 +153,11 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.DeviceDetail>(swipeDismiss = swipeDismissDirection) { route ->
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
+        entry<ViperRoute.DeviceDetail>(
+            transition = expansionTransition,
+            swipeDismiss = swipeDismissDirection,
+        ) { route ->
+            val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
             val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
             val device =
                 remember(deviceSettings, route.deviceId) {
@@ -158,7 +165,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 }
             DeviceDetailScreen(
                 device = device,
-                activeDeviceId = state.activeDeviceId,
+                activeDeviceId = activeDeviceId,
                 onRename = viewModel::renameDevice,
                 onLoad = { deviceId ->
                     viewModel.loadDevicePreset(deviceId)
@@ -173,7 +180,10 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.PresetDetail>(swipeDismiss = swipeDismissDirection) { route ->
+        entry<ViperRoute.PresetDetail>(
+            transition = expansionTransition,
+            swipeDismiss = swipeDismissDirection,
+        ) { route ->
             val presets by viewModel.presetList.collectAsStateWithLifecycle()
             val preset =
                 remember(presets, route.presetId) {
@@ -272,7 +282,10 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.EqEditor>(swipeDismiss = swipeDismissDirection) { route ->
+        entry<ViperRoute.EqEditor>(
+            transition = expansionTransition,
+            swipeDismiss = swipeDismissDirection,
+        ) { route ->
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val eqVals = state.eq
             val bands = remember(eqVals.bands) { eqVals.bands.map { it.toFloat() } }

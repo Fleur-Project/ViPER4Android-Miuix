@@ -35,6 +35,7 @@ fun PresetCard(
     lastLoaded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    pressFeedbackType: PressFeedbackType = PressFeedbackType.Sink,
 ) {
     val bands = remember(preset.id, preset.updatedAt) { presetEqBands(preset) }
     val updated =
@@ -49,7 +50,7 @@ fun PresetCard(
 
     Card(
         onClick = onClick,
-        pressFeedbackType = PressFeedbackType.Sink,
+        pressFeedbackType = pressFeedbackType,
         showIndication = true,
         modifier =
             modifier

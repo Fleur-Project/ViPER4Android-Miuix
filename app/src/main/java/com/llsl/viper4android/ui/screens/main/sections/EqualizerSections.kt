@@ -28,6 +28,7 @@ import com.llsl.viper4android.ui.components.LabeledDropdown
 import com.llsl.viper4android.ui.components.LabeledSlider
 import com.llsl.viper4android.ui.components.SliderEdit
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.navigation.ViperRoute
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -35,6 +36,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,7 +86,14 @@ fun EqualizerSection(
             EqCurveGraph(
                 bands = bands,
                 onClick = { onOpenEqEditor(bandCount) },
-                modifier = Modifier.height(UiDimens.EqGraphHeight),
+                modifier =
+                    Modifier
+                        .navTransitionSource(
+                            route = ViperRoute.EqEditor(bandCount),
+                            cornerRadius = UiDimens.Large,
+                            containerColor = MiuixTheme.colorScheme.surfaceContainerHighest,
+                            sourceKey = "eq_$bandCount",
+                        ).height(UiDimens.EqGraphHeight),
                 bandCount = bandCount,
             )
         }

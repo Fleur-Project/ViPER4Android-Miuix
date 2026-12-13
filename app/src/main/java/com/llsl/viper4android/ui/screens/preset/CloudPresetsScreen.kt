@@ -215,6 +215,25 @@ fun CloudPresetsScreen(
             }
         }
 
+    val indexedByKind =
+        remember(readyCatalog, itemComparator) {
+            readyCatalog?.let { catalog ->
+                CloudResourceKind.entries.map { kind ->
+                    val items =
+                        when (kind) {
+                            CloudResourceKind.PRESET -> catalog.presets
+                            CloudResourceKind.DDC -> catalog.ddcs
+                            CloudResourceKind.KERNEL -> catalog.kernels
+                        }
+                    buildAlphabetIndex(
+                        items = items,
+                        comparator = itemComparator,
+                        nameSelector = { it.displayName },
+                    )
+                }
+            }
+        }
+
     val presetsTabLabel = stringResource(R.string.cloud_tab_presets)
     val ddcTabLabel = stringResource(R.string.cloud_tab_ddc)
     val kernelsTabLabel = stringResource(R.string.cloud_tab_kernels)
@@ -794,7 +813,7 @@ fun CloudPresetsScreen(
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        beyondViewportPageCount = 0,
+                        beyondViewportPageCount = 1,
                         userScrollEnabled = false,
                         overscrollEffect = null,
                         flingBehavior = pagerFlingBehavior,
@@ -823,24 +842,22 @@ fun CloudPresetsScreen(
                             }
 
                             is CloudCatalogUiState.Ready -> {
-                                val catalog = state.catalog
                                 val pageKind = CloudResourceKind.entries[pageIndex]
-                                val rawItems =
-                                    remember(catalog, pageKind) {
-                                        when (pageKind) {
-                                            CloudResourceKind.PRESET -> catalog.presets
-                                            CloudResourceKind.DDC -> catalog.ddcs
-                                            CloudResourceKind.KERNEL -> catalog.kernels
-                                        }
-                                    }
                                 val indexed =
-                                    remember(rawItems, itemComparator) {
-                                        buildAlphabetIndex(
-                                            items = rawItems,
-                                            comparator = itemComparator,
-                                            nameSelector = { it.displayName },
-                                        )
-                                    }
+                                    indexedByKind?.get(pageIndex)
+                                        ?: remember(state.catalog, pageKind, itemComparator) {
+                                            val rawItems =
+                                                when (pageKind) {
+                                                    CloudResourceKind.PRESET -> state.catalog.presets
+                                                    CloudResourceKind.DDC -> state.catalog.ddcs
+                                                    CloudResourceKind.KERNEL -> state.catalog.kernels
+                                                }
+                                            buildAlphabetIndex(
+                                                items = rawItems,
+                                                comparator = itemComparator,
+                                                nameSelector = { it.displayName },
+                                            )
+                                        }
                                 CloudResourcePage(
                                     indexed = indexed,
                                     staleError = state.staleError,

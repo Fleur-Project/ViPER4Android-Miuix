@@ -43,7 +43,9 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.showViperSnackbar
+import com.llsl.viper4android.ui.navigation.ViperRoute
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -52,6 +54,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
+import top.yukonga.miuix.kmp.nav.transition.NavTransitionCorners
+import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
@@ -100,10 +104,28 @@ fun DevicesTabContent(
                     key = { _, device -> device.deviceId },
                     contentType = { _, _ -> "device_row" },
                 ) { index, device ->
+                    val isFirst = index == 0
+                    val isLast = index == sorted.lastIndex
                     val isActive = device.deviceId == activeDeviceId
+                    val cornerRadius = UiDimens.Standard
+                    val sourceCorners =
+                        NavTransitionCorners(
+                            topLeft = if (isFirst) cornerRadius else UiDimens.None,
+                            topRight = if (isFirst) cornerRadius else UiDimens.None,
+                            bottomRight = if (isLast) cornerRadius else UiDimens.None,
+                            bottomLeft = if (isLast) cornerRadius else UiDimens.None,
+                        )
                     GroupedCardRow(
-                        isFirst = index == 0,
-                        isLast = index == sorted.lastIndex,
+                        isFirst = isFirst,
+                        isLast = isLast,
+                        modifier =
+                            Modifier.navTransitionSource(
+                                route = ViperRoute.DeviceDetail(device.deviceId),
+                                cornerRadius = cornerRadius,
+                                containerColor = CardDefaults.defaultColors().color,
+                                corners = sourceCorners,
+                                sourceKey = device.deviceId,
+                            ),
                     ) {
                         val subtitle =
                             if (isActive) {
@@ -125,7 +147,7 @@ fun DevicesTabContent(
                             leadingSymbol = deviceSymbol(device),
                             statusColor = if (isActive) ViperThemeTokens.semanticColors.statusActiveGreen else null,
                         )
-                        if (index != sorted.lastIndex) {
+                        if (!isLast) {
                             RowDivider()
                         }
                     }

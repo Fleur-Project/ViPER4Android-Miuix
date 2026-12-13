@@ -134,13 +134,26 @@ fun AppFilterScreen(
         )
     }
 
+    val installedPackages =
+        remember(installedApps) {
+            installedApps
+                ?.let { apps ->
+                    apps.mapTo(HashSet(apps.size)) { it.packageName }
+                }.orEmpty()
+        }
+    val missingPackages =
+        remember(activeSet, installedPackages) {
+            if (installedApps == null) {
+                emptyList()
+            } else {
+                activeSet.filter { it !in installedPackages }.sorted()
+            }
+        }
     val baseApps =
-        remember(installedApps, activeSet, showSystemApps) {
+        remember(installedApps, missingPackages, showSystemApps) {
             val apps = installedApps ?: return@remember null
             val missing =
-                activeSet
-                    .filter { pkg -> apps.none { it.packageName == pkg } }
-                    .map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
+                missingPackages.map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
             (apps + missing)
                 .filter { app -> showSystemApps || !app.isSystemApp }
                 .sortedBy { it.label.lowercase() }
