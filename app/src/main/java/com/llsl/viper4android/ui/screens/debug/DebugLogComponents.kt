@@ -1,6 +1,5 @@
 package com.llsl.viper4android.ui.screens.debug
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -24,11 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperFilterChip
+import com.llsl.viper4android.ui.components.ViperFilterRow
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SearchClearButton
@@ -37,7 +34,6 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -99,9 +95,12 @@ internal fun SourceFilterRow(
     contentPadding: PaddingValues,
     onSelect: (LogSourceFilter) -> Unit,
 ) {
-    FilterRow(contentPadding = contentPadding) {
+    ViperFilterRow(
+        contentPadding = contentPadding,
+        modifier = Modifier.padding(bottom = UiDimens.XSmall),
+    ) {
         LogSourceFilter.entries.forEach { option ->
-            FilterChipButton(
+            ViperFilterChip(
                 label = sourceLabel(option),
                 isSelected = selected == option,
                 accentColor = colorForSource(option, semanticColors),
@@ -118,9 +117,12 @@ internal fun LevelFilterRow(
     contentPadding: PaddingValues,
     onSelect: (LogLevelFilter) -> Unit,
 ) {
-    FilterRow(contentPadding = contentPadding) {
+    ViperFilterRow(
+        contentPadding = contentPadding,
+        modifier = Modifier.padding(bottom = UiDimens.XSmall),
+    ) {
         LogLevelFilter.entries.forEach { option ->
-            FilterChipButton(
+            ViperFilterChip(
                 label = levelLabel(option),
                 isSelected = selected == option,
                 accentColor = colorForLevel(option, semanticColors),
@@ -128,62 +130,6 @@ internal fun LevelFilterRow(
             )
         }
     }
-}
-
-@Composable
-private fun FilterChipButton(
-    label: String,
-    isSelected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-) {
-    val bgColor =
-        when {
-            !isSelected -> MiuixTheme.colorScheme.surfaceContainer
-            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.secondaryVariant
-            else -> accentColor.copy(alpha = 0.14f)
-        }
-    val textColor =
-        when {
-            !isSelected -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-            accentColor == Color.Unspecified -> MiuixTheme.colorScheme.onSecondaryVariant
-            else -> accentColor
-        }
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .defaultMinSize(minWidth = UiDimens.MinTouchTarget, minHeight = UiDimens.MinTouchTarget)
-                .squircleSurface(color = bgColor, cornerRadius = UiDimens.Large)
-                .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-                .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
-    ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            color = textColor,
-        )
-    }
-}
-
-@Composable
-private fun FilterRow(
-    contentPadding: PaddingValues,
-    content: @Composable () -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(contentPadding)
-                .selectableGroup()
-                .padding(bottom = UiDimens.XSmall),
-        horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
-    ) { content() }
 }
 
 @Composable
