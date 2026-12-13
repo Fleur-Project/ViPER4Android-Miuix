@@ -24,7 +24,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
         val autoStart =
             runBlocking {
-                repository.getBooleanPreference("auto_start", true).first()
+                repository.getBooleanPreference(ViperRepository.PREF_AUTO_START, false).first()
             }
         if (!autoStart) return
 

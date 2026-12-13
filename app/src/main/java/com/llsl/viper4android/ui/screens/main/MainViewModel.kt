@@ -10,6 +10,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.IBinder
+import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLO
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SETUP_COMPLETED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
@@ -54,9 +56,14 @@ import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
+import com.llsl.viper4android.ui.screens.setup.AppSetupState
+import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
+import com.llsl.viper4android.ui.screens.setup.isModifyAudioRoutingGranted
+import com.llsl.viper4android.ui.screens.setup.isNotificationPermissionGranted
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.ReleaseInfo
+import com.llsl.viper4android.utils.RootShell
 import com.llsl.viper4android.utils.UpdateChecker
 import com.llsl.viper4android.utils.UpdateResult
 import com.llsl.viper4android.viper.ParamValue
@@ -67,6 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -83,6 +91,7 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
+@Immutable
 data class DriverStatus(
     val installed: Boolean = false,
     val versionCode: Int = -1,
@@ -105,6 +114,21 @@ data class InstalledAppInfo(
     val packageName: String,
     val label: String,
     val isSystemApp: Boolean,
+)
+
+private data class SetupSystemSnapshot(
+    val driverStatus: DriverStatus,
+    val aidlModeEnabled: Boolean,
+    val isSystemPrivileged: Boolean,
+    val rootAvailable: Boolean?,
+    val checkingRoot: Boolean,
+)
+
+private data class SetupPrefSnapshot(
+    val globalModeEnabled: Boolean,
+    val autoStartEnabled: Boolean,
+    val themeMode: ViperThemeMode,
+    val blurEnabled: Boolean,
 )
 
 @Suppress("StaticFieldLeak")
@@ -193,6 +217,69 @@ class MainViewModel
         val blurEnabled: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
+        val setupCompleted: StateFlow<Boolean?>
+            field: MutableStateFlow<Boolean?> = MutableStateFlow(null)
+
+        private val isSystemPrivileged = MutableStateFlow(isModifyAudioRoutingGranted(application))
+        private val rootAvailable = MutableStateFlow<Boolean?>(null)
+        private val checkingRoot = MutableStateFlow(false)
+        private val notificationsGranted = MutableStateFlow(isNotificationPermissionGranted(application))
+        private val ignoringBatteryOptimizations = MutableStateFlow(isIgnoringBatteryOptimizations(application))
+
+        private val setupSystemState =
+            combine(
+                driverStatus,
+                aidlModeEnabled,
+                isSystemPrivileged,
+                rootAvailable,
+                checkingRoot,
+            ) { driver, aidl, privileged, root, probing ->
+                SetupSystemSnapshot(
+                    driverStatus = driver,
+                    aidlModeEnabled = aidl,
+                    isSystemPrivileged = privileged,
+                    rootAvailable = root,
+                    checkingRoot = probing,
+                )
+            }
+
+        private val setupPrefState =
+            combine(
+                globalModeEnabled,
+                autoStartEnabled,
+                themeMode,
+                blurEnabled,
+            ) { global, autoStart, theme, blur ->
+                SetupPrefSnapshot(
+                    globalModeEnabled = global,
+                    autoStartEnabled = autoStart,
+                    themeMode = theme,
+                    blurEnabled = blur,
+                )
+            }
+
+        val appSetupState: StateFlow<AppSetupState> =
+            combine(
+                setupSystemState,
+                setupPrefState,
+                notificationsGranted,
+                ignoringBatteryOptimizations,
+            ) { system, prefs, notifications, battery ->
+                AppSetupState(
+                    driverStatus = system.driverStatus,
+                    aidlModeEnabled = system.aidlModeEnabled,
+                    globalModeEnabled = prefs.globalModeEnabled,
+                    isSystemPrivileged = system.isSystemPrivileged,
+                    rootAvailable = system.rootAvailable,
+                    checkingRoot = system.checkingRoot,
+                    notificationsGranted = notifications,
+                    ignoringBatteryOptimizations = battery,
+                    autoStartEnabled = prefs.autoStartEnabled,
+                    themeMode = prefs.themeMode,
+                    blurEnabled = prefs.blurEnabled,
+                )
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSetupState())
+
         private var viperService: ViperService? = null
         private var serviceBound = false
         private val audioOutputDetector = AudioOutputDetector(application)
@@ -202,6 +289,8 @@ class MainViewModel
         private var updateCheckGeneration = 0L
         private var launchUpdateChecked = false
         private var updateDownloadJob: Job? = null
+        private var rootProbeJob: Job? = null
+        private var rootProbeGeneration = 0L
 
         private val serviceConnection =
             object : ServiceConnection {
@@ -228,6 +317,7 @@ class MainViewModel
             val initialDevice = audioOutputDetector.activeDevice.value
             viewModelScope.launch {
                 loadSettingsPreferences()
+                refreshSetupEnvironment()
                 triggerLaunchUpdateCheckIfEnabled()
                 uiState.update { loadEffectStateFromPrefs(repository, it) }
                 val dbName = repository.getDeviceSettings(initialDevice)?.deviceName ?: initialDevice.name
@@ -424,6 +514,7 @@ class MainViewModel
             themeMode.value =
                 ViperThemeMode.fromKey(repository.getStringPreference(PREF_THEME_MODE, ViperThemeMode.MonetSystem.key).first())
             blurEnabled.value = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
+            setupCompleted.value = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -1691,6 +1782,34 @@ class MainViewModel
         fun toggleBlurEnabled(enabled: Boolean) {
             blurEnabled.value = enabled
             viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
+        }
+
+        fun completeSetup() {
+            setupCompleted.value = true
+            viewModelScope.launch { repository.setBooleanPreference(PREF_SETUP_COMPLETED, true) }
+        }
+
+        fun refreshSetupEnvironment() {
+            val app = getApplication<Application>()
+            queryDriverStatus()
+            isSystemPrivileged.value = isModifyAudioRoutingGranted(app)
+            notificationsGranted.value = isNotificationPermissionGranted(app)
+            ignoringBatteryOptimizations.value = isIgnoringBatteryOptimizations(app)
+            probeRootAccess()
+        }
+
+        private fun probeRootAccess() {
+            val generation = ++rootProbeGeneration
+            rootProbeJob?.cancel()
+            checkingRoot.value = true
+            rootProbeJob =
+                viewModelScope.launch {
+                    val available = withContext(Dispatchers.IO) { RootShell.isRootAvailable() }
+                    if (generation == rootProbeGeneration) {
+                        rootAvailable.value = available
+                        checkingRoot.value = false
+                    }
+                }
         }
 
         fun setAppExcluded(
