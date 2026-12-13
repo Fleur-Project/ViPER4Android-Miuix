@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.llsl.viper4android.ui.screens.main.DriverStatus
@@ -22,7 +23,7 @@ class SetupScreenUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun firstRunDisplaysSkipFinishAndSwitchesProcessingMode() {
+    fun firstRunWalksThroughHyperOsWizardStepsAndSkipsOrCompletes() {
         var skipped = false
         var finished = false
         var lastGlobalMode = false
@@ -62,15 +63,39 @@ class SetupScreenUiTest {
             }
         }
 
+        // Welcome step
+        composeRule.onNodeWithText("ViPER4Android").assertExists()
+        composeRule.onNodeWithText("Skip").performClick()
+        assertTrue(skipped)
+
+        // Advance to Appearance
+        composeRule.onNodeWithText("Get started").performClick()
+        composeRule.onNodeWithText("Personalize look").assertExists()
+
+        // Advance to Driver
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("Audio driver").assertExists()
         composeRule.onNodeWithText("Installed").assertExists()
         composeRule.onNodeWithText("AIDL").assertExists()
+
+        // Advance to Processing Mode and verify dependent Per-app filter hint
+        composeRule.onNodeWithText("Next").performClick()
         composeRule.onNodeWithText("Global only").assertExists()
         composeRule.onNodeWithText("Global mode").performClick()
         assertTrue(lastGlobalMode)
+        composeRule.onNodeWithText("Only applies in Per-app mode").assertExists()
 
-        composeRule.onNodeWithText("Skip").performClick()
-        assertTrue(skipped)
-        composeRule.onNodeWithText("Finish").performClick()
+        // Step backward with Previous then advance to System & Ready
+        composeRule.onNodeWithText("Previous").performClick()
+        composeRule.onNodeWithText("Audio driver").assertExists()
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("System & updates").assertExists()
+        composeRule.onNodeWithText("Auto-check for updates").assertExists()
+
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("You're all set").assertExists()
+        composeRule.onNodeWithText("Start using ViPER").performClick()
         assertTrue(finished)
     }
 
@@ -91,6 +116,7 @@ class SetupScreenUiTest {
                             ignoringBatteryOptimizations = true,
                         ),
                     isFirstRun = false,
+                    initialStepIndex = 1,
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},
@@ -108,8 +134,12 @@ class SetupScreenUiTest {
 
         composeRule.onNodeWithText("Missing").assertExists()
         composeRule.onNodeWithText("Get ViPERFX driver module").assertExists()
-        composeRule.onNodeWithText("Recheck").performClick()
+        composeRule.onNodeWithContentDescription("Recheck").performClick()
         assertTrue(rechecked)
+
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("Next").performClick()
+        composeRule.onNodeWithText("Next").performClick()
         composeRule.onNodeWithText("Done").performClick()
         assertTrue(doneClicked)
     }
@@ -125,6 +155,7 @@ class SetupScreenUiTest {
                             globalModeEnabled = true,
                         ),
                     isFirstRun = true,
+                    initialStepIndex = 2,
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},
@@ -178,6 +209,7 @@ class SetupScreenUiTest {
                         ),
                     driverDownloadState = DriverDownloadState(release = release),
                     isFirstRun = false,
+                    initialStepIndex = 1,
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},

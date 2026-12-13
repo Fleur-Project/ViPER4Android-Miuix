@@ -112,6 +112,7 @@ class ViperNavigationUiTest {
                                     driverStatus = DriverStatus(installed = true, probed = true),
                                 ),
                             isFirstRun = false,
+                            initialStepIndex = 4,
                             onGlobalModeChanged = {},
                             onAutoStartChanged = {},
                             onThemeModeChanged = {},
