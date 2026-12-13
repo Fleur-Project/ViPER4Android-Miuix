@@ -52,6 +52,17 @@ enum class CloudResourceKind(
     KERNEL("Kernel"),
 }
 
+enum class CloudPresetDeviceFilter {
+    ALL,
+    SPEAKER,
+    HEADSET,
+    BLUETOOTH,
+    USB,
+}
+
+private val PRESET_DEVICE_SUFFIX_REGEX =
+    Regex("-(speaker|headset|bluetooth|usb)(?:-legacy)?$", RegexOption.IGNORE_CASE)
+
 @Immutable
 data class CloudRepoItem(
     val path: String,
@@ -60,7 +71,32 @@ data class CloudRepoItem(
     val kind: CloudResourceKind,
     val sizeBytes: Long,
     val sha: String,
-)
+) {
+    val deviceFilter: CloudPresetDeviceFilter
+        get() {
+            if (kind != CloudResourceKind.PRESET) return CloudPresetDeviceFilter.ALL
+            val route =
+                PRESET_DEVICE_SUFFIX_REGEX
+                    .find(displayName)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.lowercase()
+            return when (route) {
+                "speaker" -> CloudPresetDeviceFilter.SPEAKER
+                "headset" -> CloudPresetDeviceFilter.HEADSET
+                "bluetooth" -> CloudPresetDeviceFilter.BLUETOOTH
+                "usb" -> CloudPresetDeviceFilter.USB
+                else -> CloudPresetDeviceFilter.ALL
+            }
+        }
+}
+
+fun List<CloudRepoItem>.filterByPresetDevice(filter: CloudPresetDeviceFilter): List<CloudRepoItem> =
+    if (filter == CloudPresetDeviceFilter.ALL) {
+        this
+    } else {
+        filter { it.deviceFilter == filter }
+    }
 
 @Immutable
 data class CloudPresetManifestEntry(
