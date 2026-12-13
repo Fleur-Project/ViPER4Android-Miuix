@@ -3,6 +3,8 @@ package com.llsl.viper4android.ui.components
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,10 +43,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.EqPreset
@@ -58,10 +66,62 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val DB_MIN = -12f
 private const val DB_MAX = 12f
 private val DB_GRID_LINES = listOf(-12f, -6f, 0f, 6f, 12f)
+
+internal data class EqPlotBounds(
+    val left: Float,
+    val right: Float,
+    val top: Float,
+    val bottom: Float,
+    val stepX: Float,
+) {
+    val width: Float get() = (right - left).coerceAtLeast(1f)
+    val height: Float get() = (bottom - top).coerceAtLeast(1f)
+}
+
+internal fun computeEqPlotBounds(
+    totalWidth: Float,
+    totalHeight: Float,
+    paddingLeft: Float,
+    paddingRight: Float,
+    paddingTop: Float,
+    paddingBottom: Float,
+    bandCount: Int,
+): EqPlotBounds {
+    val right = (totalWidth - paddingRight).coerceAtLeast(paddingLeft + 1f)
+    val bottom = (totalHeight - paddingBottom).coerceAtLeast(paddingTop + 1f)
+    val graphWidth = (right - paddingLeft).coerceAtLeast(1f)
+    val stepX = if (bandCount > 1) graphWidth / (bandCount - 1) else graphWidth
+    return EqPlotBounds(
+        left = paddingLeft,
+        right = right,
+        top = paddingTop,
+        bottom = bottom,
+        stepX = stepX,
+    )
+}
+
+internal fun eqBandIndexAtX(
+    x: Float,
+    bounds: EqPlotBounds,
+    bandCount: Int,
+): Int {
+    if (bandCount <= 1) return 0
+    return ((x - bounds.left) / bounds.stepX).roundToInt().coerceIn(0, bandCount - 1)
+}
+
+internal fun eqDbAtY(
+    y: Float,
+    bounds: EqPlotBounds,
+): Float {
+    val fraction = ((y - bounds.top) / bounds.height).coerceIn(0f, 1f)
+    val rawDb = DB_MAX - fraction * (DB_MAX - DB_MIN)
+    return ((rawDb * 10f).roundToInt() / 10f).coerceIn(DB_MIN, DB_MAX)
+}
 
 @Composable
 fun EqCurveGraph(
@@ -70,6 +130,7 @@ fun EqCurveGraph(
     modifier: Modifier = Modifier,
     bandCount: Int = 10,
     clickable: Boolean = true,
+    onBandChange: ((Int, Float) -> Unit)? = null,
 ) {
     EqCurveGraph(
         bandsProvider = { bands },
@@ -77,6 +138,7 @@ fun EqCurveGraph(
         modifier = modifier,
         bandCount = bandCount,
         clickable = clickable,
+        onBandChange = onBandChange,
     )
 }
 
@@ -87,6 +149,7 @@ fun EqCurveGraph(
     modifier: Modifier = Modifier,
     bandCount: Int = 10,
     clickable: Boolean = true,
+    onBandChange: ((Int, Float) -> Unit)? = null,
 ) {
     val freqLabels = BuiltinPresets.eqGraphLabelsForCount(bandCount)
     val primary = MiuixTheme.colorScheme.primary
@@ -95,6 +158,8 @@ fun EqCurveGraph(
     val dividerColor = MiuixTheme.colorScheme.dividerLine
     val outlineColor = MiuixTheme.colorScheme.outline
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    var activeBandIndex by remember { mutableIntStateOf(-1) }
 
     val gridPaint =
         remember(dividerColor) {
@@ -129,6 +194,16 @@ fun EqCurveGraph(
         }
 
     val editEqDesc = stringResource(R.string.section_equalizer)
+    val interactiveHintDesc = stringResource(R.string.eq_graph_gesture_hint)
+    val paddingLeftPx =
+        remember(density, dbLabelPaint) {
+            with(density) {
+                max(UiDimens.ChipHeight.toPx(), dbLabelPaint.measureText("-12") + UiDimens.Large.toPx())
+            }
+        }
+    val paddingRightPx = remember(density) { with(density) { UiDimens.Standard.toPx() } }
+    val paddingTopPx = remember(density) { with(density) { UiDimens.IconLarge.toPx() } }
+    val paddingBottomPx = remember(density) { with(density) { UiDimens.ChipHeight.toPx() } }
 
     Box(
         modifier =
@@ -145,6 +220,59 @@ fun EqCurveGraph(
                             onClickLabel = editEqDesc,
                             onClick = onClick,
                         )
+                    } else if (onBandChange != null) {
+                        Modifier
+                            .semantics { contentDescription = interactiveHintDesc }
+                            .pointerInput(bandCount, onBandChange, paddingLeftPx) {
+                                val bounds =
+                                    computeEqPlotBounds(
+                                        totalWidth = size.width.toFloat(),
+                                        totalHeight = size.height.toFloat(),
+                                        paddingLeft = paddingLeftPx,
+                                        paddingRight = paddingRightPx,
+                                        paddingTop = paddingTopPx,
+                                        paddingBottom = paddingBottomPx,
+                                        bandCount = bandCount,
+                                    )
+                                detectTapGestures(
+                                    onDoubleTap = { offset ->
+                                        val idx = eqBandIndexAtX(offset.x, bounds, bandCount)
+                                        onBandChange(idx, 0f)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                )
+                            }.pointerInput(bandCount, onBandChange, paddingLeftPx) {
+                                val bounds =
+                                    computeEqPlotBounds(
+                                        totalWidth = size.width.toFloat(),
+                                        totalHeight = size.height.toFloat(),
+                                        paddingLeft = paddingLeftPx,
+                                        paddingRight = paddingRightPx,
+                                        paddingTop = paddingTopPx,
+                                        paddingBottom = paddingBottomPx,
+                                        bandCount = bandCount,
+                                    )
+
+                                fun applyDragAt(offset: Offset) {
+                                    val idx = eqBandIndexAtX(offset.x, bounds, bandCount)
+                                    val db = eqDbAtY(offset.y, bounds)
+                                    if (activeBandIndex != idx) {
+                                        activeBandIndex = idx
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onBandChange(idx, db)
+                                }
+
+                                detectDragGestures(
+                                    onDragStart = { offset -> applyDragAt(offset) },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        applyDragAt(change.position)
+                                    },
+                                    onDragEnd = { activeBandIndex = -1 },
+                                    onDragCancel = { activeBandIndex = -1 },
+                                )
+                            }
                     } else {
                         Modifier
                     },
@@ -155,13 +283,21 @@ fun EqCurveGraph(
                 Modifier
                     .fillMaxSize()
                     .drawWithCache {
-                        val paddingLeft = max(UiDimens.ChipHeight.toPx(), dbLabelPaint.measureText("-12") + UiDimens.Large.toPx())
-                        val paddingRight = UiDimens.Standard.toPx()
-                        val paddingTop = UiDimens.IconLarge.toPx()
-                        val paddingBottom = UiDimens.ChipHeight.toPx()
-                        val graphWidth = size.width - paddingLeft - paddingRight
-                        val graphHeight = size.height - paddingTop - paddingBottom
-                        val stepX = if (bandCount > 1) graphWidth / (bandCount - 1) else graphWidth
+                        val bounds =
+                            computeEqPlotBounds(
+                                totalWidth = size.width,
+                                totalHeight = size.height,
+                                paddingLeft = paddingLeftPx,
+                                paddingRight = paddingRightPx,
+                                paddingTop = paddingTopPx,
+                                paddingBottom = paddingBottomPx,
+                                bandCount = bandCount,
+                            )
+                        val paddingLeft = bounds.left
+                        val paddingRight = size.width - bounds.right
+                        val paddingTop = bounds.top
+                        val graphHeight = bounds.height
+                        val stepX = bounds.stepX
                         val dbLabelOffsetX = paddingLeft - UiDimens.XSmall.toPx()
                         val dbLabelOffsetY = UiDimens.Mini.toPx()
                         val freqLabelY = size.height - UiDimens.Medium.toPx()
@@ -173,6 +309,7 @@ fun EqCurveGraph(
                             )
                         val curveStroke = Stroke(width = UiDimens.Tiny.toPx())
                         val dotRadius = (if (bandCount > 15) UiDimens.Mini else UiDimens.XSmall).toPx()
+                        val activeHaloRadius = dotRadius * 2.2f
                         val dbGridYs =
                             FloatArray(DB_GRID_LINES.size) { idx ->
                                 val db = DB_GRID_LINES[idx]
@@ -255,10 +392,19 @@ fun EqCurveGraph(
                             drawPath(path = fillPath, brush = fillBrush)
                             drawPath(path = curvePath, color = primary, style = curveStroke)
 
+                            val highlightedBand = activeBandIndex
                             for (i in points.indices) {
+                                val isHighlighted = i == highlightedBand
+                                if (isHighlighted) {
+                                    drawCircle(
+                                        color = primary.copy(alpha = 0.24f),
+                                        radius = activeHaloRadius,
+                                        center = points[i],
+                                    )
+                                }
                                 drawCircle(
                                     color = primary,
-                                    radius = dotRadius,
+                                    radius = if (isHighlighted) dotRadius * 1.4f else dotRadius,
                                     center = points[i],
                                 )
                             }
@@ -367,10 +513,18 @@ fun EqEditorContent(
                 bandsProvider = { localBands },
                 onClick = {},
                 clickable = false,
+                onBandChange = ::applyBandChange,
                 modifier = Modifier.height(UiDimens.EqEditGraphHeight),
                 bandCount = bandCount,
             )
 
+            Spacer(modifier = Modifier.height(UiDimens.XSmall))
+            Text(
+                text = stringResource(R.string.eq_graph_gesture_hint),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = UiDimens.XSmall),
+            )
             Spacer(modifier = Modifier.height(UiDimens.Large))
 
             Card(modifier = Modifier.fillMaxWidth()) {

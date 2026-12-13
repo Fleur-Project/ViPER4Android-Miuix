@@ -32,13 +32,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +97,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
+import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
@@ -500,7 +506,44 @@ fun ViperHomeScreen(
                             TAB_HOME,
                             TAB_TUNE,
                             -> {
+                                val haptic = LocalHapticFeedback.current
+                                val bypassStateDesc =
+                                    stringResource(
+                                        if (effectState.masterEnable) R.string.status_active else R.string.status_inactive,
+                                    )
                                 Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                                    ViperTopBarIconButton(
+                                        symbol = MiuixIcons.Symbol.Power,
+                                        contentDescription = stringResource(R.string.action_ab_bypass),
+                                        tint =
+                                            if (effectState.masterEnable) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                            },
+                                        semanticRole = Role.Switch,
+                                        modifier =
+                                            Modifier.semantics {
+                                                toggleableState =
+                                                    if (effectState.masterEnable) {
+                                                        ToggleableState.On
+                                                    } else {
+                                                        ToggleableState.Off
+                                                    }
+                                                stateDescription = bypassStateDesc
+                                            },
+                                        onClick = {
+                                            val next = !effectState.masterEnable
+                                            haptic.performHapticFeedback(
+                                                if (next) {
+                                                    HapticFeedbackType.ToggleOn
+                                                } else {
+                                                    HapticFeedbackType.ToggleOff
+                                                },
+                                            )
+                                            viewModel.setMasterEnabled(next)
+                                        },
+                                    )
                                     ViperTopBarIconButton(
                                         symbol = MiuixIcons.Symbol.Info,
                                         contentDescription = stringResource(R.string.menu_driver_status),

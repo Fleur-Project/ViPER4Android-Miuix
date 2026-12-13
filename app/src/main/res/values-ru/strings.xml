@@ -515,4 +515,8 @@
     <string name="about_releases">Releases</string>
     <string name="about_license">License</string>
     <string name="about_license_value">GPL-3.0</string>
+    <string name="action_ab_bypass">Toggle DSP bypass</string>
+    <string name="action_decrease_value">Decrease value</string>
+    <string name="action_increase_value">Increase value</string>
+    <string name="eq_graph_gesture_hint">Drag to shape curve · Double-tap band to reset</string>
 </resources>

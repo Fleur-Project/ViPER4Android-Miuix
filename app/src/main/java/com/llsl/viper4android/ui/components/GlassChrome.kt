@@ -300,7 +300,10 @@ fun ViperTopBarIconButton(
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
     enabled: Boolean = true,
+    tint: Color? = null,
+    semanticRole: Role = Role.Button,
 ) {
+    val activeTint = tint ?: MiuixTheme.colorScheme.onSurface
     val iconContent: @Composable () -> Unit = {
         Symbol(
             symbol = symbol,
@@ -308,9 +311,9 @@ fun ViperTopBarIconButton(
             weight = SymbolWeights.Medium,
             tint =
                 if (enabled) {
-                    MiuixTheme.colorScheme.onSurface
+                    activeTint
                 } else {
-                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    activeTint.copy(alpha = 0.38f)
                 },
             modifier = iconModifier.size(UiDimens.IconLarge),
         )
@@ -319,7 +322,7 @@ fun ViperTopBarIconButton(
         GlassIconButton(
             onClick = onClick,
             inheritTopBarMaterial = true,
-            modifier = modifier.semantics { role = Role.Button },
+            modifier = modifier.semantics { role = semanticRole },
             content = iconContent,
         )
     } else {
@@ -331,7 +334,7 @@ fun ViperTopBarIconButton(
             cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
             modifier =
                 modifier.semantics {
-                    role = Role.Button
+                    role = semanticRole
                     disabled()
                 },
             content = iconContent,

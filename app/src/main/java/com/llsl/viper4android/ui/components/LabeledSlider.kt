@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -31,14 +32,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.llsl.viper4android.R
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Remove1
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 data class SliderEdit(
@@ -176,6 +184,15 @@ fun NumberInputDialog(
     val parsed = text.trim().replace(',', '.').toDoubleOrNull()
     val isValidNumber = parsed != null && parsed.isFinite()
     val isInRange = isValidNumber && parsed in min..max
+    val stepSize = remember(edit.decimals) { 10.0.pow(-edit.decimals.coerceAtLeast(0)) }
+    val stepBaseValue = if (isValidNumber) parsed else edit.displayValue.coerceIn(min, max)
+    val canDecrement = stepBaseValue > min + stepSize * 1e-4
+    val canIncrement = stepBaseValue < max - stepSize * 1e-4
+
+    fun stepBy(delta: Double) {
+        val next = (stepBaseValue + delta).coerceIn(min, max)
+        state.setTextAndPlaceCursorAtEnd(fmt(next))
+    }
 
     val rangeHint =
         if (edit.unit.isNotEmpty()) {
@@ -210,22 +227,70 @@ fun NumberInputDialog(
         onDismissFinished = onDismissFinished,
     ) {
         Column {
-            GlassTextField(
-                state = state,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                label = edit.unit,
-                useLabelAsPlaceholder = edit.unit.isNotEmpty(),
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Done,
-                    ),
-                onKeyboardAction = { submitValue() },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
+            ) {
+                IconButton(
+                    onClick = { stepBy(-stepSize) },
+                    enabled = canDecrement,
+                    minWidth = UiDimens.MinTouchTarget,
+                    minHeight = UiDimens.MinTouchTarget,
+                    cornerRadius = UiDimens.Large,
+                    backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Remove1,
+                        contentDescription = stringResource(R.string.action_decrease_value),
+                        weight = SymbolWeights.Medium,
+                        tint =
+                            if (canDecrement) {
+                                MiuixTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
+                            },
+                        modifier = Modifier.size(UiDimens.IconMedium),
+                    )
+                }
+                GlassTextField(
+                    state = state,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    label = edit.unit,
+                    useLabelAsPlaceholder = edit.unit.isNotEmpty(),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done,
+                        ),
+                    onKeyboardAction = { submitValue() },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester),
+                )
+                IconButton(
+                    onClick = { stepBy(stepSize) },
+                    enabled = canIncrement,
+                    minWidth = UiDimens.MinTouchTarget,
+                    minHeight = UiDimens.MinTouchTarget,
+                    cornerRadius = UiDimens.Large,
+                    backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.Add,
+                        contentDescription = stringResource(R.string.action_increase_value),
+                        weight = SymbolWeights.Medium,
+                        tint =
+                            if (canIncrement) {
+                                MiuixTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
+                            },
+                        modifier = Modifier.size(UiDimens.IconMedium),
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(UiDimens.Medium))
             Text(
                 text = statusHint,
