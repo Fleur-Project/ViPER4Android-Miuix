@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.main
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +71,7 @@ import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -179,6 +181,15 @@ fun ViperHomeScreen(
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+    val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
+    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
+    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
+    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
+    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
+    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
     var mountDriverStatusDialog by remember { mutableStateOf(false) }
@@ -685,11 +696,12 @@ fun ViperHomeScreen(
                         }
 
                         TAB_DEVICES -> {
-                            DevicesPage(
-                                viewModel = viewModel,
-                                listState = pageListState,
+                            DevicesTabContent(
+                                devices = deviceSettings,
+                                activeDeviceId = activeDeviceId,
                                 contentPadding = listContentPadding,
-                                onOpenDeviceDetail = onOpenDeviceDetail,
+                                onSelectDevice = onOpenDeviceDetail,
+                                listState = pageListState,
                                 modifier = pageScrollModifier,
                             )
                         }
@@ -716,10 +728,23 @@ fun ViperHomeScreen(
 
                         TAB_SETTINGS -> {
                             SettingsPage(
-                                viewModel = viewModel,
+                                autoStart = autoStart,
+                                globalMode = globalMode,
+                                themeMode = themeMode,
+                                blurEnabled = blurEnabled,
+                                appFilterMode = appFilterMode,
+                                excludedAppsCount = excludedApps.size,
+                                includedAppsCount = includedApps.size,
                                 appVersionName = appVersionName,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
+                                onAutoStartChanged = viewModel::toggleAutoStart,
+                                onGlobalModeChanged = viewModel::toggleGlobalMode,
+                                onThemeModeChanged = viewModel::setThemeMode,
+                                onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+                                onImportPresets = viewModel::importPresetFiles,
+                                onImportKernels = viewModel::importKernels,
+                                onImportVdcs = viewModel::importVdcs,
                                 onOpenAppFilter = onOpenAppFilter,
                                 onOpenAbout = onOpenAbout,
                                 modifier = pageScrollModifier,
@@ -733,44 +758,30 @@ fun ViperHomeScreen(
 }
 
 @Composable
-private fun DevicesPage(
-    viewModel: MainViewModel,
-    listState: LazyListState,
-    contentPadding: PaddingValues,
-    onOpenDeviceDetail: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val devices by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
-    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
-    DevicesTabContent(
-        devices = devices,
-        activeDeviceId = activeDeviceId,
-        contentPadding = contentPadding,
-        onSelectDevice = onOpenDeviceDetail,
-        listState = listState,
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun SettingsPage(
-    viewModel: MainViewModel,
+    autoStart: Boolean,
+    globalMode: Boolean,
+    themeMode: ViperThemeMode,
+    blurEnabled: Boolean,
+    appFilterMode: String,
+    excludedAppsCount: Int,
+    includedAppsCount: Int,
     appVersionName: String,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onAutoStartChanged: (Boolean) -> Unit,
+    onGlobalModeChanged: (Boolean) -> Unit,
+    onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onBlurEnabledChanged: (Boolean) -> Unit,
+    onImportPresets: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
+    onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
+    onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onOpenAppFilter: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalViperSnackbarHostState.current
-    val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
-    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
-    val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
-    val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
-    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
 
     val importSuccessStr = stringResource(R.string.import_success)
     val importFailedStr = stringResource(R.string.import_failed)
@@ -783,7 +794,7 @@ private fun SettingsPage(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                viewModel.importPresetFiles(uris, notificationTitle = importPresetStr, successStr = importSuccessStr) { success ->
+                onImportPresets(uris, importPresetStr, importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
                     coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
@@ -795,7 +806,7 @@ private fun SettingsPage(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                viewModel.importKernels(uris, notificationTitle = importKernelStr, successStr = importSuccessStr) { success ->
+                onImportKernels(uris, importKernelStr, importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
                     coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
@@ -807,7 +818,7 @@ private fun SettingsPage(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                viewModel.importVdcs(uris, notificationTitle = importVdcStr, successStr = importSuccessStr) { success ->
+                onImportVdcs(uris, importVdcStr, importSuccessStr) { success ->
                     val msg = if (success) importSuccessStr else importFailedStr
                     coroutineScope.showViperSnackbar(snackbarHostState, msg)
                 }
@@ -820,14 +831,14 @@ private fun SettingsPage(
         themeMode = themeMode,
         blurEnabled = blurEnabled,
         appFilterMode = appFilterMode,
-        excludedAppsCount = excludedApps.size,
-        includedAppsCount = includedApps.size,
+        excludedAppsCount = excludedAppsCount,
+        includedAppsCount = includedAppsCount,
         appVersionName = appVersionName,
         contentPadding = contentPadding,
-        onAutoStartChanged = viewModel::toggleAutoStart,
-        onGlobalModeChanged = viewModel::toggleGlobalMode,
-        onThemeModeChanged = viewModel::setThemeMode,
-        onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onAutoStartChanged = onAutoStartChanged,
+        onGlobalModeChanged = onGlobalModeChanged,
+        onThemeModeChanged = onThemeModeChanged,
+        onBlurEnabledChanged = onBlurEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
         onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
         onImportKernel = {

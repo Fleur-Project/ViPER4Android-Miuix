@@ -10,13 +10,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.llsl.viper4android.data.model.Preset
-import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 /**
- * Deterministic component previews using explicit Light/Dark [ThemeController].
+ * Deterministic component previews using explicit Light/Dark [ThemeController] and a [Scaffold] popup host.
  * Android Studio previews do not validate RuntimeShader blur, system back, or IME.
  */
 @Composable
@@ -29,11 +29,12 @@ private fun PreviewMiuixSurface(
             ThemeController(if (darkTheme) ColorSchemeMode.Dark else ColorSchemeMode.Light)
         }
     MiuixTheme(controller = controller) {
-        Surface(color = MiuixTheme.colorScheme.surface) {
+        Scaffold(containerColor = MiuixTheme.colorScheme.surface) { innerPadding ->
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .padding(innerPadding)
                         .padding(UiDimens.Standard),
                 verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
             ) {
