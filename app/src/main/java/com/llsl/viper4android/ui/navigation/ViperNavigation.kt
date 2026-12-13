@@ -3,8 +3,12 @@ package com.llsl.viper4android.ui.navigation
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -21,6 +25,7 @@ import com.llsl.viper4android.ui.screens.main.rememberHomePagerCoordinator
 import com.llsl.viper4android.ui.screens.preset.CloudPresetsScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
+import com.llsl.viper4android.ui.screens.setup.SetupScreen
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -62,6 +67,11 @@ sealed interface ViperRoute : NavKey {
     data class EqEditor(
         val bandCount: Int,
     ) : ViperRoute
+
+    @Serializable
+    data class Setup(
+        val isFirstRun: Boolean = false,
+    ) : ViperRoute
 }
 
 @Composable
@@ -95,6 +105,16 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         }
     }
 
+    val setupCompleted by viewModel.setupCompleted.collectAsStateWithLifecycle()
+    var launchedInitialSetup by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(setupCompleted) {
+        if (setupCompleted == false && !launchedInitialSetup) {
+            launchedInitialSetup = true
+            pushRoute(ViperRoute.Setup(isFirstRun = true))
+        }
+    }
+
     val isMultiWindow = LocalActivity.current?.isInMultiWindowMode == true
     val navCornerRadius = if (isMultiWindow) 0.dp else rememberNavSystemCornerRadius()
     val backdropColor = MiuixTheme.colorScheme.surface
@@ -124,6 +144,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
                 onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
+                onOpenSetup = { pushRoute(ViperRoute.Setup(isFirstRun = false)) },
             )
         }
 
@@ -253,6 +274,28 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onReset = viewModel::resetEqBands,
                 onBack = ::popRoute,
                 bandCount = route.bandCount,
+            )
+        }
+
+        entry<ViperRoute.Setup>(swipeDismiss = NavSwipeDirection.None) { route ->
+            val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
+            SetupScreen(
+                state = setupState,
+                isFirstRun = route.isFirstRun,
+                onGlobalModeChanged = viewModel::toggleGlobalMode,
+                onAutoStartChanged = viewModel::toggleAutoStart,
+                onThemeModeChanged = viewModel::setThemeMode,
+                onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+                onRecheck = viewModel::refreshSetupEnvironment,
+                onSkip = {
+                    viewModel.completeSetup()
+                    popRoute()
+                },
+                onFinish = {
+                    viewModel.completeSetup()
+                    popRoute()
+                },
+                onBack = ::popRoute,
             )
         }
     }

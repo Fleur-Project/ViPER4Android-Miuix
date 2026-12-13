@@ -167,6 +167,7 @@ fun SettingsTabContent(
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
     onOpenAppFilter: () -> Unit,
+    onOpenSetup: () -> Unit,
     onImportPreset: () -> Unit,
     onImportKernel: () -> Unit,
     onImportVdc: () -> Unit,
@@ -175,15 +176,7 @@ fun SettingsTabContent(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val themeModes = ViperThemeMode.entries
-    val themeModeLabels =
-        listOf(
-            stringResource(R.string.theme_mode_monet_system),
-            stringResource(R.string.theme_mode_monet_light),
-            stringResource(R.string.theme_mode_monet_dark),
-            stringResource(R.string.theme_mode_system),
-            stringResource(R.string.theme_mode_light),
-            stringResource(R.string.theme_mode_dark),
-        )
+    val themeModeLabels = themeModes.map { stringResource(it.labelRes) }
     val shaderSupported = remember { isRuntimeShaderSupported() }
     val backdrop = LocalViperBackdrop.current
 
@@ -224,6 +217,12 @@ fun SettingsTabContent(
                         },
                     enabled = !globalModeEnabled,
                     onClick = onOpenAppFilter,
+                )
+                RowDivider()
+                NavRow(
+                    label = stringResource(R.string.setup_title),
+                    subtitle = stringResource(R.string.setup_settings_desc),
+                    onClick = onOpenSetup,
                 )
             }
         }

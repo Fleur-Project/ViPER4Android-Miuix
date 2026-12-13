@@ -130,6 +130,7 @@ fun ViperHomeScreen(
     onOpenAbout: () -> Unit,
     onOpenDebugLog: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
+    onOpenSetup: () -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         viewModel.saveSettingsOnBackground()
@@ -190,6 +191,7 @@ fun ViperHomeScreen(
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+    val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
 
     var showDriverStatusDialog by remember { mutableStateOf(false) }
     var mountDriverStatusDialog by remember { mutableStateOf(false) }
@@ -658,6 +660,12 @@ fun ViperHomeScreen(
 
                     when (page) {
                         TAB_HOME -> {
+                            val setupBannerRes =
+                                when {
+                                    !setupState.driverStatus.installed -> R.string.setup_banner_driver_missing
+                                    setupState.hasMissingPrerequisite -> R.string.setup_banner_mode_blocked
+                                    else -> null
+                                }
                             HomePage(
                                 state = effectState,
                                 driverStatus = driverStatus,
@@ -676,6 +684,8 @@ fun ViperHomeScreen(
                                 },
                                 onSaveCurrent = { showSavePresetInput = true },
                                 onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
+                                setupBannerRes = setupBannerRes,
+                                onOpenSetup = onOpenSetup,
                                 modifier = pageScrollModifier,
                             )
                         }
@@ -746,6 +756,7 @@ fun ViperHomeScreen(
                                 onImportKernels = viewModel::importKernels,
                                 onImportVdcs = viewModel::importVdcs,
                                 onOpenAppFilter = onOpenAppFilter,
+                                onOpenSetup = onOpenSetup,
                                 onOpenAbout = onOpenAbout,
                                 modifier = pageScrollModifier,
                             )
@@ -777,6 +788,7 @@ private fun SettingsPage(
     onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onOpenAppFilter: () -> Unit,
+    onOpenSetup: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -840,6 +852,7 @@ private fun SettingsPage(
         onThemeModeChanged = onThemeModeChanged,
         onBlurEnabledChanged = onBlurEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
+        onOpenSetup = onOpenSetup,
         onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
         onImportKernel = {
             importKernelLauncher.launch(

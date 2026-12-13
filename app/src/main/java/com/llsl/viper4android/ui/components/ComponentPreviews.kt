@@ -10,6 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.ui.screens.main.DriverStatus
+import com.llsl.viper4android.ui.screens.setup.AppSetupState
+import com.llsl.viper4android.ui.screens.setup.SetupScreenContent
+import com.llsl.viper4android.ui.theme.ViperThemeMode
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -116,5 +120,69 @@ private fun CoreComponentsDarkPreview() {
 private fun CoreComponentsLargeFontPreview() {
     PreviewMiuixSurface(darkTheme = false) {
         CoreControlsPreviewContent()
+    }
+}
+
+@Preview(name = "App Setup Light", showBackground = true)
+@Composable
+private fun AppSetupLightPreview() {
+    val controller = remember { ThemeController(ColorSchemeMode.Light) }
+    MiuixTheme(controller = controller) {
+        SetupScreenContent(
+            state =
+                AppSetupState(
+                    driverStatus = DriverStatus(installed = true, versionName = "v2.5.0.4", architecture = "arm64"),
+                    aidlModeEnabled = true,
+                    globalModeEnabled = false,
+                    rootAvailable = true,
+                    notificationsGranted = false,
+                    ignoringBatteryOptimizations = false,
+                    themeMode = ViperThemeMode.Light,
+                ),
+            isFirstRun = true,
+            onGlobalModeChanged = {},
+            onAutoStartChanged = {},
+            onThemeModeChanged = {},
+            onBlurEnabledChanged = {},
+            onRequestNotifications = {},
+            onOpenBatterySettings = {},
+            onOpenDriverModule = {},
+            onRecheck = {},
+            onSkip = {},
+            onFinish = {},
+            onBack = {},
+        )
+    }
+}
+
+@Preview(name = "App Setup Dark", showBackground = true)
+@Composable
+private fun AppSetupDarkPreview() {
+    val controller = remember { ThemeController(ColorSchemeMode.Dark) }
+    MiuixTheme(controller = controller) {
+        SetupScreenContent(
+            state =
+                AppSetupState(
+                    driverStatus = DriverStatus(installed = false),
+                    aidlModeEnabled = false,
+                    globalModeEnabled = true,
+                    rootAvailable = false,
+                    notificationsGranted = true,
+                    ignoringBatteryOptimizations = true,
+                    themeMode = ViperThemeMode.Dark,
+                ),
+            isFirstRun = false,
+            onGlobalModeChanged = {},
+            onAutoStartChanged = {},
+            onThemeModeChanged = {},
+            onBlurEnabledChanged = {},
+            onRequestNotifications = {},
+            onOpenBatterySettings = {},
+            onOpenDriverModule = {},
+            onRecheck = {},
+            onSkip = {},
+            onFinish = {},
+            onBack = {},
+        )
     }
 }

@@ -20,8 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
@@ -48,6 +51,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Speaker
@@ -76,6 +81,8 @@ fun HomePage(
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
+    setupBannerRes: Int? = null,
+    onOpenSetup: () -> Unit = {},
 ) {
     LazyColumn(
         state = listState,
@@ -83,6 +90,15 @@ fun HomePage(
         overscrollEffect = null,
         modifier = modifier,
     ) {
+        if (setupBannerRes != null) {
+            item(key = "setup_attention_banner", contentType = "setup_banner") {
+                SetupAttentionBanner(
+                    message = stringResource(setupBannerRes),
+                    onClick = onOpenSetup,
+                    modifier = Modifier.padding(bottom = UiDimens.Large),
+                )
+            }
+        }
         item(key = "master_hero", contentType = "hero") {
             MasterHero(
                 masterOn = state.masterEnable,
@@ -335,3 +351,52 @@ private fun TuneCategory.symbol(): VariableSymbol =
         TuneCategory.Output -> MiuixIcons.Symbol.Speaker
         TuneCategory.All -> MiuixIcons.Symbol.Tune
     }
+
+@Composable
+private fun SetupAttentionBanner(
+    message: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Card(
+        onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        insideMargin = PaddingValues(UiDimens.Standard),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Symbol(
+                symbol = MiuixIcons.Symbol.Info,
+                contentDescription = null,
+                weight = SymbolWeights.Medium,
+                tint = MiuixTheme.colorScheme.error,
+                modifier = Modifier.size(UiDimens.IconMedium),
+            )
+            Spacer(modifier = Modifier.width(UiDimens.Medium))
+            Text(
+                text = message,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(UiDimens.Medium))
+            Symbol(
+                symbol = MiuixIcons.Symbol.Next,
+                contentDescription = null,
+                weight = SymbolWeights.Light,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                modifier =
+                    Modifier
+                        .size(UiDimens.IconSmall)
+                        .graphicsLayer {
+                            if (isRtl) scaleX = -1f
+                        },
+            )
+        }
+    }
+}
