@@ -70,6 +70,7 @@ import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
@@ -146,6 +147,7 @@ fun ViperHomeScreen(
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -154,6 +156,7 @@ fun ViperHomeScreen(
             isTopRoute &&
                 !presetSearchExpanded &&
                 updateState.release == null &&
+                !driverDownloadState.dialogOpen &&
                 pagerCoordinator.selectedPage != TAB_HOME,
         onBackCompleted = { pagerCoordinator.select(TAB_HOME) },
     )
@@ -387,10 +390,17 @@ fun ViperHomeScreen(
                     )
                 }
 
+                val driverUpdateTag =
+                    driverDownloadState.release?.tagName?.takeIf {
+                        driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
+                    }
+
                 if (mountDriverStatusDialog) {
                     DriverStatusDialog(
                         driverStatus = driverStatus,
                         show = showDriverStatusDialog,
+                        driverUpdateTag = driverUpdateTag,
+                        onDownloadDriver = viewModel::openDriverDownloadDialog,
                         onDismiss = { showDriverStatusDialog = false },
                         onDismissFinished = {
                             if (!showDriverStatusDialog) mountDriverStatusDialog = false
@@ -438,7 +448,8 @@ fun ViperHomeScreen(
                         !presetSearchExpanded &&
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
-                        !showClearAllPresetsConfirm
+                        !showClearAllPresetsConfirm &&
+                        !driverDownloadState.dialogOpen
                 LaunchedEffect(updateOverlayActive, updateState.release) {
                     if (updateOverlayActive && updateState.release != null) {
                         showPresetsMoreMenu = false
@@ -451,6 +462,26 @@ fun ViperHomeScreen(
                     onCancelDownload = viewModel::cancelDownload,
                     onDismissUpdate = viewModel::dismissUpdate,
                     active = updateOverlayActive,
+                )
+
+                DriverDownloadDialogHost(
+                    state = driverDownloadState,
+                    driverStatus = driverStatus,
+                    currentAppVersion = appVersionName,
+                    active =
+                        isTopRoute &&
+                            !presetSearchExpanded &&
+                            !showDriverStatusDialog &&
+                            !showSavePresetInput &&
+                            !showClearAllPresetsConfirm &&
+                            updateState.release == null,
+                    onSelectAsset = viewModel::selectDriverAsset,
+                    onStartDownload = viewModel::startDriverDownload,
+                    onSaveToUri = viewModel::saveDownloadedDriverToUri,
+                    onOpenWithManager = viewModel::openDownloadedDriverWithManager,
+                    onRetry = { viewModel.checkForDriverRelease(silent = false, openDialogOnResult = true) },
+                    onCancelDownload = viewModel::cancelDriverDownload,
+                    onDismiss = viewModel::dismissDriverDownloadDialog,
                 )
 
                 PresetSearchOverlay(

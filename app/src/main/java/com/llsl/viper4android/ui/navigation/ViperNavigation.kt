@@ -227,6 +227,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             val autoCheckUpdates by viewModel.autoCheckUpdates.collectAsStateWithLifecycle()
             val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+            val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
 
             AboutScreen(
                 driverStatus = driverStatus,
@@ -235,6 +236,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 autoCheckUpdates = autoCheckUpdates,
                 includeRcUpdates = includeRcUpdates,
                 updateState = updateState,
+                driverDownloadState = driverDownloadState,
                 isTopRoute = backStack.lastOrNull() == ViperRoute.About,
                 onRefreshDriverStatus = viewModel::queryDriverStatus,
                 onDebugUnlocked = viewModel::enableDebugMode,
@@ -246,6 +248,16 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 },
                 onCancelDownload = viewModel::cancelDownload,
                 onDismissUpdate = viewModel::dismissUpdate,
+                onOpenDriverDownload = viewModel::openDriverDownloadDialog,
+                onSelectDriverAsset = viewModel::selectDriverAsset,
+                onStartDriverDownload = viewModel::startDriverDownload,
+                onSaveDownloadedDriver = viewModel::saveDownloadedDriverToUri,
+                onOpenDownloadedDriver = viewModel::openDownloadedDriverWithManager,
+                onRetryDriverDownload = {
+                    viewModel.checkForDriverRelease(silent = false, openDialogOnResult = true)
+                },
+                onCancelDriverDownload = viewModel::cancelDriverDownload,
+                onDismissDriverDownload = viewModel::dismissDriverDownloadDialog,
                 onBack = ::popRoute,
             )
         }
@@ -307,13 +319,25 @@ private fun SetupRouteContent(
     viewModel: MainViewModel,
     onDismiss: () -> Unit,
 ) {
+    val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
     SetupScreen(
         state = state,
         isFirstRun = isFirstRun,
+        driverDownloadState = driverDownloadState,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onThemeModeChanged = viewModel::setThemeMode,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onOpenDriverDownload = viewModel::openDriverDownloadDialog,
+        onSelectDriverAsset = viewModel::selectDriverAsset,
+        onStartDriverDownload = viewModel::startDriverDownload,
+        onSaveDownloadedDriver = viewModel::saveDownloadedDriverToUri,
+        onOpenDownloadedDriver = viewModel::openDownloadedDriverWithManager,
+        onRetryDriverDownload = {
+            viewModel.checkForDriverRelease(silent = false, openDialogOnResult = true)
+        },
+        onCancelDriverDownload = viewModel::cancelDriverDownload,
+        onDismissDriverDownload = viewModel::dismissDriverDownloadDialog,
         onRecheck = viewModel::refreshSetupEnvironment,
         onSkip = {
             viewModel.completeSetup()

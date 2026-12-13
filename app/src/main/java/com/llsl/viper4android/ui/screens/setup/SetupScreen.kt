@@ -1,6 +1,7 @@
 package com.llsl.viper4android.ui.screens.setup
 
 import android.Manifest
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +58,7 @@ import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
-import com.llsl.viper4android.ui.screens.settings.openUrlOrCopy
+import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -70,6 +71,7 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
 import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -86,10 +88,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SetupScreen(
     state: AppSetupState,
     isFirstRun: Boolean,
+    driverDownloadState: DriverDownloadState = DriverDownloadState(),
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
+    onOpenDriverDownload: () -> Unit = {},
+    onSelectDriverAsset: (String) -> Unit = {},
+    onStartDriverDownload: () -> Unit = {},
+    onSaveDownloadedDriver: (String, Uri, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
+    onOpenDownloadedDriver: (String, String) -> Boolean = { _, _ -> false },
+    onRetryDriverDownload: () -> Unit = {},
+    onCancelDriverDownload: () -> Unit = {},
+    onDismissDriverDownload: () -> Unit = {},
     onRecheck: () -> Unit,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
@@ -99,8 +110,6 @@ fun SetupScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalViperSnackbarHostState.current
     val settingsOpenFailedStr = stringResource(R.string.setup_settings_open_failed)
-    val openLinkFailedStr = stringResource(R.string.update_open_link_failed)
-    val driverLinkLabel = stringResource(R.string.setup_get_driver_module)
 
     var notificationPromptAttempted by rememberSaveable { mutableStateOf(false) }
 
@@ -118,13 +127,14 @@ fun SetupScreen(
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = isFirstRun,
+        isBackEnabled = isFirstRun && !driverDownloadState.dialogOpen,
         onBackCompleted = onSkip,
     )
 
     SetupScreenContent(
         state = state,
         isFirstRun = isFirstRun,
+        driverDownloadState = driverDownloadState,
         onGlobalModeChanged = onGlobalModeChanged,
         onAutoStartChanged = onAutoStartChanged,
         onThemeModeChanged = onThemeModeChanged,
@@ -144,11 +154,14 @@ fun SetupScreen(
                 coroutineScope.showViperSnackbar(snackbarHostState, settingsOpenFailedStr)
             }
         },
-        onOpenDriverModule = {
-            openUrlOrCopy(context, VIPER_DRIVER_RELEASES_URL, driverLinkLabel) {
-                coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
-            }
-        },
+        onOpenDriverModule = onOpenDriverDownload,
+        onSelectDriverAsset = onSelectDriverAsset,
+        onStartDriverDownload = onStartDriverDownload,
+        onSaveDownloadedDriver = onSaveDownloadedDriver,
+        onOpenDownloadedDriver = onOpenDownloadedDriver,
+        onRetryDriverDownload = onRetryDriverDownload,
+        onCancelDriverDownload = onCancelDriverDownload,
+        onDismissDriverDownload = onDismissDriverDownload,
         onRecheck = onRecheck,
         onSkip = onSkip,
         onFinish = onFinish,
@@ -160,6 +173,7 @@ fun SetupScreen(
 fun SetupScreenContent(
     state: AppSetupState,
     isFirstRun: Boolean,
+    driverDownloadState: DriverDownloadState = DriverDownloadState(),
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
@@ -167,12 +181,21 @@ fun SetupScreenContent(
     onRequestNotifications: () -> Unit,
     onOpenBatterySettings: () -> Unit,
     onOpenDriverModule: () -> Unit,
+    onSelectDriverAsset: (String) -> Unit = {},
+    onStartDriverDownload: () -> Unit = {},
+    onSaveDownloadedDriver: (String, Uri, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
+    onOpenDownloadedDriver: (String, String) -> Boolean = { _, _ -> false },
+    onRetryDriverDownload: () -> Unit = {},
+    onCancelDriverDownload: () -> Unit = {},
+    onDismissDriverDownload: () -> Unit = {},
     onRecheck: () -> Unit,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    val context = LocalContext.current
+    val currentAppVersion = remember(context) { readAppVersionInfo(context).versionName }
     val shaderSupported = remember { isRuntimeShaderSupported() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -204,6 +227,20 @@ fun SetupScreenContent(
                     onFinish = onFinish,
                 )
             },
+            dialogs = {
+                DriverDownloadDialogHost(
+                    state = driverDownloadState,
+                    driverStatus = state.driverStatus,
+                    currentAppVersion = currentAppVersion,
+                    onSelectAsset = onSelectDriverAsset,
+                    onStartDownload = onStartDriverDownload,
+                    onSaveToUri = onSaveDownloadedDriver,
+                    onOpenWithManager = onOpenDownloadedDriver,
+                    onRetry = onRetryDriverDownload,
+                    onCancelDownload = onCancelDriverDownload,
+                    onDismiss = onDismissDriverDownload,
+                )
+            },
         ) { paddingValues, scrollModifier ->
             val layoutDirection = LocalLayoutDirection.current
             val contentPadding =
@@ -230,6 +267,7 @@ fun SetupScreenContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 DriverSection(
                                     state = state,
+                                    driverDownloadState = driverDownloadState,
                                     onOpenDriverModule = onOpenDriverModule,
                                 )
                                 Spacer(modifier = Modifier.height(UiDimens.Large))
@@ -260,6 +298,7 @@ fun SetupScreenContent(
                     item(key = "setup_driver", contentType = "driver_section") {
                         DriverSection(
                             state = state,
+                            driverDownloadState = driverDownloadState,
                             onOpenDriverModule = onOpenDriverModule,
                         )
                     }
@@ -357,9 +396,16 @@ private fun SetupActionButton(
 @Composable
 private fun DriverSection(
     state: AppSetupState,
+    driverDownloadState: DriverDownloadState,
     onOpenDriverModule: () -> Unit,
 ) {
     val semanticColors = ViperThemeTokens.semanticColors
+    val driverUpdateAvailable =
+        driverDownloadState.isUpdateFor(
+            installed = state.driverStatus.installed,
+            installedVersionName = state.driverStatus.versionName,
+        )
+    val latestTag = driverDownloadState.release?.tagName
     val driverSummary =
         when {
             !state.driverStatus.probed -> {
@@ -424,8 +470,27 @@ private fun DriverSection(
             RowDivider()
             NavRow(
                 label = stringResource(R.string.setup_get_driver_module),
-                subtitle = stringResource(R.string.setup_driver_missing_hint),
-                leadingSymbol = MiuixIcons.Symbol.Info,
+                subtitle =
+                    if (latestTag != null) {
+                        stringResource(R.string.setup_driver_download_tag_hint, latestTag)
+                    } else {
+                        stringResource(R.string.setup_driver_download_hint)
+                    },
+                leadingSymbol = MiuixIcons.Symbol.FileDownloads,
+                onClick = onOpenDriverModule,
+            )
+        } else if (driverUpdateAvailable && latestTag != null) {
+            RowDivider()
+            NavRow(
+                label = stringResource(R.string.setup_driver_update_title),
+                subtitle =
+                    stringResource(
+                        R.string.setup_driver_update_hint,
+                        latestTag,
+                        state.driverStatus.versionName.ifBlank { "-" },
+                    ),
+                leadingSymbol = MiuixIcons.Symbol.FileDownloads,
+                statusColor = MiuixTheme.colorScheme.primary,
                 onClick = onOpenDriverModule,
             )
         }

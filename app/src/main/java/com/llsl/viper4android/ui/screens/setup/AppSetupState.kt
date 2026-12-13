@@ -13,8 +13,6 @@ import androidx.core.content.ContextCompat
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 
-internal const val VIPER_DRIVER_RELEASES_URL = "https://github.com/likelikeslike/ViPERFX_RE/releases"
-
 @Immutable
 data class AppSetupState(
     val driverStatus: DriverStatus = DriverStatus(),

@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.about
 
+import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,8 @@ import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.openUrlOrCopy
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
 import com.llsl.viper4android.utils.ReleaseInfo
 import kotlinx.coroutines.delay
@@ -61,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val GITHUB_SOURCE_URL = "https://github.com/Fleur-Project/ViPER4Android-Miuix"
@@ -78,6 +82,7 @@ fun AboutScreen(
     autoCheckUpdates: Boolean,
     includeRcUpdates: Boolean,
     updateState: UpdateState,
+    driverDownloadState: DriverDownloadState = DriverDownloadState(),
     isTopRoute: Boolean = true,
     onRefreshDriverStatus: () -> Unit,
     onDebugUnlocked: () -> Unit,
@@ -87,6 +92,14 @@ fun AboutScreen(
     onDownloadInstallUpdate: (ReleaseInfo, () -> Unit) -> Unit,
     onCancelDownload: () -> Unit,
     onDismissUpdate: () -> Unit,
+    onOpenDriverDownload: () -> Unit = {},
+    onSelectDriverAsset: (String) -> Unit = {},
+    onStartDriverDownload: () -> Unit = {},
+    onSaveDownloadedDriver: (String, Uri, (Boolean) -> Unit) -> Unit = { _, _, _ -> },
+    onOpenDownloadedDriver: (String, String) -> Boolean = { _, _ -> false },
+    onRetryDriverDownload: () -> Unit = {},
+    onCancelDriverDownload: () -> Unit = {},
+    onDismissDriverDownload: () -> Unit = {},
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -168,13 +181,34 @@ fun AboutScreen(
                 onDownloadInstallUpdate = onDownloadInstallUpdate,
                 onCancelDownload = onCancelDownload,
                 onDismissUpdate = onDismissUpdate,
-                active = isTopRoute,
+                active = isTopRoute && !showDriverStatusDialog && !driverDownloadState.dialogOpen,
+            )
+
+            val driverUpdateTag =
+                driverDownloadState.release?.tagName?.takeIf {
+                    driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
+                }
+
+            DriverDownloadDialogHost(
+                state = driverDownloadState,
+                driverStatus = driverStatus,
+                currentAppVersion = versionInfo.versionName,
+                active = isTopRoute && !showDriverStatusDialog && updateState.release == null,
+                onSelectAsset = onSelectDriverAsset,
+                onStartDownload = onStartDriverDownload,
+                onSaveToUri = onSaveDownloadedDriver,
+                onOpenWithManager = onOpenDownloadedDriver,
+                onRetry = onRetryDriverDownload,
+                onCancelDownload = onCancelDriverDownload,
+                onDismiss = onDismissDriverDownload,
             )
 
             if (mountDriverStatusDialog) {
                 DriverStatusDialog(
                     driverStatus = driverStatus,
                     show = showDriverStatusDialog,
+                    driverUpdateTag = driverUpdateTag,
+                    onDownloadDriver = onOpenDriverDownload,
                     onDismiss = { showDriverStatusDialog = false },
                     onDismissFinished = {
                         if (!showDriverStatusDialog) mountDriverStatusDialog = false
@@ -304,7 +338,44 @@ fun AboutScreen(
                                 )
                             }
                             item(key = "updates_card", contentType = "section_card") {
+                                val driverUpdateTag =
+                                    driverDownloadState.release?.tagName?.takeIf {
+                                        driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
+                                    }
+                                val driverRowSubtitle =
+                                    when {
+                                        driverStatus.probed && !driverStatus.installed -> {
+                                            stringResource(R.string.about_driver_module_missing)
+                                        }
+
+                                        driverUpdateTag != null -> {
+                                            stringResource(R.string.about_driver_module_update, driverUpdateTag)
+                                        }
+
+                                        driverDownloadState.release != null -> {
+                                            stringResource(
+                                                R.string.about_driver_module_latest,
+                                                driverDownloadState.release.tagName,
+                                            )
+                                        }
+
+                                        else -> {
+                                            stringResource(R.string.about_driver_module_check)
+                                        }
+                                    }
                                 DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
+                                    NavRow(
+                                        label = stringResource(R.string.about_driver_module),
+                                        subtitle = driverRowSubtitle,
+                                        statusColor =
+                                            when {
+                                                driverStatus.probed && !driverStatus.installed -> MiuixTheme.colorScheme.error
+                                                driverUpdateTag != null -> MiuixTheme.colorScheme.primary
+                                                else -> null
+                                            },
+                                        onClick = onOpenDriverDownload,
+                                    )
+                                    RowDivider()
                                     ToggleRow(
                                         label = stringResource(R.string.settings_auto_check_updates),
                                         subtitle = stringResource(R.string.settings_auto_check_updates_desc),
