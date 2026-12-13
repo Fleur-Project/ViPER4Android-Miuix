@@ -94,6 +94,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Immutable
 data class DriverStatus(
     val installed: Boolean = false,
+    val probed: Boolean = false,
     val versionCode: Int = -1,
     val versionName: String = "",
     val architecture: String = "",
@@ -1724,10 +1725,11 @@ class MainViewModel
         private var lastDriverFrames: Long = -1
 
         fun queryDriverStatus() {
-            val status = viperService?.probeDriverStatus()
+            val service = viperService ?: return
+            val status = service.probeDriverStatus()
             if (status == null || status.versionCode <= 0) {
                 if (driverStatus.value.installed) return
-                driverStatus.value = DriverStatus(installed = false)
+                driverStatus.value = DriverStatus(installed = false, probed = true)
                 return
             }
             val streaming = lastDriverFrames >= 0 && status.processedFrames != lastDriverFrames
@@ -1735,6 +1737,7 @@ class MainViewModel
             driverStatus.value =
                 DriverStatus(
                     installed = true,
+                    probed = true,
                     versionCode = status.versionCode,
                     versionName = status.versionName,
                     architecture = status.arch,

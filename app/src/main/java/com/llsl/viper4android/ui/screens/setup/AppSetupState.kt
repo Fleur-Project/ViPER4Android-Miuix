@@ -36,7 +36,9 @@ data class AppSetupState(
         get() = globalModeEnabled || hasPerAppAccess
 
     val hasMissingPrerequisite: Boolean
-        get() = !driverStatus.installed || (!processingModeReady && !checkingRoot && rootAvailable != null)
+        get() =
+            (driverStatus.probed && !driverStatus.installed) ||
+                (!processingModeReady && !checkingRoot && rootAvailable != null)
 }
 
 internal fun isNotificationPermissionGranted(context: Context): Boolean =

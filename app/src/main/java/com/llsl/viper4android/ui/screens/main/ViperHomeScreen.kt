@@ -662,9 +662,17 @@ fun ViperHomeScreen(
                         TAB_HOME -> {
                             val setupBannerRes =
                                 when {
-                                    !setupState.driverStatus.installed -> R.string.setup_banner_driver_missing
-                                    setupState.hasMissingPrerequisite -> R.string.setup_banner_mode_blocked
-                                    else -> null
+                                    setupState.driverStatus.probed && !setupState.driverStatus.installed -> {
+                                        R.string.setup_banner_driver_missing
+                                    }
+
+                                    setupState.hasMissingPrerequisite -> {
+                                        R.string.setup_banner_mode_blocked
+                                    }
+
+                                    else -> {
+                                        null
+                                    }
                                 }
                             HomePage(
                                 state = effectState,

@@ -327,6 +327,9 @@ private fun MasterHero(
 
 @Composable
 private fun driverSummaryText(driverStatus: DriverStatus): String {
+    if (!driverStatus.probed) {
+        return stringResource(R.string.setup_checking_driver)
+    }
     if (!driverStatus.installed) {
         return stringResource(R.string.driver_not_found)
     }

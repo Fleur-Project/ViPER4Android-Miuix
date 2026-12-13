@@ -62,10 +62,10 @@ import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
@@ -107,11 +107,8 @@ fun SetupScreen(
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
-        ) { granted ->
+        ) {
             onRecheck()
-            if (!granted && notificationPromptAttempted && !openNotificationSettings(context)) {
-                coroutineScope.showViperSnackbar(snackbarHostState, settingsOpenFailedStr)
-            }
         }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -305,7 +302,6 @@ private fun SetupBottomBar(
     onSkip: () -> Unit,
     onFinish: () -> Unit,
 ) {
-    val primaryColors = ButtonDefaults.buttonColorsPrimary()
     ViperGlassBottomBar {
         Row(
             modifier =
@@ -315,26 +311,46 @@ private fun SetupBottomBar(
             horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
+            SetupActionButton(
                 text = stringResource(if (isFirstRun) R.string.setup_skip else R.string.setup_recheck),
                 onClick = if (isFirstRun) onSkip else onRecheck,
-                colors = ButtonDefaults.textButtonColors(),
+                colors = ButtonDefaults.buttonColors(),
                 modifier = Modifier.weight(1f),
             )
-            Button(
+            SetupActionButton(
+                text = stringResource(if (isFirstRun) R.string.setup_finish else R.string.setup_done),
                 onClick = onFinish,
-                colors = primaryColors,
+                colors = ButtonDefaults.buttonColorsPrimary(),
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = stringResource(if (isFirstRun) R.string.setup_finish else R.string.setup_done),
-                    color = primaryColors.contentColor,
-                    style = MiuixTheme.textStyles.button,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            )
         }
+    }
+}
+
+@Composable
+private fun SetupActionButton(
+    text: String,
+    onClick: () -> Unit,
+    colors: ButtonColors,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        colors = colors,
+        insideMargin =
+            PaddingValues(
+                horizontal = UiDimens.Large,
+                vertical = ButtonDefaults.InsideMargin.calculateTopPadding(),
+            ),
+        modifier = modifier,
+    ) {
+        Text(
+            text = text,
+            color = colors.contentColor,
+            style = MiuixTheme.textStyles.button,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -345,10 +361,21 @@ private fun DriverSection(
 ) {
     val semanticColors = ViperThemeTokens.semanticColors
     val driverSummary =
-        if (state.driverStatus.installed) {
-            "${state.driverStatus.versionName} (${state.driverStatus.architecture})"
-        } else {
-            stringResource(R.string.driver_not_found)
+        when {
+            !state.driverStatus.probed -> {
+                stringResource(R.string.setup_checking_driver)
+            }
+
+            state.driverStatus.installed -> {
+                listOf(state.driverStatus.versionName, state.driverStatus.architecture)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                    .ifEmpty { stringResource(R.string.setup_status_installed) }
+            }
+
+            else -> {
+                stringResource(R.string.driver_not_found)
+            }
         }
 
     DialogSectionLabel(
@@ -360,20 +387,28 @@ private fun DriverSection(
             title = stringResource(R.string.setup_driver_status),
             summary = driverSummary,
             endActions = {
-                if (state.driverStatus.installed) {
-                    ViperCompactTag(
-                        text = stringResource(R.string.setup_status_installed),
-                        containerColor = semanticColors.statusActiveGreen.copy(alpha = 0.14f),
-                        contentColor = semanticColors.statusActiveGreen,
-                        leadingSymbol = MiuixIcons.Symbol.Ok,
-                    )
-                } else {
-                    ViperCompactTag(
-                        text = stringResource(R.string.setup_status_missing),
-                        containerColor = MiuixTheme.colorScheme.errorContainer,
-                        contentColor = MiuixTheme.colorScheme.onErrorContainer,
-                        leadingSymbol = MiuixIcons.Symbol.Error1,
-                    )
+                when {
+                    !state.driverStatus.probed -> {
+                        InfiniteProgressIndicator()
+                    }
+
+                    state.driverStatus.installed -> {
+                        ViperCompactTag(
+                            text = stringResource(R.string.setup_status_installed),
+                            containerColor = semanticColors.statusActiveGreen.copy(alpha = 0.14f),
+                            contentColor = semanticColors.statusActiveGreen,
+                            leadingSymbol = MiuixIcons.Symbol.Ok,
+                        )
+                    }
+
+                    else -> {
+                        ViperCompactTag(
+                            text = stringResource(R.string.setup_status_missing),
+                            containerColor = MiuixTheme.colorScheme.errorContainer,
+                            contentColor = MiuixTheme.colorScheme.onErrorContainer,
+                            leadingSymbol = MiuixIcons.Symbol.Error1,
+                        )
+                    }
                 }
             },
         )
@@ -385,7 +420,7 @@ private fun DriverSection(
                     if (state.aidlModeEnabled) R.string.about_backend_aidl else R.string.about_backend_legacy,
                 ),
         )
-        if (!state.driverStatus.installed) {
+        if (state.driverStatus.probed && !state.driverStatus.installed) {
             RowDivider()
             NavRow(
                 label = stringResource(R.string.setup_get_driver_module),

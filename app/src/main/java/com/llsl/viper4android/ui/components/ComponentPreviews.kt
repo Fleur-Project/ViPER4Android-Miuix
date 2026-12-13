@@ -131,7 +131,7 @@ private fun AppSetupLightPreview() {
         SetupScreenContent(
             state =
                 AppSetupState(
-                    driverStatus = DriverStatus(installed = true, versionName = "v2.5.0.4", architecture = "arm64"),
+                    driverStatus = DriverStatus(installed = true, probed = true, versionName = "v2.5.0.4", architecture = "arm64"),
                     aidlModeEnabled = true,
                     globalModeEnabled = false,
                     rootAvailable = true,
@@ -163,7 +163,7 @@ private fun AppSetupDarkPreview() {
         SetupScreenContent(
             state =
                 AppSetupState(
-                    driverStatus = DriverStatus(installed = false),
+                    driverStatus = DriverStatus(installed = false, probed = true),
                     aidlModeEnabled = false,
                     globalModeEnabled = true,
                     rootAvailable = false,

@@ -528,6 +528,7 @@
     <string name="setup_done">Done</string>
     <string name="setup_driver_section">Audio driver</string>
     <string name="setup_driver_status">DSP driver</string>
+    <string name="setup_checking_driver">Checking DSP driver…</string>
     <string name="setup_hal_backend">Audio HAL</string>
     <string name="setup_status_installed">Installed</string>
     <string name="setup_status_missing">Missing</string>

@@ -69,9 +69,10 @@ sealed interface ViperRoute : NavKey {
     ) : ViperRoute
 
     @Serializable
-    data class Setup(
-        val isFirstRun: Boolean = false,
-    ) : ViperRoute
+    data object FirstRunSetup : ViperRoute
+
+    @Serializable
+    data object Setup : ViperRoute
 }
 
 @Composable
@@ -111,7 +112,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
     LaunchedEffect(setupCompleted) {
         if (setupCompleted == false && !launchedInitialSetup) {
             launchedInitialSetup = true
-            pushRoute(ViperRoute.Setup(isFirstRun = true))
+            pushRoute(ViperRoute.FirstRunSetup)
         }
     }
 
@@ -144,7 +145,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
                 onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
-                onOpenSetup = { pushRoute(ViperRoute.Setup(isFirstRun = false)) },
+                onOpenSetup = { pushRoute(ViperRoute.Setup) },
             )
         }
 
@@ -277,26 +278,51 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.Setup>(swipeDismiss = NavSwipeDirection.None) { route ->
+        entry<ViperRoute.FirstRunSetup>(swipeDismiss = NavSwipeDirection.None) {
             val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
-            SetupScreen(
+            SetupRouteContent(
                 state = setupState,
-                isFirstRun = route.isFirstRun,
-                onGlobalModeChanged = viewModel::toggleGlobalMode,
-                onAutoStartChanged = viewModel::toggleAutoStart,
-                onThemeModeChanged = viewModel::setThemeMode,
-                onBlurEnabledChanged = viewModel::toggleBlurEnabled,
-                onRecheck = viewModel::refreshSetupEnvironment,
-                onSkip = {
-                    viewModel.completeSetup()
-                    popRoute()
-                },
-                onFinish = {
-                    viewModel.completeSetup()
-                    popRoute()
-                },
-                onBack = ::popRoute,
+                isFirstRun = true,
+                viewModel = viewModel,
+                onDismiss = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.Setup>(swipeDismiss = swipeDismissDirection) {
+            val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
+            SetupRouteContent(
+                state = setupState,
+                isFirstRun = false,
+                viewModel = viewModel,
+                onDismiss = ::popRoute,
             )
         }
     }
+}
+
+@Composable
+private fun SetupRouteContent(
+    state: com.llsl.viper4android.ui.screens.setup.AppSetupState,
+    isFirstRun: Boolean,
+    viewModel: MainViewModel,
+    onDismiss: () -> Unit,
+) {
+    SetupScreen(
+        state = state,
+        isFirstRun = isFirstRun,
+        onGlobalModeChanged = viewModel::toggleGlobalMode,
+        onAutoStartChanged = viewModel::toggleAutoStart,
+        onThemeModeChanged = viewModel::setThemeMode,
+        onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onRecheck = viewModel::refreshSetupEnvironment,
+        onSkip = {
+            viewModel.completeSetup()
+            onDismiss()
+        },
+        onFinish = {
+            viewModel.completeSetup()
+            onDismiss()
+        },
+        onBack = onDismiss,
+    )
 }
