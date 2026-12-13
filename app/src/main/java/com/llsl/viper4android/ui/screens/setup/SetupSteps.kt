@@ -87,6 +87,7 @@ private val SetupWideMaxContentWidth = 840.dp
 private val SetupHeroIconBoxSize = 60.dp
 private val SetupHeroIconSize = 30.dp
 private val SetupHeroCornerRadius = 18.dp
+private val SetupHeroBottomSpacing = 28.dp
 
 @Composable
 internal fun SetupStepList(
@@ -138,7 +139,7 @@ internal fun SetupHeroHeader(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = UiDimens.Large, bottom = UiDimens.HeroPowerIconSize),
+                .padding(top = UiDimens.Large, bottom = SetupHeroBottomSpacing),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -163,7 +164,7 @@ internal fun SetupHeroHeader(
             text = stringResource(titleRes),
             style = MiuixTheme.textStyles.title1,
             fontWeight = FontWeight.SemiBold,
-            color = MiuixTheme.colorScheme.onBackground,
+            color = MiuixTheme.colorScheme.onSurface,
             textAlign = textAlign,
             modifier = Modifier.fillMaxWidth(),
         )

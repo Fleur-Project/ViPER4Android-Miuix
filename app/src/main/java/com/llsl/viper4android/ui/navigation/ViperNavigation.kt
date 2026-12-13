@@ -302,7 +302,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             )
         }
 
-        entry<ViperRoute.Setup>(swipeDismiss = swipeDismissDirection) {
+        entry<ViperRoute.Setup>(swipeDismiss = NavSwipeDirection.None) {
             val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
             SetupRouteContent(
                 state = setupState,
@@ -351,6 +351,7 @@ private fun SetupRouteContent(
         onCancelDriverDownload = viewModel::cancelDriverDownload,
         onDismissDriverDownload = viewModel::dismissDriverDownloadDialog,
         onRecheck = viewModel::refreshSetupEnvironment,
+        onResumeRecheck = viewModel::refreshSetupOnResume,
         onSkip = {
             viewModel.completeSetup()
             onDismiss()

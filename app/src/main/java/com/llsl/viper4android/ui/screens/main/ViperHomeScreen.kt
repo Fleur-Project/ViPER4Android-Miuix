@@ -474,7 +474,7 @@ fun ViperHomeScreen(
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
-                            updateState.release == null,
+                            (driverDownloadState.dialogOpen || updateState.release == null),
                     onSelectAsset = viewModel::selectDriverAsset,
                     onStartDownload = viewModel::startDriverDownload,
                     onSaveToUri = viewModel::saveDownloadedDriverToUri,

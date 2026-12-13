@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -73,7 +75,6 @@ import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.theme.ViperThemeMode
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -125,6 +126,7 @@ fun SetupScreen(
     onCancelDriverDownload: () -> Unit = {},
     onDismissDriverDownload: () -> Unit = {},
     onRecheck: () -> Unit,
+    onResumeRecheck: () -> Unit = onRecheck,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
@@ -164,7 +166,7 @@ fun SetupScreen(
         }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        onRecheck()
+        onResumeRecheck()
     }
 
     SetupScreenContent(
@@ -253,6 +255,7 @@ fun SetupScreenContent(
     onCancelDriverDownload: () -> Unit = {},
     onDismissDriverDownload: () -> Unit = {},
     onRecheck: () -> Unit,
+    onResumeRecheck: () -> Unit = onRecheck,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
@@ -260,7 +263,6 @@ fun SetupScreenContent(
     val context = LocalContext.current
     val currentAppVersion = remember(context) { readAppVersionInfo(context).versionName }
     val shaderSupported = remember { isRuntimeShaderSupported() }
-    val coroutineScope = rememberCoroutineScope()
 
     val steps = remember(isFirstRun) { stepsForSetup(isFirstRun) }
     var currentStepIndex by rememberSaveable(isFirstRun) {
@@ -278,11 +280,7 @@ fun SetupScreenContent(
     }
 
     val goToStep: (Int) -> Unit = { target ->
-        val clamped = target.coerceIn(0, steps.lastIndex)
-        currentStepIndex = clamped
-        coroutineScope.launch {
-            pagerState.springAnimateToPage(clamped)
-        }
+        currentStepIndex = target.coerceIn(0, steps.lastIndex)
     }
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -448,7 +446,13 @@ private fun SetupTopStrip(
     onSkip: () -> Unit,
     onRecheck: () -> Unit,
 ) {
-    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val blurEnabled = LocalViperBlurEnabled.current
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val blurAlpha by animateFloatAsState(
+        targetValue = if (isScrolled) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "setupTopStripBlurAlpha",
+    )
     val showBack = stepIndex > 0 || !isFirstRun
     val showRecheckAction =
         step == SetupStep.Driver || step == SetupStep.ProcessingMode || step == SetupStep.System
@@ -459,31 +463,29 @@ private fun SetupTopStrip(
             stepIndex < stepCount - 1
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        if (isScrolled) {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .glassPanel(
-                            backdrop = contentBackdrop,
-                            shape = GlassShape(UiDimens.None),
-                            material = GlassMaterials.actionBarMask(isDark),
-                            stroke = null,
-                            shadow = null,
-                            shading = false,
-                            fallback = Modifier.background(MiuixTheme.colorScheme.surface),
-                        ),
-            )
-        } else {
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .background(MiuixTheme.colorScheme.background),
-            )
-        }
-
         Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .background(MiuixTheme.colorScheme.surface),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .glassPanel(
+                        backdrop = if (blurEnabled) contentBackdrop else null,
+                        shape = GlassShape(UiDimens.None),
+                        alpha = blurAlpha,
+                        material = GlassMaterials.actionBarMask(isDark),
+                        stroke = null,
+                        shadow = null,
+                        shading = false,
+                        fallback = Modifier.background(MiuixTheme.colorScheme.surface),
+                    ),
+        )
+
+        Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -493,21 +495,27 @@ private fun SetupTopStrip(
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     ).height(TopStripHeight)
                     .padding(horizontal = UiDimens.Standard),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (showBack) {
-                MiuixBackButton(
-                    onClick = onBack,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                )
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (showBack) {
+                    MiuixBackButton(onClick = onBack)
+                }
             }
 
             StepProgressCapsules(
                 stepIndex = stepIndex,
                 stepCount = stepCount,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.padding(horizontal = UiDimens.Medium),
             )
 
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
                 when {
                     showRecheckAction -> {
                         ViperTopBarIconButton(

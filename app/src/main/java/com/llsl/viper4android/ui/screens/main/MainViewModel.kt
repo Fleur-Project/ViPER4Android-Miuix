@@ -1357,6 +1357,9 @@ class MainViewModel
             ) {
                 return
             }
+            if (openDialogOnResult && updateState.value.release != null) {
+                dismissUpdate()
+            }
             val token = ++driverCheckGeneration
             driverCheckJob?.cancel()
             if (!silent || openDialogOnResult) {
@@ -1399,12 +1402,17 @@ class MainViewModel
         }
 
         fun openDriverDownloadDialog() {
+            if (updateState.value.release != null) {
+                dismissUpdate()
+            }
             val current = driverDownloadState.value
             val hasLoadedRelease = current.release != null && current.error == null
             driverDownloadState.update {
                 it.copy(
                     dialogOpen = true,
                     error = if (hasLoadedRelease) null else it.error,
+                    downloadedAsset = if (!it.dialogOpen && !it.downloading) null else it.downloadedAsset,
+                    downloadedFileName = if (!it.dialogOpen && !it.downloading) null else it.downloadedFileName,
                 )
             }
             if (!hasLoadedRelease && !current.fetching && !current.downloading) {
@@ -1501,6 +1509,8 @@ class MainViewModel
                     fetching = false,
                     downloading = false,
                     downloadProgress = null,
+                    downloadedAsset = null,
+                    downloadedFileName = null,
                     error = null,
                 )
             }
@@ -2043,12 +2053,23 @@ class MainViewModel
         }
 
         fun refreshSetupEnvironment() {
+            updateSetupCapabilities()
+            probeRootAccess()
+        }
+
+        fun refreshSetupOnResume() {
+            updateSetupCapabilities()
+            if (rootAvailable.value == null && rootProbeJob?.isActive != true) {
+                probeRootAccess()
+            }
+        }
+
+        private fun updateSetupCapabilities() {
             val app = getApplication<Application>()
             queryDriverStatus()
             isSystemPrivileged.value = isModifyAudioRoutingGranted(app)
             notificationsGranted.value = isNotificationPermissionGranted(app)
             ignoringBatteryOptimizations.value = isIgnoringBatteryOptimizations(app)
-            probeRootAccess()
         }
 
         private fun probeRootAccess() {

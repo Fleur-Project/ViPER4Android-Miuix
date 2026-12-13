@@ -193,7 +193,10 @@ fun AboutScreen(
                 state = driverDownloadState,
                 driverStatus = driverStatus,
                 currentAppVersion = versionInfo.versionName,
-                active = isTopRoute && !showDriverStatusDialog && updateState.release == null,
+                active =
+                    isTopRoute &&
+                        !showDriverStatusDialog &&
+                        (driverDownloadState.dialogOpen || updateState.release == null),
                 onSelectAsset = onSelectDriverAsset,
                 onStartDownload = onStartDriverDownload,
                 onSaveToUri = onSaveDownloadedDriver,
