@@ -57,10 +57,15 @@ import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
+import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
 import com.llsl.viper4android.ui.screens.setup.isModifyAudioRoutingGranted
 import com.llsl.viper4android.ui.screens.setup.isNotificationPermissionGranted
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.utils.DriverDownloader
+import com.llsl.viper4android.utils.DriverHalProbe
+import com.llsl.viper4android.utils.DriverReleaseInfo
+import com.llsl.viper4android.utils.DriverReleaseResult
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.ReleaseInfo
 import com.llsl.viper4android.utils.RootShell
@@ -68,6 +73,7 @@ import com.llsl.viper4android.utils.UpdateChecker
 import com.llsl.viper4android.utils.UpdateResult
 import com.llsl.viper4android.viper.ParamValue
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -140,6 +146,7 @@ class MainViewModel
         application: Application,
         private val repository: ViperRepository,
         private val updateChecker: UpdateChecker,
+        private val driverDownloader: DriverDownloader,
     ) : AndroidViewModel(application) {
         companion object {
             private const val NOTIFY_ID_PRESET_IMPORT = 2
@@ -208,6 +215,9 @@ class MainViewModel
 
         val updateState: StateFlow<UpdateState>
             field: MutableStateFlow<UpdateState> = MutableStateFlow(UpdateState())
+
+        val driverDownloadState: StateFlow<DriverDownloadState>
+            field: MutableStateFlow<DriverDownloadState> = MutableStateFlow(DriverDownloadState())
 
         val lastLoadedName: StateFlow<String?>
             field: MutableStateFlow<String?> = MutableStateFlow(null)
@@ -290,6 +300,11 @@ class MainViewModel
         private var updateCheckGeneration = 0L
         private var launchUpdateChecked = false
         private var updateDownloadJob: Job? = null
+        private var driverCheckJob: Job? = null
+        private var driverCheckGeneration = 0L
+        private var driverDownloadJob: Job? = null
+        private var halProbeJob: Job? = null
+        private var halProbeGeneration = 0L
         private var rootProbeJob: Job? = null
         private var rootProbeGeneration = 0L
 
@@ -1179,6 +1194,7 @@ class MainViewModel
             launchUpdateChecked = true
             if (autoCheckUpdates.value) {
                 checkForUpdate(silent = true)
+                checkForDriverRelease(silent = true)
             }
         }
 
@@ -1272,6 +1288,186 @@ class MainViewModel
             updateDownloadJob?.cancel()
             updateDownloadJob = null
             updateState.value = UpdateState()
+        }
+
+        fun checkForDriverRelease(
+            silent: Boolean = false,
+            openDialogOnResult: Boolean = false,
+        ) {
+            if (silent &&
+                (
+                    driverCheckJob?.isActive == true ||
+                        driverDownloadJob?.isActive == true ||
+                        driverDownloadState.value.release != null
+                )
+            ) {
+                return
+            }
+            val token = ++driverCheckGeneration
+            driverCheckJob?.cancel()
+            if (!silent || openDialogOnResult) {
+                driverDownloadState.update {
+                    it.copy(
+                        dialogOpen = it.dialogOpen || openDialogOnResult,
+                        fetching = true,
+                        error = null,
+                        downloadedAsset = null,
+                        downloadedFileName = null,
+                    )
+                }
+            }
+            driverCheckJob =
+                viewModelScope.launch {
+                    try {
+                        val result = driverDownloader.fetchLatestRelease(includeRcUpdates.value)
+                        if (token != driverCheckGeneration) return@launch
+                        if (silent && !openDialogOnResult && !autoCheckUpdates.value) return@launch
+                        when (result) {
+                            is DriverReleaseResult.Success -> {
+                                applyDriverRelease(result.release)
+                            }
+
+                            is DriverReleaseResult.Error -> {
+                                driverDownloadState.update {
+                                    it.copy(
+                                        fetching = false,
+                                        error = if (silent && !openDialogOnResult) null else result.message,
+                                    )
+                                }
+                            }
+                        }
+                    } finally {
+                        if (token == driverCheckGeneration) {
+                            driverCheckJob = null
+                        }
+                    }
+                }
+        }
+
+        fun openDriverDownloadDialog() {
+            val current = driverDownloadState.value
+            val hasLoadedRelease = current.release != null && current.error == null
+            driverDownloadState.update {
+                it.copy(
+                    dialogOpen = true,
+                    error = if (hasLoadedRelease) null else it.error,
+                )
+            }
+            if (!hasLoadedRelease && !current.fetching && !current.downloading) {
+                checkForDriverRelease(silent = false, openDialogOnResult = true)
+            } else if (hasLoadedRelease) {
+                probeDriverHal(rootAvailable.value)
+            }
+        }
+
+        fun selectDriverAsset(downloadUrl: String) {
+            driverDownloadState.update { it.copy(selectedAssetUrl = downloadUrl) }
+        }
+
+        fun startDriverDownload() {
+            val current = driverDownloadState.value
+            val asset = current.selectedAsset ?: return
+            if (driverDownloadJob?.isActive == true) return
+            driverDownloadState.update {
+                it.copy(
+                    downloading = true,
+                    downloadProgress = null,
+                    downloadedAsset = null,
+                    downloadedFileName = null,
+                    error = null,
+                )
+            }
+            driverDownloadJob =
+                viewModelScope.launch {
+                    try {
+                        val file =
+                            driverDownloader.download(asset) { progress ->
+                                driverDownloadState.update { it.copy(downloadProgress = progress) }
+                            }
+                        if (file != null) {
+                            driverDownloadState.update {
+                                it.copy(
+                                    downloading = false,
+                                    downloadProgress = 100,
+                                    downloadedAsset = asset,
+                                    downloadedFileName = file.name,
+                                )
+                            }
+                        } else {
+                            driverDownloadState.update {
+                                it.copy(
+                                    downloading = false,
+                                    downloadProgress = null,
+                                    error = "Download or checksum verification failed",
+                                )
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        driverDownloadState.update {
+                            it.copy(downloading = false, downloadProgress = null)
+                        }
+                        throw e
+                    } finally {
+                        driverDownloadJob = null
+                    }
+                }
+        }
+
+        fun saveDownloadedDriverToUri(
+            fileName: String,
+            targetUri: Uri,
+            onResult: (Boolean) -> Unit,
+        ) {
+            viewModelScope.launch {
+                onResult(driverDownloader.copyCachedToUri(fileName, targetUri))
+            }
+        }
+
+        fun openDownloadedDriverWithManager(
+            fileName: String,
+            chooserTitle: String,
+        ): Boolean = driverDownloader.openWithManager(fileName, chooserTitle)
+
+        fun cancelDriverDownload() {
+            driverDownloadJob?.cancel()
+            driverDownloadJob = null
+            driverDownloadState.update {
+                it.copy(downloading = false, downloadProgress = null)
+            }
+        }
+
+        fun dismissDriverDownloadDialog() {
+            driverCheckJob?.cancel()
+            driverCheckJob = null
+            driverDownloadJob?.cancel()
+            driverDownloadJob = null
+            driverDownloadState.update {
+                it.copy(
+                    dialogOpen = false,
+                    fetching = false,
+                    downloading = false,
+                    downloadProgress = null,
+                    error = null,
+                )
+            }
+        }
+
+        private fun applyDriverRelease(release: DriverReleaseInfo) {
+            driverDownloadState.update { current ->
+                val useAidl = current.aidlRecommended || aidlModeEnabled.value
+                val recommendedUrl = release.preferredAsset(useAidl)?.downloadUrl
+                val preservedSelection =
+                    current.selectedAssetUrl
+                        ?.takeIf { url -> release.assets.any { it.downloadUrl == url } }
+                current.copy(
+                    fetching = false,
+                    release = release,
+                    aidlRecommended = useAidl,
+                    recommendedAssetUrl = recommendedUrl,
+                    selectedAssetUrl = preservedSelection ?: recommendedUrl,
+                    error = null,
+                )
+            }
         }
 
         fun renameDevice(
@@ -1811,6 +2007,30 @@ class MainViewModel
                     if (generation == rootProbeGeneration) {
                         rootAvailable.value = available
                         checkingRoot.value = false
+                        probeDriverHal(available)
+                    }
+                }
+        }
+
+        private fun probeDriverHal(rootAvailable: Boolean?) {
+            val generation = ++halProbeGeneration
+            halProbeJob?.cancel()
+            halProbeJob =
+                viewModelScope.launch {
+                    val halInfo = DriverHalProbe.probe(rootAvailable)
+                    if (generation != halProbeGeneration) return@launch
+                    aidlModeEnabled.value = halInfo.useAidl
+                    driverDownloadState.update { current ->
+                        val recommendedUrl = current.release?.preferredAsset(halInfo.useAidl)?.downloadUrl
+                        val shouldUpdateSelection =
+                            current.selectedAssetUrl == null ||
+                                current.selectedAssetUrl == current.recommendedAssetUrl
+                        current.copy(
+                            aidlRecommended = halInfo.useAidl,
+                            halProbeSource = halInfo.source,
+                            recommendedAssetUrl = recommendedUrl,
+                            selectedAssetUrl = if (shouldUpdateSelection) recommendedUrl else current.selectedAssetUrl,
+                        )
                     }
                 }
         }
