@@ -296,6 +296,8 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 state = setupState,
                 isFirstRun = true,
                 viewModel = viewModel,
+                onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
+                onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
                 onDismiss = ::popRoute,
             )
         }
@@ -306,6 +308,8 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 state = setupState,
                 isFirstRun = false,
                 viewModel = viewModel,
+                onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
+                onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
                 onDismiss = ::popRoute,
             )
         }
@@ -317,6 +321,8 @@ private fun SetupRouteContent(
     state: com.llsl.viper4android.ui.screens.setup.AppSetupState,
     isFirstRun: Boolean,
     viewModel: MainViewModel,
+    onOpenAppFilter: () -> Unit,
+    onOpenCloudPresets: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
@@ -328,6 +334,12 @@ private fun SetupRouteContent(
         onAutoStartChanged = viewModel::toggleAutoStart,
         onThemeModeChanged = viewModel::setThemeMode,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onAutoCheckUpdatesChanged = viewModel::toggleAutoCheckUpdates,
+        onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,
+        onMasterEnabledChanged = viewModel::setMasterEnabled,
+        onOpenAppFilter = onOpenAppFilter,
+        onOpenCloudPresets = onOpenCloudPresets,
+        onImportPresets = viewModel::importPresetFiles,
         onOpenDriverDownload = viewModel::openDriverDownloadDialog,
         onSelectDriverAsset = viewModel::selectDriverAsset,
         onStartDriverDownload = viewModel::startDriverDownload,

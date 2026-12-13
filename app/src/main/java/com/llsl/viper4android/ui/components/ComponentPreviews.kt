@@ -128,7 +128,7 @@ private fun CoreComponentsLargeFontPreview() {
     }
 }
 
-@Preview(name = "App Setup Light", showBackground = true)
+@Preview(name = "App Setup Welcome Light", showBackground = true)
 @Composable
 private fun AppSetupLightPreview() {
     val controller = remember { ThemeController(ColorSchemeMode.Light) }
@@ -145,6 +145,7 @@ private fun AppSetupLightPreview() {
                     themeMode = ViperThemeMode.Light,
                 ),
             isFirstRun = true,
+            initialStepIndex = 0,
             onGlobalModeChanged = {},
             onAutoStartChanged = {},
             onThemeModeChanged = {},
@@ -160,7 +161,7 @@ private fun AppSetupLightPreview() {
     }
 }
 
-@Preview(name = "App Setup Dark", showBackground = true)
+@Preview(name = "App Setup Driver Dark", showBackground = true)
 @Composable
 private fun AppSetupDarkPreview() {
     val controller = remember { ThemeController(ColorSchemeMode.Dark) }
@@ -177,6 +178,7 @@ private fun AppSetupDarkPreview() {
                     themeMode = ViperThemeMode.Dark,
                 ),
             isFirstRun = false,
+            initialStepIndex = 1,
             onGlobalModeChanged = {},
             onAutoStartChanged = {},
             onThemeModeChanged = {},
