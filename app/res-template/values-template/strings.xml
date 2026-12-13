@@ -522,6 +522,8 @@
     <string name="about_project_section">Project</string>
     <string name="about_source_code">Source code</string>
     <string name="about_releases">Releases</string>
+    <string name="about_telegram_channel">Telegram channel</string>
+    <string name="about_telegram_channel_desc">%1$s · CI, RC, and release updates</string>
     <string name="about_license">License</string>
     <string name="about_license_value">GPL-3.0</string>
     <string name="action_ab_bypass">Toggle DSP bypass</string>

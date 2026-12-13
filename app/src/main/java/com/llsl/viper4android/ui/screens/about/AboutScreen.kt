@@ -70,6 +70,8 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val GITHUB_SOURCE_URL = "https://github.com/Fleur-Project/ViPER4Android-Miuix"
 private const val GITHUB_RELEASES_URL = "$GITHUB_SOURCE_URL/releases"
 private const val GITHUB_REPO_DISPLAY = "Fleur-Project/ViPER4Android-Miuix"
+private const val TELEGRAM_CHANNEL_URL = "https://t.me/v4amiuix"
+private const val TELEGRAM_CHANNEL_DISPLAY = "t.me/v4amiuix"
 
 private val CompactHeroHeightThreshold = 480.dp
 private val AboutMaxContentWidth = 600.dp
@@ -235,6 +237,7 @@ fun AboutScreen(
         val openLinkFailedStr = stringResource(R.string.update_open_link_failed)
         val sourceLabel = stringResource(R.string.about_source_code)
         val releasesLabel = stringResource(R.string.about_releases)
+        val telegramChannelLabel = stringResource(R.string.about_telegram_channel)
 
         val heroHeightPx = remember { mutableIntStateOf(0) }
 
@@ -418,6 +421,20 @@ fun AboutScreen(
                                         subtitle = stringResource(R.string.update_view_on_github),
                                         onClick = {
                                             openUrlOrCopy(context, GITHUB_RELEASES_URL, releasesLabel) {
+                                                coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
+                                            }
+                                        },
+                                    )
+                                    RowDivider()
+                                    NavRow(
+                                        label = telegramChannelLabel,
+                                        subtitle =
+                                            stringResource(
+                                                R.string.about_telegram_channel_desc,
+                                                TELEGRAM_CHANNEL_DISPLAY,
+                                            ),
+                                        onClick = {
+                                            openUrlOrCopy(context, TELEGRAM_CHANNEL_URL, telegramChannelLabel) {
                                                 coroutineScope.showViperSnackbar(snackbarHostState, openLinkFailedStr)
                                             }
                                         },
