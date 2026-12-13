@@ -20,13 +20,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,9 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -44,8 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,7 +52,6 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
-import com.llsl.viper4android.ui.components.rememberViperBackdrop
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
@@ -72,31 +64,21 @@ import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
@@ -119,90 +101,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
-import top.yukonga.miuix.kmp.utils.springAnimateToPage
-import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
-const val HOME_PAGE_COUNT = 5
 private const val TAB_HOME = 0
 private const val TAB_TUNE = 1
 private const val TAB_DEVICES = 2
 private const val TAB_PRESETS = 3
 private const val TAB_SETTINGS = 4
-
-@Stable
-class HomePagerCoordinator(
-    val pagerState: PagerState,
-    private val scope: CoroutineScope,
-) {
-    var selectedPage by mutableIntStateOf(pagerState.currentPage)
-        private set
-
-    var isNavigating by mutableStateOf(false)
-        private set
-
-    private var navJob: Job? = null
-    private var generation: Int = 0
-
-    fun select(target: Int) {
-        if (target !in 0 until pagerState.pageCount) return
-        if (target == selectedPage && !isNavigating) return
-
-        val token = ++generation
-        navJob?.cancel()
-        selectedPage = target
-        isNavigating = true
-        navJob =
-            scope.launch {
-                try {
-                    if (abs(target - pagerState.currentPage) > 1) {
-                        pagerState.scrollToPage(target)
-                    } else {
-                        pagerState.springAnimateToPage(target)
-                    }
-                } finally {
-                    if (token == generation) {
-                        isNavigating = false
-                        selectedPage = pagerState.currentPage
-                        navJob = null
-                    }
-                }
-            }
-    }
-
-    fun cancelAndSync() {
-        ++generation
-        navJob?.cancel()
-        navJob = null
-        isNavigating = false
-        selectedPage = pagerState.currentPage
-    }
-
-    fun snapTo(target: Int) {
-        if (target !in 0 until pagerState.pageCount) return
-        ++generation
-        navJob?.cancel()
-        navJob = null
-        isNavigating = false
-        selectedPage = target
-        pagerState.requestScrollToPage(target)
-    }
-
-    fun syncFromPager() {
-        if (!isNavigating && selectedPage != pagerState.currentPage) {
-            selectedPage = pagerState.currentPage
-        }
-    }
-}
-
-@Composable
-fun rememberHomePagerCoordinator(
-    pagerState: PagerState,
-    scope: CoroutineScope = rememberCoroutineScope(),
-): HomePagerCoordinator =
-    remember(pagerState, scope) {
-        HomePagerCoordinator(pagerState, scope)
-    }
 
 @Composable
 fun ViperHomeScreen(
@@ -778,88 +683,6 @@ fun ViperHomeScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Per-tab scaffold owning an isolated [GlassTopAppBar] and body backdrop inside the pager. */
-@Composable
-private fun HomeTabScaffold(
-    title: String,
-    scrollBehavior: ScrollBehavior,
-    isContentScrolled: Boolean,
-    expandable: Boolean,
-    isWideWindow: Boolean,
-    railState: GlassNavigationRailState,
-    searchBarAlpha: () -> Float,
-    presetSearchExpanded: Boolean,
-    actions: @Composable RowScope.() -> Unit = {},
-    bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
-    content: @Composable (topContentPadding: Dp) -> Unit,
-) {
-    val pageBackdrop = rememberViperBackdrop()
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0),
-        popupHost = {},
-        snackbarHost = {},
-        topBar = {
-            val centerObstructionStart =
-                if (isWideWindow && !railState.expanded && railState.collapsedWidth > 0.dp) {
-                    val railClearance =
-                        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * railState.progress
-                    (railState.collapsedStart - railClearance).coerceAtLeast(0.dp)
-                } else {
-                    Dp.Unspecified
-                }
-            GlassTopAppBar(
-                title = title,
-                isContentScrolled = isContentScrolled,
-                contentModifier =
-                    Modifier
-                        .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
-                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                backgroundAlpha = searchBarAlpha,
-                expandable = expandable,
-                progressiveBlur = pageBackdrop != null,
-                backdrop = pageBackdrop,
-                scrollBehavior = scrollBehavior,
-                centerObstructionStart = centerObstructionStart,
-                actions = actions,
-                bottomContent = { bottomContent(pageBackdrop) },
-            )
-        },
-    ) { innerPadding ->
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier),
-        ) {
-            content(innerPadding.calculateTopPadding())
-        }
-    }
-}
-
-private fun Modifier.railStartClearance(
-    railState: GlassNavigationRailState,
-    enabled: Boolean,
-): Modifier {
-    if (!enabled) return this
-    return this.layout { measurable, constraints ->
-        val startClearancePx =
-            ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * railState.progress)
-                .roundToPx()
-                .coerceIn(0, constraints.maxWidth)
-        val placeable =
-            measurable.measure(
-                constraints.copy(
-                    minWidth = (constraints.minWidth - startClearancePx).coerceAtLeast(0),
-                    maxWidth = (constraints.maxWidth - startClearancePx).coerceAtLeast(0),
-                ),
-            )
-        layout(constraints.maxWidth, placeable.height) {
-            placeable.placeRelative(startClearancePx, 0)
         }
     }
 }
