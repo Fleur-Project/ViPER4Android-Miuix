@@ -21,6 +21,7 @@ import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
 import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.data.repository.StartupPrefsCache
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_EXCLUDE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
@@ -238,13 +239,16 @@ class MainViewModel
             field: MutableStateFlow<String?> = MutableStateFlow(null)
 
         val themeMode: StateFlow<ViperThemeMode>
-            field: MutableStateFlow<ViperThemeMode> = MutableStateFlow(ViperThemeMode.MonetSystem)
+            field: MutableStateFlow<ViperThemeMode> =
+            MutableStateFlow(StartupPrefsCache.readThemeMode(application))
 
         val blurEnabled: StateFlow<Boolean>
-            field: MutableStateFlow<Boolean> = MutableStateFlow(true)
+            field: MutableStateFlow<Boolean> =
+            MutableStateFlow(StartupPrefsCache.readBlurEnabled(application))
 
         val setupCompleted: StateFlow<Boolean?>
-            field: MutableStateFlow<Boolean?> = MutableStateFlow(null)
+            field: MutableStateFlow<Boolean?> =
+            MutableStateFlow(StartupPrefsCache.readSetupCompletedOrNull(application))
 
         private val isSystemPrivileged = MutableStateFlow(isModifyAudioRoutingGranted(application))
         private val rootAvailable = MutableStateFlow<Boolean?>(null)
@@ -581,10 +585,18 @@ class MainViewModel
             autoCheckUpdates.value = repository.getBooleanPreference(PREF_AUTO_CHECK_UPDATES, false).first()
             includeRcUpdates.value =
                 repository.getBooleanPreference(PREF_INCLUDE_RC_UPDATES, isRcBuild()).first()
-            themeMode.value =
+            val loadedThemeMode =
                 ViperThemeMode.fromKey(repository.getStringPreference(PREF_THEME_MODE, ViperThemeMode.MonetSystem.key).first())
-            blurEnabled.value = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
-            setupCompleted.value = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
+            themeMode.value = loadedThemeMode
+            StartupPrefsCache.writeThemeMode(getApplication(), loadedThemeMode)
+
+            val loadedBlurEnabled = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
+            blurEnabled.value = loadedBlurEnabled
+            StartupPrefsCache.writeBlurEnabled(getApplication(), loadedBlurEnabled)
+
+            val loadedSetupCompleted = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
+            setupCompleted.value = loadedSetupCompleted
+            StartupPrefsCache.writeSetupCompleted(getApplication(), loadedSetupCompleted)
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -2039,16 +2051,19 @@ class MainViewModel
 
         fun setThemeMode(mode: ViperThemeMode) {
             themeMode.value = mode
+            StartupPrefsCache.writeThemeMode(getApplication(), mode)
             viewModelScope.launch { repository.setStringPreference(PREF_THEME_MODE, mode.key) }
         }
 
         fun toggleBlurEnabled(enabled: Boolean) {
             blurEnabled.value = enabled
+            StartupPrefsCache.writeBlurEnabled(getApplication(), enabled)
             viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
         }
 
         fun completeSetup() {
             setupCompleted.value = true
+            StartupPrefsCache.writeSetupCompleted(getApplication(), true)
             viewModelScope.launch { repository.setBooleanPreference(PREF_SETUP_COMPLETED, true) }
         }
 

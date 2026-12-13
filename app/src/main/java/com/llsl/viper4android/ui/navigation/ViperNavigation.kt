@@ -1,14 +1,14 @@
 package com.llsl.viper4android.ui.navigation
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -77,7 +77,17 @@ sealed interface ViperRoute : NavKey {
 
 @Composable
 fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
-    val backStack = rememberNavBackStack<ViperRoute>(ViperRoute.Home)
+    val setupCompleted by viewModel.setupCompleted.collectAsStateWithLifecycle()
+    val resolvedSetupCompleted = setupCompleted
+    if (resolvedSetupCompleted == null) {
+        Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
+        return
+    }
+
+    val backStack =
+        rememberNavBackStack<ViperRoute>(
+            *(if (resolvedSetupCompleted) arrayOf(ViperRoute.Home) else arrayOf(ViperRoute.Home, ViperRoute.FirstRunSetup)),
+        )
     val homePagerState = rememberPagerState(pageCount = { HOME_PAGE_COUNT })
     val homePagerCoordinator = rememberHomePagerCoordinator(homePagerState)
     val swipeDismissDirection =
@@ -103,16 +113,6 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         homePagerCoordinator.snapTo(0)
         while (backStack.size > 1) {
             backStack.removeLastOrNull()
-        }
-    }
-
-    val setupCompleted by viewModel.setupCompleted.collectAsStateWithLifecycle()
-    var launchedInitialSetup by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(setupCompleted) {
-        if (setupCompleted == false && !launchedInitialSetup) {
-            launchedInitialSetup = true
-            pushRoute(ViperRoute.FirstRunSetup)
         }
     }
 
