@@ -621,7 +621,7 @@ class ViperService : LifecycleService() {
             .Builder(this, SERVICE_CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_qs_master)
             .setOngoing(true)
             .setContentIntent(pendingIntent)
             .build()
