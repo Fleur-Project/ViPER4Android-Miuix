@@ -34,7 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
@@ -42,11 +44,12 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Add
-import top.yukonga.miuix.kmp.icon.symbol.Remove1
+import top.yukonga.miuix.kmp.icon.symbol.AddSetCircleBottom
+import top.yukonga.miuix.kmp.icon.symbol.SubtractSetCircleBottom
 import top.yukonga.miuix.kmp.squircle.squircleClip
-import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.pow
@@ -267,27 +270,12 @@ fun NumberInputDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
             ) {
-                IconButton(
-                    onClick = { stepBy(-stepSize) },
+                StepperIconButton(
+                    symbol = MiuixIcons.Symbol.SubtractSetCircleBottom,
+                    contentDescription = stringResource(R.string.action_decrease_value),
                     enabled = canDecrement,
-                    minWidth = UiDimens.MinTouchTarget,
-                    minHeight = UiDimens.MinTouchTarget,
-                    cornerRadius = UiDimens.Large,
-                    backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                ) {
-                    Symbol(
-                        symbol = MiuixIcons.Symbol.Remove1,
-                        contentDescription = stringResource(R.string.action_decrease_value),
-                        weight = SymbolWeights.Medium,
-                        tint =
-                            if (canDecrement) {
-                                MiuixTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
-                            },
-                        modifier = Modifier.size(UiDimens.IconMedium),
-                    )
-                }
+                    onClick = { stepBy(-stepSize) },
+                )
                 GlassTextField(
                     state = state,
                     lineLimits = TextFieldLineLimits.SingleLine,
@@ -304,27 +292,12 @@ fun NumberInputDialog(
                             .weight(1f)
                             .focusRequester(focusRequester),
                 )
-                IconButton(
-                    onClick = { stepBy(stepSize) },
+                StepperIconButton(
+                    symbol = MiuixIcons.Symbol.AddSetCircleBottom,
+                    contentDescription = stringResource(R.string.action_increase_value),
                     enabled = canIncrement,
-                    minWidth = UiDimens.MinTouchTarget,
-                    minHeight = UiDimens.MinTouchTarget,
-                    cornerRadius = UiDimens.Large,
-                    backgroundColor = MiuixTheme.colorScheme.secondaryContainer,
-                ) {
-                    Symbol(
-                        symbol = MiuixIcons.Symbol.Add,
-                        contentDescription = stringResource(R.string.action_increase_value),
-                        weight = SymbolWeights.Medium,
-                        tint =
-                            if (canIncrement) {
-                                MiuixTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MiuixTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
-                            },
-                        modifier = Modifier.size(UiDimens.IconMedium),
-                    )
-                }
+                    onClick = { stepBy(stepSize) },
+                )
             }
             Spacer(modifier = Modifier.height(UiDimens.Medium))
             Text(
@@ -356,5 +329,42 @@ fun NumberInputDialog(
                 )
             }
         }
+    }
+}
+
+// *SetCircleBottom glyphs occupy ~40% of the em box, so 36.dp yields a ~14.dp visible glyph.
+private val StepperSymbolBoxSize = 36.dp
+
+@Composable
+private fun StepperIconButton(
+    symbol: VariableSymbol,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        minWidth = UiDimens.MinTouchTarget,
+        minHeight = UiDimens.MinTouchTarget,
+        cornerRadius = UiDimens.Large,
+        backgroundColor =
+            if (enabled) {
+                MiuixTheme.colorScheme.secondaryVariant
+            } else {
+                MiuixTheme.colorScheme.disabledSecondaryVariant
+            },
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(symbol = symbol, weight = SymbolWeights.Medium),
+            contentDescription = contentDescription,
+            tint =
+                if (enabled) {
+                    MiuixTheme.colorScheme.onSecondaryVariant
+                } else {
+                    MiuixTheme.colorScheme.disabledOnSecondaryVariant
+                },
+            modifier = Modifier.size(StepperSymbolBoxSize),
+        )
     }
 }
