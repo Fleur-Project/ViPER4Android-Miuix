@@ -146,4 +146,9 @@ dependencies {
     androidTestImplementation(composeBom)
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)
+
+    constraints {
+        // Align runtime classpath with androidTest's concurrent-futures-ktx 1.2.0 (atomic group).
+        implementation("androidx.concurrent:concurrent-futures:1.2.0")
+    }
 }
