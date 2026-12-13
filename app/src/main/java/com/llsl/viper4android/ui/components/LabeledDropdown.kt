@@ -20,12 +20,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -143,12 +146,16 @@ fun LabeledDropdown(
                                     if (count == 0) option else "$option#$count"
                                 }
                             }
+                        val maxSheetListHeight =
+                            with(LocalDensity.current) {
+                                (LocalWindowInfo.current.containerSize.height.toDp() * 0.55f).coerceIn(160.dp, 420.dp)
+                            }
                         LazyColumn(
                             overscrollEffect = null,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = UiDimens.DialogListMaxHeight)
+                                    .heightIn(max = maxSheetListHeight)
                                     .overScrollVertical(),
                         ) {
                             itemsIndexed(

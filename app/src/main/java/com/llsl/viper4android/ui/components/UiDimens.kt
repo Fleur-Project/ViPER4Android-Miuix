@@ -24,13 +24,12 @@ object UiDimens {
     val IconLarge = 24.dp
     val HeroPowerIconSize = 28.dp
     val ChipHeight = 28.dp
-    val AppIcon = 32.dp
+    val AppIcon = 40.dp
     val MinTouchTarget = 48.dp
     val EqBandLabelWidth = 48.dp
     val ListRowHeight = 52.dp
     val HeroPowerButtonSize = 56.dp
     val ValueColumnWidth = 64.dp
-    val DialogCornerRadius = 28.dp
     val DialogListMaxHeight = 300.dp
     val EqGraphHeight = 180.dp
     val EqEditGraphHeight = 200.dp

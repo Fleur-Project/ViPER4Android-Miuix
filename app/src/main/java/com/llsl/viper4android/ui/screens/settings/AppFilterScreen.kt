@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,18 +74,19 @@ private object AppIconCache {
     suspend fun load(
         context: Context,
         packageName: String,
+        targetSizePx: Int,
     ): ImageBitmap? {
-        entries.get(packageName)?.let { return it }
+        val cacheKey = "$packageName@$targetSizePx"
+        entries.get(cacheKey)?.let { return it }
         val icon =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    context.packageManager
-                        .getApplicationIcon(packageName)
-                        .toBitmap()
-                        .asImageBitmap()
+                    val drawable = context.packageManager.getApplicationIcon(packageName)
+                    val px = targetSizePx.coerceAtLeast(1)
+                    drawable.toBitmap(width = px, height = px).asImageBitmap()
                 }.getOrNull()
             }
-        if (icon != null) entries.put(packageName, icon)
+        if (icon != null) entries.put(cacheKey, icon)
         return icon
     }
 }
@@ -358,8 +360,9 @@ private fun AppRow(
     onToggle: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val iconBitmap by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
-        value = AppIconCache.load(context, app.packageName)
+    val iconSizePx = with(LocalDensity.current) { UiDimens.AppIcon.roundToPx() }
+    val iconBitmap by produceState<ImageBitmap?>(initialValue = null, app.packageName, iconSizePx) {
+        value = AppIconCache.load(context, app.packageName, iconSizePx)
     }
 
     CheckboxPreference(
@@ -374,7 +377,7 @@ private fun AppRow(
                         .size(UiDimens.AppIcon)
                         .squircleSurface(
                             color = MiuixTheme.colorScheme.surfaceContainerHighest,
-                            cornerRadius = UiDimens.Small,
+                            cornerRadius = UiDimens.Medium,
                         ),
                 contentAlignment = Alignment.Center,
             ) {

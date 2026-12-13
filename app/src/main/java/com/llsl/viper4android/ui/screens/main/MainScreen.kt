@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.main
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -20,6 +23,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.screens.main.sections.AnalogXSection
 import com.llsl.viper4android.ui.screens.main.sections.AuditoryProtectionSection
 import com.llsl.viper4android.ui.screens.main.sections.ConvolverSection
@@ -125,27 +129,64 @@ fun EffectList(
             TuneSection("speakerCorrection", TuneCategory.Output) { SpeakerOptSection(state, actions) },
         )
 
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        overscrollEffect = null,
-        modifier = modifier,
-    ) {
-        if (!state.masterEnable) {
-            item(key = "master_off_banner", contentType = "banner") {
-                MasterOffBanner(
-                    onClick = onOpenHome,
-                    modifier =
-                        Modifier.padding(
-                            horizontal = UiDimens.Standard,
-                            vertical = UiDimens.XSmall,
-                        ),
-                )
-            }
+    val filteredSections =
+        remember(sections, category) {
+            sections.filter { category == TuneCategory.All || it.category == category }
         }
-        sections.forEach { section ->
-            if (category == TuneCategory.All || section.category == category) {
-                item(key = section.key, contentType = "effect_section") {
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
+        val sectionPairs =
+            remember(filteredSections, isWideWindow) {
+                if (isWideWindow) filteredSections.chunked(2) else emptyList()
+            }
+
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            overscrollEffect = null,
+            modifier = modifier,
+        ) {
+            if (!state.masterEnable) {
+                item(key = "master_off_banner", contentType = "banner") {
+                    MasterOffBanner(
+                        onClick = onOpenHome,
+                        modifier =
+                            Modifier.padding(
+                                horizontal = UiDimens.Standard,
+                                vertical = UiDimens.XSmall,
+                            ),
+                    )
+                }
+            }
+            if (isWideWindow) {
+                items(
+                    items = sectionPairs,
+                    key = { pair -> pair.first().key },
+                    contentType = { "effect_section_pair" },
+                ) { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                            pair[0].content()
+                        }
+                        if (pair.size > 1) {
+                            androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                                pair[1].content()
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                items(
+                    items = filteredSections,
+                    key = { section -> section.key },
+                    contentType = { "effect_section" },
+                ) { section ->
                     section.content()
                 }
             }

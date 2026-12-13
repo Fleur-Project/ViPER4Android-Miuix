@@ -2,10 +2,14 @@ package com.llsl.viper4android.ui.screens.preset
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -45,6 +49,7 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
+import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -105,12 +110,28 @@ fun PresetsTabContent(
             contentPadding
         }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
+        val rowPairs =
+            remember(indexed, isWideWindow) {
+                if (isWideWindow) indexed?.sortedItems?.chunked(2) else null
+            }
+        val effectiveSectionFirstIndex =
+            remember(indexed, isWideWindow) {
+                val map = indexed?.sectionFirstIndex ?: return@remember emptyMap()
+                if (isWideWindow) map.mapValues { (_, idx) -> idx / 2 } else map
+            }
+        val effectiveIndexToSection =
+            remember(indexed, isWideWindow) {
+                val list = indexed?.indexToSection ?: return@remember emptyList()
+                if (isWideWindow) list.chunked(2).map { it.first() } else list
+            }
+
         LazyColumn(
             state = listState,
             contentPadding = listContentPadding,
             overscrollEffect = null,
-            verticalArrangement = Arrangement.spacedBy(UiDimens.Small),
+            verticalArrangement = Arrangement.spacedBy(if (isWideWindow) UiDimens.Large else UiDimens.Small),
             modifier = modifier,
         ) {
             when {
@@ -120,6 +141,36 @@ fun PresetsTabContent(
 
                 indexed.sortedItems.isEmpty() -> {
                     centeredEmptyItem(R.string.preset_empty)
+                }
+
+                isWideWindow && rowPairs != null -> {
+                    items(
+                        items = rowPairs,
+                        key = { pair -> pair.first().id },
+                        contentType = { "preset_pair" },
+                    ) { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                        ) {
+                            PresetCard(
+                                preset = pair[0],
+                                lastLoaded = pair[0].name == lastLoadedName,
+                                onClick = { onSelectPreset(pair[0].id) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (pair.size > 1) {
+                                PresetCard(
+                                    preset = pair[1],
+                                    lastLoaded = pair[1].name == lastLoadedName,
+                                    onClick = { onSelectPreset(pair[1].id) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
 
                 else -> {
@@ -134,8 +185,8 @@ fun PresetsTabContent(
         if (showFastScroller && indexed != null) {
             AlphabetFastScroller(
                 listState = listState,
-                sectionFirstIndex = indexed.sectionFirstIndex,
-                indexToSection = indexed.indexToSection,
+                sectionFirstIndex = effectiveSectionFirstIndex,
+                indexToSection = effectiveIndexToSection,
                 contentPadding = contentPadding,
                 onJumpScroll = onJumpScroll,
                 modifier = Modifier.align(Alignment.CenterEnd),

@@ -3,6 +3,7 @@ package com.llsl.viper4android.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -177,6 +181,43 @@ fun GroupedCardRow(
         ) {
             content()
         }
+    }
+}
+
+/** Shared compact status/metadata pill matching Miuix tag metrics (`10.dp`/`6.dp`). */
+@Composable
+fun ViperCompactTag(
+    text: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MiuixTheme.colorScheme.tertiaryContainer,
+    contentColor: Color = MiuixTheme.colorScheme.onTertiaryContainer,
+    leadingSymbol: VariableSymbol? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .clip(CircleShape)
+                .background(containerColor)
+                .padding(horizontal = UiDimens.ListItemGap, vertical = UiDimens.Compact),
+    ) {
+        if (leadingSymbol != null) {
+            Symbol(
+                symbol = leadingSymbol,
+                contentDescription = null,
+                weight = SymbolWeights.Medium,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(UiDimens.XSmall))
+        }
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

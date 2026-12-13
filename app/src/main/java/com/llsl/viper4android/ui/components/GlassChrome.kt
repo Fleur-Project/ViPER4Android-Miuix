@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.FabPosition
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -290,7 +291,7 @@ fun ViperGlassBottomBar(
     }
 }
 
-/** Top-bar action button inheriting the enclosing [GlassTopAppBar] material. */
+/** Top-bar action button inheriting the enclosing [GlassTopAppBar] material when enabled. */
 @Composable
 fun ViperTopBarIconButton(
     symbol: VariableSymbol,
@@ -300,15 +301,7 @@ fun ViperTopBarIconButton(
     iconModifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    GlassIconButton(
-        onClick = { if (enabled) onClick() },
-        inheritTopBarMaterial = true,
-        modifier =
-            modifier.semantics {
-                role = Role.Button
-                if (!enabled) disabled()
-            },
-    ) {
+    val iconContent: @Composable () -> Unit = {
         Symbol(
             symbol = symbol,
             contentDescription = contentDescription,
@@ -320,6 +313,28 @@ fun ViperTopBarIconButton(
                     MiuixTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 },
             modifier = iconModifier.size(UiDimens.IconLarge),
+        )
+    }
+    if (enabled) {
+        GlassIconButton(
+            onClick = onClick,
+            inheritTopBarMaterial = true,
+            modifier = modifier.semantics { role = Role.Button },
+            content = iconContent,
+        )
+    } else {
+        IconButton(
+            onClick = {},
+            enabled = false,
+            minWidth = GlassTopAppBarDefaults.ButtonSize,
+            minHeight = GlassTopAppBarDefaults.ButtonSize,
+            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+            modifier =
+                modifier.semantics {
+                    role = Role.Button
+                    disabled()
+                },
+            content = iconContent,
         )
     }
 }

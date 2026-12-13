@@ -270,6 +270,8 @@ class ViperRepository
             const val PREF_EXCLUDED_APPS = "excluded_apps"
             const val PREF_INCLUDED_APPS = "included_apps"
             const val PREF_APP_FILTER_MODE = "app_filter_mode"
+            const val PREF_THEME_MODE = "theme_mode"
+            const val PREF_BLUR_ENABLED = "blur_enabled"
 
             const val FILTER_MODE_EXCLUDE = "exclude"
             const val FILTER_MODE_INCLUDE = "include"

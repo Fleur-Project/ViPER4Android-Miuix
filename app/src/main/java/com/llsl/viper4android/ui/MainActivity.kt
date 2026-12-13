@@ -8,9 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.service.ViperService
 import com.llsl.viper4android.ui.navigation.ViperNavigation
+import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.theme.ViperTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -21,33 +25,41 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ViperService.startService(this)
-        updateEdgeToEdge()
+        updateEdgeToEdge(isSystemDark())
         setContent {
-            ViperTheme {
-                ViperNavigation()
+            val viewModel: MainViewModel = hiltViewModel()
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+            ViperTheme(
+                themeMode = themeMode,
+                blurEnabled = blurEnabled,
+                onResolvedDarkThemeChanged = ::updateEdgeToEdge,
+            ) {
+                ViperNavigation(viewModel = viewModel)
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        updateEdgeToEdge()
+        updateEdgeToEdge(lastIsDark ?: isSystemDark())
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) updateEdgeToEdge()
+        if (hasFocus) updateEdgeToEdge(lastIsDark ?: isSystemDark())
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        updateEdgeToEdge()
+        updateEdgeToEdge(lastIsDark ?: isSystemDark())
     }
 
-    private fun updateEdgeToEdge() {
-        val isDark =
-            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
+    private fun isSystemDark(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private fun updateEdgeToEdge(isDark: Boolean) {
         if (lastIsDark != isDark) {
             lastIsDark = isDark
             val style =

@@ -1,7 +1,6 @@
 package com.llsl.viper4android.ui.components
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,12 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,21 +70,7 @@ fun PresetCard(
                         )
                         if (lastLoaded) {
                             Spacer(modifier = Modifier.width(UiDimens.Medium))
-                            Text(
-                                text = stringResource(R.string.home_last_loaded),
-                                style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onTertiaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier =
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(MiuixTheme.colorScheme.tertiaryContainer)
-                                        .padding(
-                                            horizontal = UiDimens.Compact,
-                                            vertical = UiDimens.Tiny,
-                                        ),
-                            )
+                            ViperCompactTag(text = stringResource(R.string.home_last_loaded))
                         }
                     }
                 }

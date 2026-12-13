@@ -26,12 +26,15 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_M
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_APP_FILTER_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_CHECK_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_START
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLUR_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
+import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
 import com.llsl.viper4android.effect.DoubleListPref
@@ -183,6 +186,12 @@ class MainViewModel
 
         val lastLoadedName: StateFlow<String?>
             field: MutableStateFlow<String?> = MutableStateFlow(null)
+
+        val themeMode: StateFlow<ViperThemeMode>
+            field: MutableStateFlow<ViperThemeMode> = MutableStateFlow(ViperThemeMode.MonetSystem)
+
+        val blurEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> = MutableStateFlow(true)
 
         private var viperService: ViperService? = null
         private var serviceBound = false
@@ -412,6 +421,9 @@ class MainViewModel
             autoCheckUpdates.value = repository.getBooleanPreference(PREF_AUTO_CHECK_UPDATES, false).first()
             includeRcUpdates.value =
                 repository.getBooleanPreference(PREF_INCLUDE_RC_UPDATES, isRcBuild()).first()
+            themeMode.value =
+                ViperThemeMode.fromKey(repository.getStringPreference(PREF_THEME_MODE, ViperThemeMode.MonetSystem.key).first())
+            blurEnabled.value = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -1669,6 +1681,16 @@ class MainViewModel
         fun toggleAutoCheckUpdates(enabled: Boolean) {
             autoCheckUpdates.value = enabled
             viewModelScope.launch { repository.setBooleanPreference(PREF_AUTO_CHECK_UPDATES, enabled) }
+        }
+
+        fun setThemeMode(mode: ViperThemeMode) {
+            themeMode.value = mode
+            viewModelScope.launch { repository.setStringPreference(PREF_THEME_MODE, mode.key) }
+        }
+
+        fun toggleBlurEnabled(enabled: Boolean) {
+            blurEnabled.value = enabled
+            viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
         }
 
         fun setAppExcluded(

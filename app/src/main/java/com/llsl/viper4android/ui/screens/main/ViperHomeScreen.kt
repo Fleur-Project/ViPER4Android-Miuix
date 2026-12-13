@@ -723,6 +723,8 @@ private fun SettingsPage(
     val snackbarHostState = LocalViperSnackbarHostState.current
     val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
@@ -772,6 +774,8 @@ private fun SettingsPage(
     SettingsTabContent(
         autoStartEnabled = autoStart,
         globalModeEnabled = globalMode,
+        themeMode = themeMode,
+        blurEnabled = blurEnabled,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
         includedAppsCount = includedApps.size,
@@ -779,6 +783,8 @@ private fun SettingsPage(
         contentPadding = contentPadding,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
+        onThemeModeChanged = viewModel::setThemeMode,
+        onBlurEnabledChanged = viewModel::toggleBlurEnabled,
         onOpenAppFilter = onOpenAppFilter,
         onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
         onImportKernel = {
