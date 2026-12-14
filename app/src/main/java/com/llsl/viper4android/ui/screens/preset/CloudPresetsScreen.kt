@@ -119,6 +119,7 @@ fun CloudPresetsScreen(
     onApplyPreset: (Long) -> Unit,
     onBack: () -> Unit,
     viewModel: CloudPresetsViewModel = hiltViewModel(),
+    onViewPresetDetail: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -665,6 +666,15 @@ fun CloudPresetsScreen(
                                 viewModel.clearPresetPreview()
                             }
                         },
+                        onViewDetails =
+                            if (currentOverlay.installed && onViewPresetDetail != null) {
+                                {
+                                    activeOverlay = null
+                                    onViewPresetDetail(currentOverlay.item.displayName)
+                                }
+                            } else {
+                                null
+                            },
                     )
                 }
 

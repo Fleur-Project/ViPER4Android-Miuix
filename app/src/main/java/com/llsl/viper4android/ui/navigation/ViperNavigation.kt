@@ -185,6 +185,9 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
             swipeDismiss = swipeDismissDirection,
         ) { route ->
             val presets by viewModel.presetList.collectAsStateWithLifecycle()
+            val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
+            val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
+            val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
             val preset =
                 remember(presets, route.presetId) {
                     presets?.find { it.id == route.presetId }
@@ -202,14 +205,23 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     popRoute()
                 },
                 onBack = ::popRoute,
+                vdcFiles = vdcFiles,
+                kernelFiles = kernelFiles,
+                isActive = preset != null && preset.name == lastLoadedName,
             )
         }
 
         entry<ViperRoute.CloudPresets>(swipeDismiss = NavSwipeDirection.None) {
+            val presets by viewModel.presetList.collectAsStateWithLifecycle()
             CloudPresetsScreen(
                 onLocalFilesChanged = viewModel::refreshFileLists,
                 onApplyPreset = viewModel::loadPreset,
                 onBack = ::popRoute,
+                onViewPresetDetail = { presetName ->
+                    presets?.find { it.name == presetName }?.let { matched ->
+                        pushRoute(ViperRoute.PresetDetail(matched.id))
+                    }
+                },
             )
         }
 

@@ -3,6 +3,7 @@ package com.llsl.viper4android.ui.screens.preset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,6 +45,7 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.PresetCard
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
@@ -52,6 +55,9 @@ import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.navigation.ViperRoute
+import com.llsl.viper4android.ui.screens.main.signalStages
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -65,6 +71,7 @@ import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private const val MIN_PRESETS_FOR_FAST_SCROLLER = 8
 
@@ -362,6 +369,9 @@ fun PresetDetailScreen(
     onUpdate: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     onBack: () -> Unit,
+    vdcFiles: List<String> = emptyList(),
+    kernelFiles: List<String> = emptyList(),
+    isActive: Boolean = false,
 ) {
     var cachedPreset by remember { mutableStateOf(preset) }
     LaunchedEffect(preset) {
@@ -484,31 +494,170 @@ fun PresetDetailScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        LazyColumn(
-            state = listState,
-            contentPadding = contentPadding,
-            overscrollEffect = null,
-            modifier = scrollModifier,
-        ) {
-            if (displayPreset == null) {
-                centeredEmptyItem(R.string.preset_empty)
-            } else {
-                item(key = "preset_detail", contentType = "detail_card") {
-                    PresetDetailCard(
-                        preset = displayPreset,
-                        onLoad = {
-                            mountLoadConfirm = true
-                            showLoadConfirm = true
-                        },
-                        onUpdate = {
-                            mountUpdateConfirm = true
-                            showUpdateConfirm = true
-                        },
-                        onDelete = {
-                            mountDeleteConfirm = true
-                            showDeleteConfirm = true
-                        },
-                    )
+        val activePreset = displayPreset
+        val inspection =
+            remember(
+                activePreset?.id,
+                activePreset?.updatedAt,
+                activePreset?.settingsJson,
+                vdcFiles,
+                kernelFiles,
+            ) {
+                activePreset?.let { inspectPreset(it, vdcFiles, kernelFiles) }
+            }
+        val showEqCard =
+            inspection != null &&
+                !inspection.parseFailed &&
+                (inspection.eqEnabled || inspection.eqBands.any { abs(it) >= 0.05f })
+        val categoryGroups =
+            remember(inspection) {
+                if (inspection == null) {
+                    emptyList()
+                } else {
+                    signalStages.mapNotNull { stage ->
+                        val entries = inspection.activeEntries.filter { it.category == stage }
+                        if (entries.isEmpty()) null else stage to entries
+                    }
+                }
+            }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
+            LazyColumn(
+                state = listState,
+                contentPadding = contentPadding,
+                overscrollEffect = null,
+                modifier = scrollModifier,
+            ) {
+                if (activePreset == null || inspection == null) {
+                    centeredEmptyItem(R.string.preset_empty)
+                } else {
+                    if (isWideWindow) {
+                        item(key = "preset_detail_wide", contentType = "detail_wide") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                                ) {
+                                    PresetDetailCard(
+                                        preset = activePreset,
+                                        inspection = inspection,
+                                        isActive = isActive,
+                                        onLoad = {
+                                            mountLoadConfirm = true
+                                            showLoadConfirm = true
+                                        },
+                                        onUpdate = {
+                                            mountUpdateConfirm = true
+                                            showUpdateConfirm = true
+                                        },
+                                        onDelete = {
+                                            mountDeleteConfirm = true
+                                            showDeleteConfirm = true
+                                        },
+                                    )
+                                    if (inspection.requiredAssets.isNotEmpty()) {
+                                        PresetRequiredAssetsCard(assets = inspection.requiredAssets)
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                                ) {
+                                    when {
+                                        inspection.parseFailed -> {
+                                            PresetInfoNoteCard(
+                                                message = stringResource(R.string.preset_detail_parse_failed),
+                                                isError = true,
+                                            )
+                                        }
+
+                                        !showEqCard && categoryGroups.isEmpty() -> {
+                                            PresetInfoNoteCard(
+                                                message = stringResource(R.string.preset_detail_no_active_effects),
+                                            )
+                                        }
+
+                                        else -> {
+                                            if (showEqCard) {
+                                                PresetEqPreviewCard(inspection = inspection)
+                                            }
+                                            categoryGroups.forEach { (stage, entries) ->
+                                                PresetCategoryEffectsCard(
+                                                    titleRes = stage.labelRes,
+                                                    entries = entries,
+                                                    state = inspection.state,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "preset_detail", contentType = "detail_card") {
+                            PresetDetailCard(
+                                preset = activePreset,
+                                inspection = inspection,
+                                isActive = isActive,
+                                onLoad = {
+                                    mountLoadConfirm = true
+                                    showLoadConfirm = true
+                                },
+                                onUpdate = {
+                                    mountUpdateConfirm = true
+                                    showUpdateConfirm = true
+                                },
+                                onDelete = {
+                                    mountDeleteConfirm = true
+                                    showDeleteConfirm = true
+                                },
+                            )
+                        }
+
+                        if (inspection.parseFailed) {
+                            item(key = "preset_parse_failed", contentType = "info_note") {
+                                Spacer(modifier = Modifier.height(UiDimens.Large))
+                                PresetInfoNoteCard(
+                                    message = stringResource(R.string.preset_detail_parse_failed),
+                                    isError = true,
+                                )
+                            }
+                        } else {
+                            if (inspection.requiredAssets.isNotEmpty()) {
+                                item(key = "preset_required_assets", contentType = "assets_card") {
+                                    PresetRequiredAssetsCard(assets = inspection.requiredAssets)
+                                }
+                            }
+                            if (showEqCard) {
+                                item(key = "preset_eq_preview", contentType = "eq_card") {
+                                    PresetEqPreviewCard(inspection = inspection)
+                                }
+                            }
+                            if (categoryGroups.isEmpty()) {
+                                item(key = "preset_no_effects", contentType = "info_note") {
+                                    Spacer(modifier = Modifier.height(UiDimens.Large))
+                                    PresetInfoNoteCard(
+                                        message = stringResource(R.string.preset_detail_no_active_effects),
+                                    )
+                                }
+                            } else {
+                                categoryGroups.forEach { (stage, entries) ->
+                                    item(key = "preset_stage_${stage.name}", contentType = "stage_card") {
+                                        PresetCategoryEffectsCard(
+                                            titleRes = stage.labelRes,
+                                            entries = entries,
+                                            state = inspection.state,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -518,14 +667,44 @@ fun PresetDetailScreen(
 @Composable
 private fun PresetDetailCard(
     preset: Preset,
+    inspection: PresetInspection,
+    isActive: Boolean,
     onLoad: () -> Unit,
     onUpdate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
     val formatter = remember(locale) { SimpleDateFormat("yyyy-MM-dd HH:mm", locale) }
+    val semanticColors = ViperThemeTokens.semanticColors
 
     DialogCard {
+        if (isActive) {
+            BasicComponent(
+                title = stringResource(R.string.home_last_loaded),
+                endActions = {
+                    ViperCompactTag(
+                        text = stringResource(R.string.status_active),
+                        containerColor = semanticColors.statusActiveGreen.copy(alpha = 0.14f),
+                        contentColor = semanticColors.statusActiveGreen,
+                    )
+                },
+            )
+            RowDivider()
+        }
+        if (!inspection.parseFailed) {
+            InfoRow(
+                label = stringResource(R.string.preset_label_effects),
+                value = stringResource(R.string.preset_effects_count, inspection.activeEffectCount),
+            )
+            RowDivider()
+            inspection.schemaLabel?.let { schema ->
+                InfoRow(
+                    label = stringResource(R.string.preset_label_schema),
+                    value = schema,
+                )
+                RowDivider()
+            }
+        }
         InfoRow(
             label = stringResource(R.string.preset_label_created),
             value = formatter.format(Date(preset.createdAt)),

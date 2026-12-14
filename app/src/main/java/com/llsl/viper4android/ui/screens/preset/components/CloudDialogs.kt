@@ -71,6 +71,7 @@ internal fun CloudPresetActionDialog(
     onDownloadOnly: () -> Unit,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
+    onViewDetails: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val semanticColors = ViperThemeTokens.semanticColors
@@ -222,6 +223,13 @@ internal fun CloudPresetActionDialog(
                     role = GlassDialogButtonRole.Primary,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (installed && onViewDetails != null) {
+                    ViperGlassDialogButton(
+                        text = stringResource(R.string.cloud_action_view_details),
+                        onClick = onViewDetails,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 ViperGlassDialogButton(
                     text = stringResource(R.string.cloud_action_download),
                     onClick = onDownloadOnly,
