@@ -17,9 +17,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -46,8 +48,10 @@ import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
 import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.screens.main.totalCount
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Compress
@@ -70,13 +74,12 @@ fun HomePage(
     driverStatus: DriverStatus,
     activeDeviceName: String,
     lastLoaded: String?,
+    quickControlKeys: List<String>,
     listState: LazyListState,
     contentPadding: PaddingValues,
     onToggleMaster: (Boolean) -> Unit,
-    onToggleEq: (Boolean) -> Unit,
-    onToggleBass: (Boolean) -> Unit,
-    onToggleClarity: (Boolean) -> Unit,
-    onToggleSpectrumExtension: (Boolean) -> Unit,
+    onToggleQuickControl: (String, Boolean) -> Unit,
+    onCustomizeQuickControls: () -> Unit,
     onOpenTuneCategory: (TuneCategory) -> Unit,
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
@@ -84,6 +87,11 @@ fun HomePage(
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
 ) {
+    val quickControlItems =
+        remember(quickControlKeys) {
+            QuickControlsCatalog.resolveItems(QuickControlsCatalog.sanitizeKeys(quickControlKeys))
+        }
+
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
@@ -173,40 +181,44 @@ fun HomePage(
         }
 
         item(key = "quick_controls_title", contentType = "section_title") {
-            DialogSectionLabel(
-                label = stringResource(R.string.home_quick_controls),
-                modifier = Modifier,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DialogSectionLabel(
+                    label = stringResource(R.string.home_quick_controls),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = stringResource(R.string.action_customize),
+                    onClick = onCustomizeQuickControls,
+                    colors =
+                        ButtonDefaults.textButtonColors(
+                            color = Color.Transparent,
+                            disabledColor = Color.Transparent,
+                            textColor = MiuixTheme.colorScheme.primary,
+                            disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                        ),
+                    minWidth = UiDimens.None,
+                    minHeight = UiDimens.MinTouchTarget,
+                    insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
+                    textStyle = MiuixTheme.textStyles.footnote1,
+                )
+            }
         }
         item(key = "quick_controls", contentType = "section_card") {
             DialogCard {
-                ToggleRow(
-                    label = stringResource(R.string.section_equalizer),
-                    checked = state.eq.enable,
-                    enabled = state.masterEnable,
-                    onCheckedChange = onToggleEq,
-                )
-                RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.section_viper_bass),
-                    checked = state.bass.enable,
-                    enabled = state.masterEnable,
-                    onCheckedChange = onToggleBass,
-                )
-                RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.section_viper_clarity),
-                    checked = state.clarity.enable,
-                    enabled = state.masterEnable,
-                    onCheckedChange = onToggleClarity,
-                )
-                RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.section_spectrum_extension),
-                    checked = state.spectrumExtension.enable,
-                    enabled = state.masterEnable,
-                    onCheckedChange = onToggleSpectrumExtension,
-                )
+                quickControlItems.forEachIndexed { index, item ->
+                    ToggleRow(
+                        label = stringResource(item.labelRes),
+                        checked = item.isEnabled(state),
+                        enabled = state.masterEnable,
+                        onCheckedChange = { enabled -> onToggleQuickControl(item.key, enabled) },
+                    )
+                    if (index != quickControlItems.lastIndex) {
+                        RowDivider()
+                    }
+                }
             }
         }
     }

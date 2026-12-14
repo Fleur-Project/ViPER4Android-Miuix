@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,6 +66,7 @@ import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
 import com.llsl.viper4android.ui.screens.home.HomePage
+import com.llsl.viper4android.ui.screens.home.QuickControlsCustomizeSheet
 import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
 import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
@@ -153,6 +155,10 @@ fun ViperHomeScreen(
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
+    val quickControlKeys by viewModel.quickControlKeys.collectAsStateWithLifecycle()
+    var showCustomizeQuickControls by remember { mutableStateOf(false) }
+    var mountCustomizeQuickControls by remember { mutableStateOf(false) }
+    var customizeQuickControlsSession by remember { mutableIntStateOf(0) }
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -160,6 +166,7 @@ fun ViperHomeScreen(
         isBackEnabled =
             isTopRoute &&
                 !presetSearchExpanded &&
+                !showCustomizeQuickControls &&
                 updateState.release == null &&
                 !driverDownloadState.dialogOpen &&
                 pagerCoordinator.selectedPage != TAB_HOME,
@@ -418,6 +425,7 @@ fun ViperHomeScreen(
                 val updateOverlayActive =
                     isTopRoute &&
                         !presetSearchExpanded &&
+                        !showCustomizeQuickControls &&
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
                         !showClearAllPresetsConfirm &&
@@ -443,11 +451,27 @@ fun ViperHomeScreen(
                     active =
                         isTopRoute &&
                             !presetSearchExpanded &&
+                            !showCustomizeQuickControls &&
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
                             (driverDownloadState.dialogOpen || updateState.release == null),
                 )
+
+                if (mountCustomizeQuickControls) {
+                    val activeSession = customizeQuickControlsSession
+                    QuickControlsCustomizeSheet(
+                        show = showCustomizeQuickControls,
+                        initialSelectedKeys = quickControlKeys,
+                        onConfirm = viewModel::saveQuickControls,
+                        onDismissRequest = { showCustomizeQuickControls = false },
+                        onDismissFinished = {
+                            if (!showCustomizeQuickControls && customizeQuickControlsSession == activeSession) {
+                                mountCustomizeQuickControls = false
+                            }
+                        },
+                    )
+                }
             },
         ) { paddingValues ->
             val layoutDirection = LocalLayoutDirection.current
@@ -572,8 +596,14 @@ fun ViperHomeScreen(
                         TAB_HOME -> {
                             HomeTabSlot(
                                 viewModel = viewModel,
+                                quickControlKeys = quickControlKeys,
                                 listState = pageListState,
                                 contentPadding = listContentPadding,
+                                onCustomizeQuickControls = {
+                                    customizeQuickControlsSession++
+                                    mountCustomizeQuickControls = true
+                                    showCustomizeQuickControls = true
+                                },
                                 onOpenTuneCategory = { category ->
                                     selectTuneCategory(category)
                                     pagerCoordinator.select(TAB_TUNE)
@@ -852,8 +882,10 @@ private fun HomeDriverDownloadOverlay(
 @Composable
 private fun HomeTabSlot(
     viewModel: MainViewModel,
+    quickControlKeys: List<String>,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onCustomizeQuickControls: () -> Unit,
     onOpenTuneCategory: (TuneCategory) -> Unit,
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
@@ -886,13 +918,12 @@ private fun HomeTabSlot(
         driverStatus = driverStatus,
         activeDeviceName = activeDeviceName,
         lastLoaded = lastLoadedName,
+        quickControlKeys = quickControlKeys,
         listState = listState,
         contentPadding = contentPadding,
         onToggleMaster = viewModel::setMasterEnabled,
-        onToggleEq = viewModel::setEqEnabled,
-        onToggleBass = viewModel::setBassEnabled,
-        onToggleClarity = viewModel::setClarityEnabled,
-        onToggleSpectrumExtension = viewModel::setSpectrumExtensionEnabled,
+        onToggleQuickControl = viewModel::setQuickControlEnabled,
+        onCustomizeQuickControls = onCustomizeQuickControls,
         onOpenTuneCategory = onOpenTuneCategory,
         onSaveCurrent = onSaveCurrent,
         onOpenPresets = onOpenPresets,
