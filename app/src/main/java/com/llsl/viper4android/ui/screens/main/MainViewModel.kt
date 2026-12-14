@@ -32,6 +32,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLU
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_HOME_QUICK_CONTROLS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
@@ -57,6 +58,7 @@ import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
+import com.llsl.viper4android.ui.screens.home.QuickControlsCatalog
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
@@ -249,6 +251,10 @@ class MainViewModel
         val setupCompleted: StateFlow<Boolean?>
             field: MutableStateFlow<Boolean?> =
             MutableStateFlow(StartupPrefsCache.readSetupCompletedOrNull(application))
+
+        val quickControlKeys: StateFlow<List<String>>
+            field: MutableStateFlow<List<String>> =
+            MutableStateFlow(QuickControlsCatalog.DEFAULT_KEYS)
 
         private val isSystemPrivileged = MutableStateFlow(isModifyAudioRoutingGranted(application))
         private val rootAvailable = MutableStateFlow<Boolean?>(null)
@@ -597,6 +603,8 @@ class MainViewModel
             val loadedSetupCompleted = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
             setupCompleted.value = loadedSetupCompleted
             StartupPrefsCache.writeSetupCompleted(getApplication(), loadedSetupCompleted)
+            val rawQuickControls = repository.getStringPreference(PREF_HOME_QUICK_CONTROLS, "").first()
+            quickControlKeys.value = QuickControlsCatalog.deserializeKeys(rawQuickControls)
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -1209,6 +1217,40 @@ class MainViewModel
 
         fun setSpeakerCorrectionEnabled(enabled: Boolean) {
             applyPref(Effects.speakerCorrection.enable, enabled)
+        }
+
+        private val quickControlTogglers: Map<String, (Boolean) -> Unit> =
+            mapOf(
+                Effects.playbackGainControl.effectKey to ::setPlaybackGainControlEnabled,
+                Effects.lufs.effectKey to ::setLufsEnabled,
+                Effects.fetCompressor.effectKey to ::setFetCompressorEnabled,
+                Effects.multibandCompressor.effectKey to ::setMultibandCompressorEnabled,
+                Effects.dynamicSystem.effectKey to ::setDynamicSystemEnabled,
+                Effects.ddc.effectKey to ::setDdcEnabled,
+                Effects.spectrumExtension.effectKey to ::setSpectrumExtensionEnabled,
+                Effects.equalizer.effectKey to ::setEqEnabled,
+                Effects.dynamicEq.effectKey to ::setDynamicEqEnabled,
+                Effects.convolver.effectKey to ::setConvolverEnabled,
+                Effects.tubeSimulator.effectKey to ::setTubeSimulatorEnabled,
+                Effects.psychoacousticBass.effectKey to ::setPsychoacousticBassEnabled,
+                Effects.bass.effectKey to ::setBassEnabled,
+                Effects.bassMono.effectKey to ::setBassMonoEnabled,
+                Effects.clarity.effectKey to ::setClarityEnabled,
+                Effects.analogX.effectKey to ::setAnalogXEnabled,
+                Effects.fieldSurround.effectKey to ::setFieldSurroundEnabled,
+                Effects.diffSurround.effectKey to ::setDiffSurroundEnabled,
+                Effects.stereoImager.effectKey to ::setStereoImagerEnabled,
+                Effects.headphoneSurround.effectKey to ::setHeadphoneSurroundEnabled,
+                Effects.reverb.effectKey to ::setReverbEnabled,
+                Effects.cure.effectKey to ::setCureEnabled,
+                Effects.speakerCorrection.effectKey to ::setSpeakerCorrectionEnabled,
+            )
+
+        fun setQuickControlEnabled(
+            effectKey: String,
+            enabled: Boolean,
+        ) {
+            quickControlTogglers[effectKey]?.invoke(enabled)
         }
 
         private suspend fun ensureDeviceEntry(device: AudioDevice) {
@@ -2065,6 +2107,17 @@ class MainViewModel
             setupCompleted.value = true
             StartupPrefsCache.writeSetupCompleted(getApplication(), true)
             viewModelScope.launch { repository.setBooleanPreference(PREF_SETUP_COMPLETED, true) }
+        }
+
+        fun saveQuickControls(keys: List<String>) {
+            val sanitized = QuickControlsCatalog.sanitizeKeys(keys)
+            quickControlKeys.value = sanitized
+            val encoded = QuickControlsCatalog.serializeKeys(sanitized)
+            viewModelScope.launch { repository.setStringPreference(PREF_HOME_QUICK_CONTROLS, encoded) }
+        }
+
+        fun resetQuickControls() {
+            saveQuickControls(QuickControlsCatalog.DEFAULT_KEYS)
         }
 
         fun refreshSetupEnvironment() {

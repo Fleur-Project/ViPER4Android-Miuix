@@ -277,6 +277,7 @@ class ViperRepository
             const val PREF_THEME_MODE = "theme_mode"
             const val PREF_BLUR_ENABLED = "blur_enabled"
             const val PREF_SETUP_COMPLETED = "setup_completed"
+            const val PREF_HOME_QUICK_CONTROLS = "home_quick_controls"
 
             const val FILTER_MODE_EXCLUDE = "exclude"
             const val FILTER_MODE_INCLUDE = "include"
