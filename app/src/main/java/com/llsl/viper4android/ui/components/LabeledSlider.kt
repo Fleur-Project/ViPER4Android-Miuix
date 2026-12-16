@@ -36,13 +36,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidSlider
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddSetCircleBottom
 import top.yukonga.miuix.kmp.icon.symbol.SubtractSetCircleBottom
@@ -134,22 +134,34 @@ fun LabeledSlider(
                 )
             }
         }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            steps = steps,
-            enabled = enabled,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        contentDescription = label
-                        if (valueLabel != null) {
-                            stateDescription = valueLabel
-                        }
-                    },
-        )
+        val sliderModifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    if (valueLabel != null) {
+                        stateDescription = valueLabel
+                    }
+                }
+        if (isLiquidGlassSelected()) {
+            ViperLiquidSlider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                enabled = enabled,
+                modifier = sliderModifier,
+            )
+        } else {
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                enabled = enabled,
+                modifier = sliderModifier,
+            )
+        }
     }
 
     if (edit != null && mountEditDialog) {
@@ -257,10 +269,9 @@ fun NumberInputDialog(
         }
     }
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = LocalViperBackdrop.current,
         title = label,
         onDismissFinished = onDismissFinished,
     ) {
@@ -276,7 +287,7 @@ fun NumberInputDialog(
                     enabled = canDecrement,
                     onClick = { stepBy(-stepSize) },
                 )
-                GlassTextField(
+                ViperTextField(
                     state = state,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     label = edit.unit,

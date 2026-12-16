@@ -43,10 +43,10 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_M
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.GroupedCardRow
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperDropdownPreference
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
@@ -59,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -215,7 +214,6 @@ fun AppFilterScreen(
             }
         },
     ) { paddingValues, scrollModifier ->
-        val backdrop = LocalViperBackdrop.current
         val layoutDirection = LocalLayoutDirection.current
         val contentPadding =
             PaddingValues(
@@ -237,11 +235,10 @@ fun AppFilterScreen(
         ) {
             item(key = "mode_card", contentType = "mode_card") {
                 DialogCard {
-                    GlassDropdownPreference(
+                    ViperDropdownPreference(
                         items = modeOptions,
                         selectedIndex = if (isIncludeMode) 1 else 0,
                         title = stringResource(R.string.label_mode),
-                        backdrop = backdrop,
                         onSelectedIndexChange = { index ->
                             val nextMode = if (index == 1) FILTER_MODE_INCLUDE else FILTER_MODE_EXCLUDE
                             if (nextMode != filterMode) {

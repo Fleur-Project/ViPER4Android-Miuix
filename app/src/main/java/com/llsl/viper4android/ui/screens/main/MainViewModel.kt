@@ -31,6 +31,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUT
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLUR_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLASS_STYLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_HOME_QUICK_CONTROLS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
@@ -64,6 +65,7 @@ import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
 import com.llsl.viper4android.ui.screens.setup.isModifyAudioRoutingGranted
 import com.llsl.viper4android.ui.screens.setup.isNotificationPermissionGranted
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.utils.DriverDownloader
 import com.llsl.viper4android.utils.DriverHalProbe
@@ -154,6 +156,7 @@ private data class SetupFlagSnapshot(
     val notificationsGranted: Boolean,
     val ignoringBatteryOptimizations: Boolean,
     val includeRcUpdates: Boolean,
+    val glassStyle: ViperGlassStyle,
 )
 
 @Suppress("StaticFieldLeak")
@@ -248,6 +251,10 @@ class MainViewModel
             field: MutableStateFlow<Boolean> =
             MutableStateFlow(StartupPrefsCache.readBlurEnabled(application))
 
+        val glassStyle: StateFlow<ViperGlassStyle>
+            field: MutableStateFlow<ViperGlassStyle> =
+            MutableStateFlow(StartupPrefsCache.readGlassStyle(application))
+
         val setupCompleted: StateFlow<Boolean?>
             field: MutableStateFlow<Boolean?> =
             MutableStateFlow(StartupPrefsCache.readSetupCompletedOrNull(application))
@@ -318,11 +325,13 @@ class MainViewModel
                 notificationsGranted,
                 ignoringBatteryOptimizations,
                 includeRcUpdates,
-            ) { notifications, battery, includeRc ->
+                glassStyle,
+            ) { notifications, battery, includeRc, style ->
                 SetupFlagSnapshot(
                     notificationsGranted = notifications,
                     ignoringBatteryOptimizations = battery,
                     includeRcUpdates = includeRc,
+                    glassStyle = style,
                 )
             }
 
@@ -345,6 +354,7 @@ class MainViewModel
                     autoStartEnabled = prefs.autoStartEnabled,
                     themeMode = prefs.themeMode,
                     blurEnabled = prefs.blurEnabled,
+                    glassStyle = flags.glassStyle,
                     appFilterMode = routing.appFilterMode,
                     excludedAppsCount = routing.excludedAppsCount,
                     includedAppsCount = routing.includedAppsCount,
@@ -599,6 +609,11 @@ class MainViewModel
             val loadedBlurEnabled = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
             blurEnabled.value = loadedBlurEnabled
             StartupPrefsCache.writeBlurEnabled(getApplication(), loadedBlurEnabled)
+
+            val loadedGlassStyle =
+                ViperGlassStyle.fromKey(repository.getStringPreference(PREF_GLASS_STYLE, ViperGlassStyle.Miuix.key).first())
+            glassStyle.value = loadedGlassStyle
+            StartupPrefsCache.writeGlassStyle(getApplication(), loadedGlassStyle)
 
             val loadedSetupCompleted = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
             setupCompleted.value = loadedSetupCompleted
@@ -2101,6 +2116,12 @@ class MainViewModel
             blurEnabled.value = enabled
             StartupPrefsCache.writeBlurEnabled(getApplication(), enabled)
             viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
+        }
+
+        fun setGlassStyle(style: ViperGlassStyle) {
+            glassStyle.value = style
+            StartupPrefsCache.writeGlassStyle(getApplication(), style)
+            viewModelScope.launch { repository.setStringPreference(PREF_GLASS_STYLE, style.key) }
         }
 
         fun completeSetup() {

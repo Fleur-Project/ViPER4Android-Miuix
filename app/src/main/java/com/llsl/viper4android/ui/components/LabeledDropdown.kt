@@ -37,9 +37,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -63,14 +60,11 @@ fun LabeledDropdown(
     var deleteTarget by remember { mutableStateOf<Pair<Int, String>?>(null) }
     val selectedIndex = options.indexOf(selectedValue)
 
-    val backdrop = LocalViperBackdrop.current
-
     if (onDeleteOption == null && options.isNotEmpty()) {
-        GlassDropdownPreference(
+        ViperDropdownPreference(
             items = options,
             selectedIndex = selectedIndex,
             title = label,
-            backdrop = backdrop,
             summary = if (selectedIndex < 0 && selectedValue.isNotEmpty()) selectedValue else null,
             showValue = selectedIndex >= 0,
             enabled = enabled,
@@ -112,10 +106,9 @@ fun LabeledDropdown(
         )
 
         if (sheetMounted) {
-            GlassBottomSheet(
+            ViperBottomSheet(
                 onDismissRequest = { showSheet = false },
                 show = showSheet,
-                backdrop = backdrop,
                 title = label,
                 onDismissFinished = {
                     if (!showSheet) sheetMounted = false
@@ -131,7 +124,7 @@ fun LabeledDropdown(
                         DialogEmptyState(text = selectedValue.ifEmpty { stringResource(R.string.status_unknown) })
                     }
                 } else {
-                    GlassCard(
+                    ViperGlassCard(
                         modifier =
                             Modifier
                                 .fillMaxWidth()

@@ -42,11 +42,11 @@ import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
 import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
@@ -161,7 +161,7 @@ internal fun AboutVersionBannerCard(
     modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Card(
+    ViperCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
@@ -406,23 +406,14 @@ private fun SpecTile(
         }
     }
 
-    if (onClick != null) {
-        Card(
-            onClick = onClick,
-            pressFeedbackType = PressFeedbackType.Sink,
-            showIndication = true,
-            insideMargin = PaddingValues(UiDimens.Standard),
-            modifier = modifier,
-        ) {
-            content()
-        }
-    } else {
-        Card(
-            insideMargin = PaddingValues(UiDimens.Standard),
-            modifier = modifier,
-        ) {
-            content()
-        }
+    ViperCard(
+        onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        insideMargin = PaddingValues(UiDimens.Standard),
+        modifier = modifier,
+    ) {
+        content()
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +43,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
+import com.kyant.shapes.RoundedRectangle
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidBackgroundBackdrop
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidButton
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidIconButton
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidSwitch
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
+import com.llsl.viper4android.ui.components.liquid.viperLiquidSurface
+import com.llsl.viper4android.ui.theme.LocalViperLiquidPalette
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
@@ -64,6 +77,7 @@ import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 private val DialogDividerPadding = UiDimens.Standard
@@ -83,11 +97,7 @@ fun MiuixBackButton(
     contentDescription: String = stringResource(R.string.action_back),
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    GlassIconButton(
-        onClick = onClick,
-        inheritTopBarMaterial = true,
-        modifier = modifier.semantics { role = Role.Button },
-    ) {
+    val iconContent: @Composable () -> Unit = {
         Symbol(
             symbol = MiuixIcons.Symbol.Back,
             contentDescription = contentDescription,
@@ -99,6 +109,21 @@ fun MiuixBackButton(
                     .graphicsLayer {
                         if (isRtl) scaleX = -1f
                     },
+        )
+    }
+    if (isLiquidGlassSelected()) {
+        ViperLiquidIconButton(
+            onClick = onClick,
+            backdrop = LocalLiquidContentBackdrop.current,
+            modifier = modifier.semantics { role = Role.Button },
+            content = iconContent,
+        )
+    } else {
+        GlassIconButton(
+            onClick = onClick,
+            inheritTopBarMaterial = true,
+            modifier = modifier.semantics { role = Role.Button },
+            content = iconContent,
         )
     }
 }
@@ -120,8 +145,60 @@ fun DialogCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column { content() }
+    ViperCard(modifier = modifier.fillMaxWidth()) {
+        content()
+    }
+}
+
+/** Shared surface card switching cleanly between Miuix [Card] and Liquid Glass card styling. */
+@Composable
+fun ViperCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    clickRole: Role = Role.Button,
+    pressFeedbackType: PressFeedbackType = PressFeedbackType.Sink,
+    showIndication: Boolean = true,
+    insideMargin: PaddingValues = PaddingValues(UiDimens.None),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (isLiquidGlassSelected()) {
+        CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurface) {
+            Column(
+                modifier =
+                    modifier
+                        .viperLiquidSurface(
+                            backdrop = LocalLiquidBackgroundBackdrop.current,
+                            shape = RoundedRectangle(UiDimens.Standard),
+                            blurRadius = 10.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 14.dp,
+                            highlight = { Highlight.Ambient.copy(alpha = 0.55f) },
+                            shadow = { Shadow(radius = 10.dp, color = Color.Black.copy(alpha = 0.06f)) },
+                        ).then(
+                            if (onClick != null) {
+                                Modifier.clickable(role = clickRole, onClick = onClick)
+                            } else {
+                                Modifier
+                            },
+                        ).padding(insideMargin),
+                content = content,
+            )
+        }
+    } else if (onClick != null) {
+        Card(
+            onClick = onClick,
+            pressFeedbackType = pressFeedbackType,
+            showIndication = showIndication,
+            insideMargin = insideMargin,
+            modifier = modifier,
+            content = content,
+        )
+    } else {
+        Card(
+            insideMargin = insideMargin,
+            modifier = modifier,
+            content = content,
+        )
     }
 }
 
@@ -150,6 +227,34 @@ fun GroupedCardRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (isLiquidGlassSelected()) {
+        val rowShape =
+            RoundedCornerShape(
+                topStart = if (isFirst) UiDimens.Standard else UiDimens.None,
+                topEnd = if (isFirst) UiDimens.Standard else UiDimens.None,
+                bottomEnd = if (isLast) UiDimens.Standard else UiDimens.None,
+                bottomStart = if (isLast) UiDimens.Standard else UiDimens.None,
+            )
+        CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurface) {
+            Box(
+                modifier =
+                    modifier
+                        .fillMaxWidth()
+                        .viperLiquidSurface(
+                            backdrop = LocalLiquidBackgroundBackdrop.current,
+                            shape = rowShape,
+                            blurRadius = 10.dp,
+                            refractionHeight = 0.dp,
+                            refractionAmount = 0.dp,
+                            highlight = { Highlight.Ambient.copy(alpha = 0.35f) },
+                            shadow = { null },
+                        ),
+            ) {
+                content()
+            }
+        }
+        return
+    }
     val color = CardDefaults.defaultColors().color
     val seamBleed =
         if (!isLast && color.alpha == 1f) {
@@ -302,13 +407,31 @@ fun ToggleRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    SwitchPreference(
-        title = label,
-        summary = subtitle,
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-    )
+    if (isLiquidGlassSelected()) {
+        BasicComponent(
+            title = label,
+            summary = subtitle,
+            enabled = enabled,
+            endActions = {
+                ViperLiquidSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                )
+            },
+            onClick = {
+                if (enabled) onCheckedChange(!checked)
+            },
+        )
+    } else {
+        SwitchPreference(
+            title = label,
+            summary = subtitle,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
+    }
 }
 
 @Composable
@@ -511,6 +634,33 @@ private fun SingleLineActionButton(
     enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
 ) {
+    if (isLiquidGlassSelected()) {
+        val palette = LocalViperLiquidPalette.current
+        val isPrimary = colors.containerColor == MiuixTheme.colorScheme.primary
+        val tint = if (isPrimary) palette.accent else Color.Unspecified
+        val textColor =
+            when {
+                !enabled -> MiuixTheme.colorScheme.disabledOnSurface
+                isPrimary -> palette.onAccent
+                else -> MiuixTheme.colorScheme.onSurface
+            }
+        ViperLiquidButton(
+            onClick = onClick,
+            backdrop = LocalLiquidBackgroundBackdrop.current,
+            enabled = enabled,
+            tint = tint,
+            modifier = modifier,
+        ) {
+            Text(
+                text = text,
+                color = textColor,
+                style = MiuixTheme.textStyles.button,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Button(
         onClick = onClick,
         enabled = enabled,

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.ui.screens.main.sections.EffectSection
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperTheme
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import org.junit.Assert.assertTrue
@@ -68,5 +69,31 @@ class EffectSectionAndPresetUiTest {
         composeRule.onNodeWithText("Warm Studio").performClick()
         composeRule.onNodeWithText("Last loaded").assertExists()
         assertTrue(clicked)
+    }
+
+    @Test
+    fun effectSectionTogglesExpandedInLiquidGlassMode() {
+        composeRule.setContent {
+            ViperTheme(
+                themeMode = ViperThemeMode.Light,
+                blurEnabled = false,
+                glassStyle = ViperGlassStyle.LiquidGlass,
+            ) {
+                var enabled by remember { mutableStateOf(false) }
+                EffectSection(
+                    title = "ViPER Bass",
+                    enabled = enabled,
+                    onEnabledChange = { enabled = it },
+                    descriptionRes = R.string.section_viper_bass,
+                ) {
+                    Text("Liquid bass details")
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("ViPER Bass").assert(hasStateDescription("Collapsed"))
+        composeRule.onNodeWithText("ViPER Bass").performClick()
+        composeRule.onNodeWithText("ViPER Bass").assert(hasStateDescription("Expanded"))
+        composeRule.onNodeWithText("Liquid bass details").assertExists()
     }
 }

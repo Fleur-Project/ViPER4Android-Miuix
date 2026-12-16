@@ -36,6 +36,7 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -241,8 +242,11 @@ internal fun AppearanceStepContent(
     shaderSupported: Boolean,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
+    glassStyle: ViperGlassStyle = ViperGlassStyle.Miuix,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit = {},
 ) {
     val themeModes = ViperThemeMode.entries
+    val glassStyles = ViperGlassStyle.entries
     Column(modifier = Modifier.fillMaxWidth()) {
         SetupHeroHeader(
             symbol = MiuixIcons.Symbol.Theme,
@@ -262,6 +266,24 @@ internal fun AppearanceStepContent(
                     onClick = { onThemeModeChanged(mode) },
                 )
                 if (index != themeModes.lastIndex) {
+                    RowDivider()
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(UiDimens.Large))
+        DialogSectionLabel(
+            label = stringResource(R.string.settings_glass_style),
+            modifier = Modifier,
+        )
+        DialogCard(modifier = Modifier.selectableGroup()) {
+            glassStyles.forEachIndexed { index, style ->
+                RadioButtonPreference(
+                    title = stringResource(style.labelRes),
+                    selected = style == glassStyle,
+                    radioButtonLocation = RadioButtonLocation.End,
+                    onClick = { onGlassStyleChanged(style) },
+                )
+                if (index != glassStyles.lastIndex) {
                     RowDivider()
                 }
             }

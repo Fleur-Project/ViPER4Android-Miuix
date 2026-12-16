@@ -74,8 +74,14 @@ import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidButton
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
+import com.llsl.viper4android.ui.components.liquid.viperLiquidSurface
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
+import com.llsl.viper4android.ui.theme.LocalViperLiquidPalette
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
@@ -113,6 +119,7 @@ fun SetupScreen(
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit = {},
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
     onMasterEnabledChanged: (Boolean) -> Unit = {},
@@ -179,6 +186,7 @@ fun SetupScreen(
         onAutoStartChanged = onAutoStartChanged,
         onThemeModeChanged = onThemeModeChanged,
         onBlurEnabledChanged = onBlurEnabledChanged,
+        onGlassStyleChanged = onGlassStyleChanged,
         onAutoCheckUpdatesChanged = onAutoCheckUpdatesChanged,
         onIncludeRcUpdatesChanged = onIncludeRcUpdatesChanged,
         onMasterEnabledChanged = onMasterEnabledChanged,
@@ -239,6 +247,7 @@ fun SetupScreenContent(
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit = {},
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
     onMasterEnabledChanged: (Boolean) -> Unit = {},
@@ -387,6 +396,8 @@ fun SetupScreenContent(
                                 shaderSupported = shaderSupported,
                                 onThemeModeChanged = onThemeModeChanged,
                                 onBlurEnabledChanged = onBlurEnabledChanged,
+                                glassStyle = state.glassStyle,
+                                onGlassStyleChanged = onGlassStyleChanged,
                             )
                         }
 
@@ -464,27 +475,49 @@ private fun SetupTopStrip(
             stepIndex < stepCount - 1
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .background(MiuixTheme.colorScheme.surface),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .glassPanel(
-                        backdrop = if (blurEnabled) contentBackdrop else null,
-                        shape = GlassShape(UiDimens.None),
-                        alpha = blurAlpha,
-                        material = GlassMaterials.actionBarMask(isDark),
-                        stroke = null,
-                        shadow = null,
-                        shading = false,
-                        fallback = Modifier.background(MiuixTheme.colorScheme.surface),
-                    ),
-        )
+        if (isLiquidGlassSelected()) {
+            val palette = LocalViperLiquidPalette.current
+            if (blurAlpha > 0.01f) {
+                Box(
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .viperLiquidSurface(
+                                backdrop = LocalLiquidContentBackdrop.current,
+                                shape = com.kyant.shapes.RoundedRectangle(0.dp),
+                                surfaceColor = palette.barSurface.copy(alpha = palette.barSurface.alpha * blurAlpha),
+                                fallbackColor = MiuixTheme.colorScheme.surface.copy(alpha = 0.94f * blurAlpha),
+                                blurRadius = 12.dp * blurAlpha,
+                                refractionHeight = if (blurAlpha > 0.25f) 8.dp * blurAlpha else 0.dp,
+                                refractionAmount = if (blurAlpha > 0.25f) 14.dp * blurAlpha else 0.dp,
+                                highlight = { null },
+                                shadow = { null },
+                            ),
+                )
+            }
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .background(MiuixTheme.colorScheme.surface),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .glassPanel(
+                            backdrop = if (blurEnabled) contentBackdrop else null,
+                            shape = GlassShape(UiDimens.None),
+                            alpha = blurAlpha,
+                            material = GlassMaterials.actionBarMask(isDark),
+                            stroke = null,
+                            shadow = null,
+                            shading = false,
+                            fallback = Modifier.background(MiuixTheme.colorScheme.surface),
+                        ),
+            )
+        }
 
         Row(
             modifier =
@@ -690,6 +723,42 @@ private fun SetupActionButton(
     trailingSymbol: VariableSymbol? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    if (isLiquidGlassSelected()) {
+        val palette = LocalViperLiquidPalette.current
+        val isPrimary = colors.containerColor == MiuixTheme.colorScheme.primary
+        val tint = if (isPrimary) palette.accent else Color.Unspecified
+        val textColor = if (isPrimary) palette.onAccent else MiuixTheme.colorScheme.onSurface
+        ViperLiquidButton(
+            onClick = onClick,
+            backdrop = LocalLiquidContentBackdrop.current,
+            tint = tint,
+            modifier = modifier.defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+        ) {
+            Text(
+                text = text,
+                color = textColor,
+                style = MiuixTheme.textStyles.button,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (trailingSymbol != null) {
+                Spacer(modifier = Modifier.width(UiDimens.XSmall))
+                Symbol(
+                    symbol = trailingSymbol,
+                    contentDescription = null,
+                    weight = SymbolWeights.Medium,
+                    tint = textColor,
+                    modifier =
+                        Modifier
+                            .size(UiDimens.IconSmall)
+                            .graphicsLayer {
+                                if (isRtl) scaleX = -1f
+                            },
+                )
+            }
+        }
+        return
+    }
     Button(
         onClick = onClick,
         colors = colors,

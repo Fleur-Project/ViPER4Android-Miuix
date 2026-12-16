@@ -12,15 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.InfoRow
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperDialog
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -33,13 +32,11 @@ fun DriverStatusDialog(
     driverUpdateTag: String? = null,
     onDownloadDriver: (() -> Unit)? = null,
 ) {
-    val backdrop = LocalViperBackdrop.current
     val showDownloadButton = onDownloadDriver != null && ((driverStatus.probed && !driverStatus.installed) || driverUpdateTag != null)
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = backdrop,
         title = stringResource(R.string.menu_driver_status),
         onDismissFinished = onDismissFinished,
     ) {
@@ -70,8 +67,8 @@ fun DriverStatusDialog(
                             modifier = Modifier.padding(bottom = UiDimens.Medium),
                         )
                     }
-                    GlassCard(
-                        colors = viperGlassDialogCardColors(backdrop),
+                    ViperGlassCard(
+                        colors = viperGlassDialogCardColors(),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         InfoRow(

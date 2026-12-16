@@ -23,8 +23,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.remote.CloudBatchCompanionSummary
 import com.llsl.viper4android.data.remote.CloudRepoItem
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperDialog
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.preset.CloudBatchConfirmDraft
@@ -34,8 +35,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -86,10 +85,9 @@ internal fun CloudPresetActionDialog(
             null
         }
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = LocalViperBackdrop.current,
         title = item.displayName,
         summary = summary,
         onDismissFinished = onDismissFinished,
@@ -101,7 +99,7 @@ internal fun CloudPresetActionDialog(
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
             ) {
-                GlassCard(
+                ViperGlassCard(
                     colors = viperGlassDialogCardColors(),
                     insideMargin = PaddingValues(UiDimens.Large),
                     modifier = Modifier.fillMaxWidth(),
@@ -264,10 +262,9 @@ internal fun CloudBatchConfirmDialog(
         }
     val estimatedTotalBytes = draft.baseBytes + (activeSummary?.missingDownloadBytes ?: 0L)
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = LocalViperBackdrop.current,
         title = stringResource(R.string.cloud_batch_confirm_title),
         summary = stringResource(R.string.cloud_selected_count, draft.totalCount),
         onDismissFinished = onDismissFinished,
@@ -280,7 +277,7 @@ internal fun CloudBatchConfirmDialog(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
             ) {
-                GlassCard(
+                ViperGlassCard(
                     colors = viperGlassDialogCardColors(),
                     insideMargin = PaddingValues(UiDimens.Large),
                     modifier = Modifier.fillMaxWidth(),
@@ -348,7 +345,7 @@ internal fun CloudBatchConfirmDialog(
                     }
                 }
 
-                GlassCard(
+                ViperGlassCard(
                     colors = viperGlassDialogCardColors(),
                     insideMargin = PaddingValues(UiDimens.Large),
                     modifier = Modifier.fillMaxWidth(),

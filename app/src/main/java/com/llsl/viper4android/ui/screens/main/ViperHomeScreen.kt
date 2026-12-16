@@ -59,9 +59,16 @@ import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperIconDropdownMenu
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidBottomTabs
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidIconButton
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidNavigationRail
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidTabStrip
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
@@ -77,6 +84,7 @@ import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,7 +94,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
@@ -338,6 +345,7 @@ fun ViperHomeScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
         val railClearanceModifier = Modifier.railStartClearance(railState = railState, enabled = isWideWindow)
+        val liquidGlass = isLiquidGlassSelected()
 
         ViperLayeredScaffold(
             bottomBar = { contentBackdrop ->
@@ -346,36 +354,60 @@ fun ViperHomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        GlassNavigationBar(
-                            items = navItems,
-                            selectedIndex = pagerCoordinator.selectedPage,
-                            onSelect = pagerCoordinator::select,
-                            backdrop = contentBackdrop,
-                            visible = !presetSearchExpanded,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = UiDimens.NavBarHorizontalPadding)
-                                    .widthIn(max = UiDimens.NavBarMaxContentWidth),
-                        )
+                        if (liquidGlass) {
+                            ViperLiquidBottomTabs(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = LocalLiquidContentBackdrop.current,
+                                visible = !presetSearchExpanded,
+                            )
+                        } else {
+                            GlassNavigationBar(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = contentBackdrop,
+                                visible = !presetSearchExpanded,
+                                modifier =
+                                    Modifier
+                                        .padding(horizontal = UiDimens.NavBarHorizontalPadding)
+                                        .widthIn(max = UiDimens.NavBarMaxContentWidth),
+                            )
+                        }
                     }
                 }
             },
             overlay = { overlayBackdrop ->
                 val snackbarHostState = LocalViperSnackbarHostState.current
                 if (isWideWindow) {
-                    GlassNavigationRail(
-                        items = navItems,
-                        selectedIndex = pagerCoordinator.selectedPage,
-                        onSelect = pagerCoordinator::select,
-                        backdrop = LocalViperContentBackdrop.current,
-                        state = railState,
-                        expandContentDescription = navRailExpandStr,
-                        collapseContentDescription = navRailCollapseStr,
-                        modifier =
-                            Modifier
-                                .graphicsLayer { alpha = searchBarAlpha.value }
-                                .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                    )
+                    val railModifier =
+                        Modifier
+                            .graphicsLayer { alpha = searchBarAlpha.value }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier)
+                    if (liquidGlass) {
+                        ViperLiquidNavigationRail(
+                            items = navItems,
+                            selectedIndex = pagerCoordinator.selectedPage,
+                            onSelect = pagerCoordinator::select,
+                            backdrop = LocalLiquidContentBackdrop.current,
+                            state = railState,
+                            expandContentDescription = navRailExpandStr,
+                            collapseContentDescription = navRailCollapseStr,
+                            modifier = railModifier,
+                        )
+                    } else {
+                        GlassNavigationRail(
+                            items = navItems,
+                            selectedIndex = pagerCoordinator.selectedPage,
+                            onSelect = pagerCoordinator::select,
+                            backdrop = LocalViperContentBackdrop.current,
+                            state = railState,
+                            expandContentDescription = navRailExpandStr,
+                            collapseContentDescription = navRailCollapseStr,
+                            modifier = railModifier,
+                        )
+                    }
                 }
 
                 if (mountDriverStatusDialog) {
@@ -404,7 +436,7 @@ fun ViperHomeScreen(
                     onDismissSearch = { presetSearchExpanded = false },
                 )
 
-                GlassIconDropdownMenu(
+                ViperIconDropdownMenu(
                     show = showPresetsMoreMenu,
                     onDismissRequest = { showPresetsMoreMenu = false },
                     anchor = presetsMoreAnchor,
@@ -418,7 +450,6 @@ fun ViperHomeScreen(
                         )
                     },
                     entries = presetsMoreEntries,
-                    backdrop = overlayBackdrop,
                     collapseOnSelection = true,
                 )
 
@@ -559,21 +590,35 @@ fun ViperHomeScreen(
                             }
                         }
                     },
-                    bottomContent = { pageBackdrop ->
+                    bottomContent = { pageBackdrop, liquidPageBackdrop ->
                         if (page == TAB_TUNE) {
-                            val blurEnabled = LocalViperBlurEnabled.current
-                            GlassScrollableTabRow(
-                                tabs = tuneCategoryLabels,
-                                selectedIndex = tuneCategory.ordinal,
-                                onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
-                                backdrop = pageBackdrop,
-                                surfaceAlpha = if (blurEnabled && isPageScrolled) 1f else 0f,
-                                contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                            )
+                            if (liquidGlass) {
+                                ViperLiquidTabStrip(
+                                    tabs = tuneCategoryLabels,
+                                    selectedIndex = tuneCategory.ordinal,
+                                    onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
+                                    backdrop = liquidPageBackdrop,
+                                    scrollable = true,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                                )
+                            } else {
+                                val blurEnabled = LocalViperBlurEnabled.current
+                                GlassScrollableTabRow(
+                                    tabs = tuneCategoryLabels,
+                                    selectedIndex = tuneCategory.ordinal,
+                                    onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
+                                    backdrop = pageBackdrop,
+                                    surfaceAlpha = if (blurEnabled && isPageScrolled) 1f else 0f,
+                                    contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                                )
+                            }
                         }
                     },
                 ) { topContentPadding ->
@@ -755,28 +800,44 @@ private fun PresetsTopActions(
                 contentDescription = stringResource(R.string.preset_search),
                 onClick = onOpenSearch,
             )
-            GlassIconButton(
-                onClick = onToggleMoreMenu,
-                inheritTopBarMaterial = true,
-                modifier =
-                    Modifier
-                        .semantics { role = Role.Button }
-                        .glassPopupAnchor(
-                            anchor = presetsMoreAnchor,
-                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                            floating = isPageScrolled,
-                        ),
-            ) {
-                Symbol(
-                    symbol = MiuixIcons.Symbol.More,
-                    contentDescription = stringResource(R.string.cloud_more_actions),
-                    weight = SymbolWeights.Medium,
-                    tint = MiuixTheme.colorScheme.onSurface,
+            if (isLiquidGlassSelected()) {
+                ViperLiquidIconButton(
+                    onClick = onToggleMoreMenu,
+                    backdrop = LocalLiquidContentBackdrop.current,
+                    modifier = Modifier.semantics { role = Role.Button },
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.More,
+                        contentDescription = stringResource(R.string.cloud_more_actions),
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UiDimens.GlassTopBarIcon),
+                    )
+                }
+            } else {
+                GlassIconButton(
+                    onClick = onToggleMoreMenu,
+                    inheritTopBarMaterial = true,
                     modifier =
                         Modifier
-                            .size(UiDimens.GlassTopBarIcon)
-                            .glassPopupAnchorContent(presetsMoreAnchor),
-                )
+                            .semantics { role = Role.Button }
+                            .glassPopupAnchor(
+                                anchor = presetsMoreAnchor,
+                                cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                floating = isPageScrolled,
+                            ),
+                ) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.More,
+                        contentDescription = stringResource(R.string.cloud_more_actions),
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier =
+                            Modifier
+                                .size(UiDimens.GlassTopBarIcon)
+                                .glassPopupAnchorContent(presetsMoreAnchor),
+                    )
+                }
             }
         }
     }
@@ -1029,6 +1090,7 @@ private fun SettingsTabSlot(
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+    val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
@@ -1038,6 +1100,7 @@ private fun SettingsTabSlot(
         globalMode = globalMode,
         themeMode = themeMode,
         blurEnabled = blurEnabled,
+        glassStyle = glassStyle,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
         includedAppsCount = includedApps.size,
@@ -1048,6 +1111,7 @@ private fun SettingsTabSlot(
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onThemeModeChanged = viewModel::setThemeMode,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onGlassStyleChanged = viewModel::setGlassStyle,
         onImportPresets = viewModel::importPresetFiles,
         onImportKernels = viewModel::importKernels,
         onImportVdcs = viewModel::importVdcs,
@@ -1064,6 +1128,7 @@ private fun SettingsPage(
     globalMode: Boolean,
     themeMode: ViperThemeMode,
     blurEnabled: Boolean,
+    glassStyle: ViperGlassStyle,
     appFilterMode: String,
     excludedAppsCount: Int,
     includedAppsCount: Int,
@@ -1074,6 +1139,7 @@ private fun SettingsPage(
     onGlobalModeChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit,
     onImportPresets: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
@@ -1132,6 +1198,7 @@ private fun SettingsPage(
         globalModeEnabled = globalMode,
         themeMode = themeMode,
         blurEnabled = blurEnabled,
+        glassStyle = glassStyle,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedAppsCount,
         includedAppsCount = includedAppsCount,
@@ -1141,6 +1208,7 @@ private fun SettingsPage(
         onGlobalModeChanged = onGlobalModeChanged,
         onThemeModeChanged = onThemeModeChanged,
         onBlurEnabledChanged = onBlurEnabledChanged,
+        onGlassStyleChanged = onGlassStyleChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
         onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },

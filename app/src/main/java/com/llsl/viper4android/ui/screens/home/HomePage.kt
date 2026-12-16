@@ -43,13 +43,13 @@ import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
 import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.screens.main.totalCount
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -267,13 +267,14 @@ private fun MasterHero(
                 },
             label = "masterPowerContent",
         )
-    Card(
+    ViperCard(
         onClick = {
             haptic.performHapticFeedback(
                 if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
             )
             onToggle()
         },
+        clickRole = Role.Switch,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
         insideMargin = PaddingValues(UiDimens.Standard),
@@ -374,7 +375,7 @@ private fun SetupAttentionBanner(
     modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Card(
+    ViperCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,

@@ -24,10 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
 import com.llsl.viper4android.ui.components.ViperFilterChip
 import com.llsl.viper4android.ui.components.ViperFilterRow
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -139,7 +139,7 @@ internal fun StreamErrorBanner(
     modifier: Modifier = Modifier,
 ) {
     if (appError == null && driverError == null) return
-    Card(
+    ViperCard(
         insideMargin = PaddingValues(UiDimens.Large),
         modifier =
             modifier

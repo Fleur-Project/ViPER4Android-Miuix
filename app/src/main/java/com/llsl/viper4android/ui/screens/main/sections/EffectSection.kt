@@ -36,16 +36,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RichText
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
+import com.llsl.viper4android.ui.components.ViperDialog
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidSwitch
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
@@ -101,12 +101,11 @@ fun EffectSection(
             label = "effect_chevron",
         )
 
-    Card(
+    ViperCard(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(vertical = EffectCardVerticalPadding),
-        colors = CardDefaults.defaultColors(),
     ) {
         Column {
             // Keep click and long-press scoped to the header so expanded sliders do not toggle collapse.
@@ -160,16 +159,25 @@ fun EffectSection(
                         },
                     endActions = {
                         if (hasEnableSwitch) {
-                            Switch(
-                                checked = enabled,
-                                onCheckedChange = if (toggleOnly) null else onEnabledChange,
-                                modifier =
-                                    if (toggleOnly) {
-                                        Modifier.clearAndSetSemantics {}
-                                    } else {
-                                        Modifier.semantics { contentDescription = title }
-                                    },
-                            )
+                            val switchModifier =
+                                if (toggleOnly) {
+                                    Modifier.clearAndSetSemantics {}
+                                } else {
+                                    Modifier.semantics { contentDescription = title }
+                                }
+                            if (isLiquidGlassSelected()) {
+                                ViperLiquidSwitch(
+                                    checked = enabled,
+                                    onCheckedChange = if (toggleOnly) null else onEnabledChange,
+                                    modifier = switchModifier,
+                                )
+                            } else {
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = if (toggleOnly) null else onEnabledChange,
+                                    modifier = switchModifier,
+                                )
+                            }
                         }
                         if (!toggleOnly) {
                             if (hasEnableSwitch) {
@@ -219,10 +227,9 @@ fun EffectSection(
     }
 
     if (mountHelpDialog || showHelpDialog) {
-        GlassDialog(
+        ViperDialog(
             onDismissRequest = { showHelpDialog = false },
             show = showHelpDialog,
-            backdrop = LocalViperBackdrop.current,
             title = title,
             onDismissFinished = {
                 if (!showHelpDialog) mountHelpDialog = false

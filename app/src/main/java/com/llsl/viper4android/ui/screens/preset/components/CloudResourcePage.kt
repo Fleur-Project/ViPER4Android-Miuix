@@ -45,10 +45,10 @@ import com.llsl.viper4android.ui.components.AlphabetScrollerContentEndReserve
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -112,7 +112,7 @@ internal fun CloudResourcePage(
         ) {
             if (staleError != null) {
                 item(key = "cloud_stale_warning", contentType = "cloud_stale_warning") {
-                    Card(
+                    ViperCard(
                         insideMargin = PaddingValues(UiDimens.Large),
                         modifier =
                             Modifier

@@ -390,6 +390,10 @@
     <string name="settings_blur_enabled">Glass blur effects</string>
     <string name="settings_blur_enabled_desc">Enable real-time backdrop blur and shader effects</string>
     <string name="settings_blur_unsupported">Requires Android 13 or newer with shader support</string>
+    <string name="settings_glass_style">Glass style</string>
+    <string name="glass_style_miuix">Miuix Frosted</string>
+    <string name="glass_style_liquid_glass">Liquid Glass</string>
+    <string name="settings_glass_style_requires_blur">Enable glass blur effects for full lens refraction</string>
     <string name="settings_auto_start">Auto-start on boot</string>
     <string name="settings_global_mode">Global mode</string>
     <string name="settings_import_preset">Import Preset</string>
@@ -564,6 +568,7 @@
     <string name="about_credit_viper4android_desc">Upstream app &amp; DSP engine integration</string>
     <string name="about_credit_viperfx_re_desc">ViPER4Android FX audio driver &amp; HAL module</string>
     <string name="about_credit_miuix_desc">Miuix UI, Glass, Blur &amp; Navigation components</string>
+    <string name="about_credit_liquid_glass_desc">AndroidLiquidGlass backdrop refraction &amp; physics engine</string>
     <string name="about_credit_original_desc">Original ViPER4Android</string>
     <string name="about_credit_dsp_re_desc">Reverse-engineering of the ViPERFX DSP</string>
     <string name="about_translators_section">Translators</string>

@@ -27,12 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.components.ViperDialog
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
@@ -46,8 +47,6 @@ import com.llsl.viper4android.utils.DriverVariant
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -156,15 +155,12 @@ fun DriverDownloadDialog(
     onDismiss: () -> Unit,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val backdrop = LocalViperBackdrop.current
-
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = {
             if (state.downloading) onCancelDownload()
             onDismiss()
         },
         show = show,
-        backdrop = backdrop,
         title = stringResource(R.string.driver_download_title),
         onDismissFinished = onDismissFinished,
     ) {
@@ -319,7 +315,6 @@ private fun ColumnScope.DownloadedBody(
     onOpenWith: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val backdrop = LocalViperBackdrop.current
     val semanticColors = ViperThemeTokens.semanticColors
 
     Row(
@@ -341,8 +336,8 @@ private fun ColumnScope.DownloadedBody(
         )
     }
     Spacer(modifier = Modifier.height(UiDimens.Medium))
-    GlassCard(
-        colors = viperGlassDialogCardColors(backdrop),
+    ViperGlassCard(
+        colors = viperGlassDialogCardColors(),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -400,7 +395,6 @@ private fun ColumnScope.ReleaseSelectionBody(
     onViewOnGithub: () -> Unit,
 ) {
     val context = LocalContext.current
-    val backdrop = LocalViperBackdrop.current
     val semanticColors = ViperThemeTokens.semanticColors
     val selectedAsset = state.selectedAsset
 
@@ -440,8 +434,8 @@ private fun ColumnScope.ReleaseSelectionBody(
         )
     }
     Spacer(modifier = Modifier.height(UiDimens.Medium))
-    GlassCard(
-        colors = viperGlassDialogCardColors(backdrop),
+    ViperGlassCard(
+        colors = viperGlassDialogCardColors(),
         modifier =
             Modifier
                 .fillMaxWidth()

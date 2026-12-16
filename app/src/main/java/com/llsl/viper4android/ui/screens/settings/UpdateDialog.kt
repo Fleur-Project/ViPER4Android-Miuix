@@ -21,9 +21,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperDialog
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
@@ -31,8 +32,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -51,21 +50,19 @@ fun UpdateDialog(
     show: Boolean = true,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    val backdrop = LocalViperBackdrop.current
     val bodyColor = MiuixTheme.colorScheme.onSurface
     val headingColor = MiuixTheme.colorScheme.primary
     val codeColor = MiuixTheme.colorScheme.onSurfaceSecondary
     val semanticColors = ViperThemeTokens.semanticColors
     val blocks = remember(release.body) { parseBlocks(release.body) }
-    val cardColors = viperGlassDialogCardColors(backdrop)
+    val cardColors = viperGlassDialogCardColors()
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = {
             if (downloading) onCancelDownload()
             onDismiss()
         },
         show = show,
-        backdrop = backdrop,
         title =
             stringResource(
                 if (upToDate) R.string.update_up_to_date_title else R.string.update_available_title,
@@ -89,7 +86,7 @@ fun UpdateDialog(
                 modifier = Modifier.padding(bottom = UiDimens.Medium),
             )
             if (blocks.isNotEmpty()) {
-                GlassCard(
+                ViperGlassCard(
                     colors = cardColors,
                     modifier =
                         Modifier

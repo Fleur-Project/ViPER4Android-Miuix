@@ -22,9 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
 
 @Composable
 fun InputDialog(
@@ -59,16 +57,15 @@ fun InputDialog(
 
     val text = state.text.toString()
 
-    GlassDialog(
+    ViperDialog(
         onDismissRequest = onDismiss,
         show = show,
-        backdrop = LocalViperBackdrop.current,
         title = title,
         summary = body,
         onDismissFinished = onDismissFinished,
     ) {
         Column {
-            GlassTextField(
+            ViperTextField(
                 state = state,
                 label = placeholder,
                 useLabelAsPlaceholder = true,

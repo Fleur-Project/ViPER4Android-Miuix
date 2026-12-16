@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.EqPreset
 import com.llsl.viper4android.effect.BuiltinPresets
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidSlider
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -535,7 +535,7 @@ fun EqEditorContent(
             )
             Spacer(modifier = Modifier.height(UiDimens.Large))
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            ViperCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall)) {
                     LabeledDropdown(
                         label = stringResource(R.string.label_preset),
@@ -589,18 +589,28 @@ fun EqEditorContent(
                             modifier = Modifier.width(UiDimens.EqBandLabelWidth),
                         )
                         val bandDbText = String.format(Locale.US, "%.1fdB", localBands[index])
-                        Slider(
-                            value = localBands[index],
-                            onValueChange = { applyBandChange(index, it) },
-                            valueRange = DB_MIN..DB_MAX,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .semantics {
-                                        contentDescription = label
-                                        stateDescription = bandDbText
-                                    },
-                        )
+                        val bandSliderModifier =
+                            Modifier
+                                .weight(1f)
+                                .semantics {
+                                    contentDescription = label
+                                    stateDescription = bandDbText
+                                }
+                        if (isLiquidGlassSelected()) {
+                            ViperLiquidSlider(
+                                value = localBands[index],
+                                onValueChange = { applyBandChange(index, it) },
+                                valueRange = DB_MIN..DB_MAX,
+                                modifier = bandSliderModifier,
+                            )
+                        } else {
+                            Slider(
+                                value = localBands[index],
+                                onValueChange = { applyBandChange(index, it) },
+                                valueRange = DB_MIN..DB_MAX,
+                                modifier = bandSliderModifier,
+                            )
+                        }
                         Spacer(modifier = Modifier.width(UiDimens.Medium))
                         Box(
                             modifier =
@@ -660,9 +670,8 @@ fun EqEditorContent(
                 modifier = scrollModifier.weight(1.15f),
             ) {
                 item(key = "eq_band_card", contentType = "eq_band_card") {
-                    Card(
+                    ViperCard(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.defaultColors(),
                     ) {
                         bandRowsContent(Modifier.fillMaxWidth())
                     }
@@ -673,9 +682,8 @@ fun EqEditorContent(
         Column(modifier = Modifier.fillMaxWidth()) {
             controlsColumn(Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(UiDimens.Medium))
-            Card(
+            ViperCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.defaultColors(),
             ) {
                 if (scrollableBands) {
                     ScrollableDialogBody(

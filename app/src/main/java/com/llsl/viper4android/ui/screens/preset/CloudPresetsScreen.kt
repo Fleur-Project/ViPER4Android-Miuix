@@ -62,11 +62,16 @@ import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.ViperIconDropdownMenu
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidIconButton
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidTabStrip
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.preset.components.CLOUD_PAGE_COUNT
@@ -91,7 +96,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -490,28 +494,45 @@ fun CloudPresetsScreen(
             if (readyCatalog != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
                     if (showFilterAction && (!isSelectionMode || batchProgress == null)) {
-                        GlassIconButton(
-                            onClick = {
-                                showMoreMenu = false
-                                showFilterMenu = !showFilterMenu
-                            },
-                            inheritTopBarMaterial = true,
-                            modifier =
-                                Modifier
-                                    .semantics { role = Role.Button }
-                                    .glassPopupAnchor(
-                                        anchor = filterAnchor,
-                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                        floating = isContentScrolled,
-                                    ),
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Filter,
-                                contentDescription = filterContentDesc,
-                                weight = SymbolWeights.Medium,
-                                tint = filterIconTint,
-                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(filterAnchor),
-                            )
+                        val onFilterClick = {
+                            showMoreMenu = false
+                            showFilterMenu = !showFilterMenu
+                        }
+                        if (isLiquidGlassSelected()) {
+                            ViperLiquidIconButton(
+                                onClick = onFilterClick,
+                                backdrop = LocalLiquidContentBackdrop.current,
+                                modifier = Modifier.semantics { role = Role.Button },
+                            ) {
+                                Symbol(
+                                    symbol = MiuixIcons.Symbol.Filter,
+                                    contentDescription = filterContentDesc,
+                                    weight = SymbolWeights.Medium,
+                                    tint = filterIconTint,
+                                    modifier = Modifier.size(UiDimens.GlassTopBarIcon),
+                                )
+                            }
+                        } else {
+                            GlassIconButton(
+                                onClick = onFilterClick,
+                                inheritTopBarMaterial = true,
+                                modifier =
+                                    Modifier
+                                        .semantics { role = Role.Button }
+                                        .glassPopupAnchor(
+                                            anchor = filterAnchor,
+                                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                            floating = isContentScrolled,
+                                        ),
+                            ) {
+                                Symbol(
+                                    symbol = MiuixIcons.Symbol.Filter,
+                                    contentDescription = filterContentDesc,
+                                    weight = SymbolWeights.Medium,
+                                    tint = filterIconTint,
+                                    modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(filterAnchor),
+                                )
+                            }
                         }
                     }
                     if (isSelectionMode) {
@@ -547,28 +568,45 @@ fun CloudPresetsScreen(
                                 },
                             )
                         }
-                        GlassIconButton(
-                            onClick = {
-                                showFilterMenu = false
-                                showMoreMenu = !showMoreMenu
-                            },
-                            inheritTopBarMaterial = true,
-                            modifier =
-                                Modifier
-                                    .semantics { role = Role.Button }
-                                    .glassPopupAnchor(
-                                        anchor = moreAnchor,
-                                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                        floating = isContentScrolled,
-                                    ),
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.More,
-                                contentDescription = stringResource(R.string.cloud_more_actions),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(moreAnchor),
-                            )
+                        val onMoreClick = {
+                            showFilterMenu = false
+                            showMoreMenu = !showMoreMenu
+                        }
+                        if (isLiquidGlassSelected()) {
+                            ViperLiquidIconButton(
+                                onClick = onMoreClick,
+                                backdrop = LocalLiquidContentBackdrop.current,
+                                modifier = Modifier.semantics { role = Role.Button },
+                            ) {
+                                Symbol(
+                                    symbol = MiuixIcons.Symbol.More,
+                                    contentDescription = stringResource(R.string.cloud_more_actions),
+                                    weight = SymbolWeights.Medium,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(UiDimens.GlassTopBarIcon),
+                                )
+                            }
+                        } else {
+                            GlassIconButton(
+                                onClick = onMoreClick,
+                                inheritTopBarMaterial = true,
+                                modifier =
+                                    Modifier
+                                        .semantics { role = Role.Button }
+                                        .glassPopupAnchor(
+                                            anchor = moreAnchor,
+                                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                            floating = isContentScrolled,
+                                        ),
+                            ) {
+                                Symbol(
+                                    symbol = MiuixIcons.Symbol.More,
+                                    contentDescription = stringResource(R.string.cloud_more_actions),
+                                    weight = SymbolWeights.Medium,
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(moreAnchor),
+                                )
+                            }
                         }
                     }
                 }
@@ -576,19 +614,34 @@ fun CloudPresetsScreen(
         },
         topBarBottomContent = { contentBackdrop ->
             if (catalogState !is CloudCatalogUiState.Error) {
-                val blurEnabled = LocalViperBlurEnabled.current
-                GlassTabRow(
-                    tabs = tabLabels,
-                    selectedIndex = tabCoordinator.selectedTab,
-                    onSelect = tabCoordinator::select,
-                    backdrop = contentBackdrop,
-                    surfaceAlpha = if (blurEnabled && isContentScrolled) 1f else 0f,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = UiDimens.Large)
-                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                )
+                if (isLiquidGlassSelected()) {
+                    ViperLiquidTabStrip(
+                        tabs = tabLabels,
+                        selectedIndex = tabCoordinator.selectedTab,
+                        onSelect = tabCoordinator::select,
+                        backdrop = LocalLiquidContentBackdrop.current,
+                        scrollable = false,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = UiDimens.Large)
+                                .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                    )
+                } else {
+                    val blurEnabled = LocalViperBlurEnabled.current
+                    GlassTabRow(
+                        tabs = tabLabels,
+                        selectedIndex = tabCoordinator.selectedTab,
+                        onSelect = tabCoordinator::select,
+                        backdrop = contentBackdrop,
+                        surfaceAlpha = if (blurEnabled && isContentScrolled) 1f else 0f,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = UiDimens.Large)
+                                .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                    )
+                }
             }
         },
         bottomBar = {
@@ -730,8 +783,8 @@ fun CloudPresetsScreen(
                 null -> {}
             }
         },
-        overlay = { overlayBackdrop ->
-            GlassIconDropdownMenu(
+        overlay = { _ ->
+            ViperIconDropdownMenu(
                 show = showFilterMenu,
                 onDismissRequest = { showFilterMenu = false },
                 anchor = filterAnchor,
@@ -745,10 +798,9 @@ fun CloudPresetsScreen(
                     )
                 },
                 entries = filterEntries,
-                backdrop = overlayBackdrop,
                 collapseOnSelection = true,
             )
-            GlassIconDropdownMenu(
+            ViperIconDropdownMenu(
                 show = showMoreMenu,
                 onDismissRequest = { showMoreMenu = false },
                 anchor = moreAnchor,
@@ -762,7 +814,6 @@ fun CloudPresetsScreen(
                     )
                 },
                 entries = moreEntries,
-                backdrop = overlayBackdrop,
                 collapseOnSelection = true,
             )
             val searchCategoryLabel =

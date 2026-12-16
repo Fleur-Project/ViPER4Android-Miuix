@@ -30,4 +30,12 @@ class ViperThemeModeTest {
         assertEquals(ColorSchemeMode.Light, ViperThemeMode.Light.colorSchemeMode)
         assertEquals(ColorSchemeMode.Dark, ViperThemeMode.Dark.colorSchemeMode)
     }
+
+    @Test
+    fun glassStyleFromKeyResolvesAllDefinedStylesAndFallsBackToMiuix() {
+        assertEquals(ViperGlassStyle.Miuix, ViperGlassStyle.fromKey("miuix"))
+        assertEquals(ViperGlassStyle.LiquidGlass, ViperGlassStyle.fromKey("liquid_glass"))
+        assertEquals(ViperGlassStyle.Miuix, ViperGlassStyle.fromKey(""))
+        assertEquals(ViperGlassStyle.Miuix, ViperGlassStyle.fromKey("unknown_style"))
+    }
 }

@@ -53,6 +53,9 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidTopAppBar
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.main.DriverStatus
@@ -94,6 +97,11 @@ private val UPSTREAM_CREDITS =
             title = "Miuix",
             subtitleRes = R.string.about_credit_miuix_desc,
             url = "https://github.com/compose-miuix-ui/miuix",
+        ),
+        CreditLink(
+            title = "AndroidLiquidGlass",
+            subtitleRes = R.string.about_credit_liquid_glass_desc,
+            url = "https://github.com/Kyant0/AndroidLiquidGlass",
         ),
         CreditLink(
             title = "Zhuhang & ViPER520",
@@ -212,18 +220,32 @@ fun AboutScreen(
     ViperLayeredScaffold(
         topBar = { contentBackdrop ->
             val blurEnabled = LocalViperBlurEnabled.current
-            GlassTopAppBar(
-                title = stringResource(R.string.settings_about_section),
-                isContentScrolled = isContentScrolled,
-                expandable = false,
-                progressiveBlur = contentBackdrop != null,
-                backdrop = contentBackdrop,
-                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
-                scrollBehavior = scrollBehavior,
-                titleAlpha = { topBarTitleAlpha },
-                backgroundAlpha = { ((computeHeroScrollProgress(listState) - 0.35f) / 0.25f).coerceIn(0f, 1f) },
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-            )
+            val barAlpha = { ((computeHeroScrollProgress(listState) - 0.35f) / 0.25f).coerceIn(0f, 1f) }
+            if (isLiquidGlassSelected()) {
+                ViperLiquidTopAppBar(
+                    title = stringResource(R.string.settings_about_section),
+                    isContentScrolled = isContentScrolled,
+                    backdrop = LocalLiquidContentBackdrop.current,
+                    expandable = false,
+                    scrollBehavior = scrollBehavior,
+                    titleAlpha = { topBarTitleAlpha },
+                    backgroundAlpha = barAlpha,
+                    navigationIcon = { MiuixBackButton(onClick = onBack) },
+                )
+            } else {
+                GlassTopAppBar(
+                    title = stringResource(R.string.settings_about_section),
+                    isContentScrolled = isContentScrolled,
+                    expandable = false,
+                    progressiveBlur = contentBackdrop != null,
+                    backdrop = contentBackdrop,
+                    titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
+                    scrollBehavior = scrollBehavior,
+                    titleAlpha = { topBarTitleAlpha },
+                    backgroundAlpha = barAlpha,
+                    navigationIcon = { MiuixBackButton(onClick = onBack) },
+                )
+            }
         },
         overlay = {
             SettingsUpdateDialogs(

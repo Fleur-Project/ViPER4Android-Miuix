@@ -24,17 +24,17 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.ui.components.ActionRow
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
+import com.llsl.viper4android.ui.components.ViperDropdownPreference
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.main.UpdateState
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -174,11 +174,14 @@ fun SettingsTabContent(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    glassStyle: ViperGlassStyle = ViperGlassStyle.Miuix,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit = {},
 ) {
     val themeModes = ViperThemeMode.entries
     val themeModeLabels = themeModes.map { stringResource(it.labelRes) }
+    val glassStyles = ViperGlassStyle.entries
+    val glassStyleLabels = glassStyles.map { stringResource(it.labelRes) }
     val shaderSupported = remember { isRuntimeShaderSupported() }
-    val backdrop = LocalViperBackdrop.current
 
     LazyColumn(
         state = listState,
@@ -230,13 +233,27 @@ fun SettingsTabContent(
         item(key = "appearance", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.settings_appearance_section))
             DialogCard {
-                GlassDropdownPreference(
+                ViperDropdownPreference(
                     items = themeModeLabels,
                     selectedIndex = themeModes.indexOf(themeMode).coerceAtLeast(0),
                     title = stringResource(R.string.settings_theme_mode),
-                    backdrop = backdrop,
                     onSelectedIndexChange = { index ->
                         themeModes.getOrNull(index)?.let(onThemeModeChanged)
+                    },
+                )
+                RowDivider()
+                ViperDropdownPreference(
+                    items = glassStyleLabels,
+                    selectedIndex = glassStyles.indexOf(glassStyle).coerceAtLeast(0),
+                    title = stringResource(R.string.settings_glass_style),
+                    summary =
+                        if (glassStyle == ViperGlassStyle.LiquidGlass && (!blurEnabled || !shaderSupported)) {
+                            stringResource(R.string.settings_glass_style_requires_blur)
+                        } else {
+                            null
+                        },
+                    onSelectedIndexChange = { index ->
+                        glassStyles.getOrNull(index)?.let(onGlassStyleChanged)
                     },
                 )
                 RowDivider()

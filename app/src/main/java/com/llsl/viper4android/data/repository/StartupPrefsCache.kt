@@ -2,16 +2,18 @@ package com.llsl.viper4android.data.repository
 
 import android.content.Context
 import androidx.core.content.edit
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 
 /**
  * Synchronous SharedPreferences mirror for cold-start appearance and onboarding flags so the first
- * Compose frame renders with the persisted theme, blur, and initial route instead of flashing defaults.
+ * Compose frame renders with the persisted theme, blur, glass style, and initial route instead of flashing defaults.
  */
 object StartupPrefsCache {
     private const val PREFS_NAME = "viper_startup_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_BLUR_ENABLED = "blur_enabled"
+    private const val KEY_GLASS_STYLE = "glass_style"
     private const val KEY_SETUP_COMPLETED = "setup_completed"
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -35,6 +37,18 @@ object StartupPrefsCache {
         enabled: Boolean,
     ) {
         prefs(context).edit { putBoolean(KEY_BLUR_ENABLED, enabled) }
+    }
+
+    fun readGlassStyle(context: Context): ViperGlassStyle {
+        val raw = prefs(context).getString(KEY_GLASS_STYLE, ViperGlassStyle.Miuix.key)
+        return ViperGlassStyle.fromKey(raw ?: ViperGlassStyle.Miuix.key)
+    }
+
+    fun writeGlassStyle(
+        context: Context,
+        style: ViperGlassStyle,
+    ) {
+        prefs(context).edit { putString(KEY_GLASS_STYLE, style.key) }
     }
 
     fun readSetupCompletedOrNull(context: Context): Boolean? {

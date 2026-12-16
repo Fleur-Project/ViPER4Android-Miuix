@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCard
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.screens.main.sections.AnalogXSection
 import com.llsl.viper4android.ui.screens.main.sections.AuditoryProtectionSection
@@ -52,7 +53,6 @@ import com.llsl.viper4android.ui.screens.main.sections.TubeSimulatorSection
 import com.llsl.viper4android.ui.screens.main.sections.ViperBassMonoSection
 import com.llsl.viper4android.ui.screens.main.sections.ViperBassSection
 import com.llsl.viper4android.ui.screens.main.sections.ViperClaritySection
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -228,7 +228,7 @@ private fun MasterOffBanner(
     modifier: Modifier = Modifier,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Card(
+    ViperCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,

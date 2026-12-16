@@ -50,15 +50,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogSectionLabel
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperBottomSheet
+import com.llsl.viper4android.ui.components.ViperGlassCard
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidIconButton
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -79,7 +81,7 @@ fun QuickControlsCustomizeSheet(
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit,
 ) {
-    val backdrop = LocalViperBackdrop.current
+    val liquidGlass = isLiquidGlassSelected()
     val listState = rememberLazyListState()
     var draftSelectedKeys by remember {
         mutableStateOf(QuickControlsCatalog.sanitizeKeys(initialSelectedKeys))
@@ -119,15 +121,14 @@ fun QuickControlsCustomizeSheet(
             }
     }
 
-    GlassBottomSheet(
+    ViperBottomSheet(
         onDismissRequest = onDismissRequest,
         show = show,
-        backdrop = backdrop,
         progressiveBlur = true,
         enableNestedScroll = draggingKey == null,
         title = stringResource(R.string.home_quick_controls_customize_title),
         startAction = {
-            GlassIconButton(onClick = onDismissRequest) {
+            val closeIcon: @Composable () -> Unit = {
                 Symbol(
                     symbol = MiuixIcons.Symbol.Close1,
                     contentDescription = stringResource(R.string.action_close),
@@ -136,14 +137,18 @@ fun QuickControlsCustomizeSheet(
                     modifier = Modifier.size(UiDimens.GlassTopBarIcon),
                 )
             }
+            if (liquidGlass) {
+                ViperLiquidIconButton(
+                    onClick = onDismissRequest,
+                    backdrop = LocalLiquidBackdrop.current,
+                    content = closeIcon,
+                )
+            } else {
+                GlassIconButton(onClick = onDismissRequest, content = closeIcon)
+            }
         },
         endAction = {
-            GlassIconButton(
-                onClick = {
-                    onConfirm(draftSelectedKeys)
-                    onDismissRequest()
-                },
-            ) {
+            val saveIcon: @Composable () -> Unit = {
                 Symbol(
                     symbol = MiuixIcons.Symbol.Ok,
                     contentDescription = stringResource(R.string.action_save),
@@ -151,6 +156,19 @@ fun QuickControlsCustomizeSheet(
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(UiDimens.GlassTopBarIcon),
                 )
+            }
+            val onSave = {
+                onConfirm(draftSelectedKeys)
+                onDismissRequest()
+            }
+            if (liquidGlass) {
+                ViperLiquidIconButton(
+                    onClick = onSave,
+                    backdrop = LocalLiquidBackdrop.current,
+                    content = saveIcon,
+                )
+            } else {
+                GlassIconButton(onClick = onSave, content = saveIcon)
             }
         },
         headerBottomContent = {
@@ -286,20 +304,18 @@ fun QuickControlsCustomizeSheet(
                     DialogSectionLabel(label = stringResource(R.string.home_quick_controls_available))
                 }
                 item(key = "available_card", contentType = "available_card") {
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            availableItems.forEachIndexed { idx, item ->
-                                AvailableQuickControlRow(
-                                    item = item,
-                                    onAdd = {
-                                        if (item.key !in draftSelectedKeys) {
-                                            draftSelectedKeys = draftSelectedKeys + item.key
-                                        }
-                                    },
-                                )
-                                if (idx != availableItems.lastIndex) {
-                                    RowDivider()
-                                }
+                    ViperGlassCard(modifier = Modifier.fillMaxWidth()) {
+                        availableItems.forEachIndexed { idx, item ->
+                            AvailableQuickControlRow(
+                                item = item,
+                                onAdd = {
+                                    if (item.key !in draftSelectedKeys) {
+                                        draftSelectedKeys = draftSelectedKeys + item.key
+                                    }
+                                },
+                            )
+                            if (idx != availableItems.lastIndex) {
+                                RowDivider()
                             }
                         }
                     }
@@ -368,7 +384,7 @@ private fun SelectedQuickControlRow(
     val moveDownLabel = stringResource(R.string.action_move_down)
     val dragHandleDesc = stringResource(R.string.home_quick_controls_drag_handle, label)
 
-    GlassCard(
+    ViperGlassCard(
         modifier =
             modifier
                 .fillMaxWidth()

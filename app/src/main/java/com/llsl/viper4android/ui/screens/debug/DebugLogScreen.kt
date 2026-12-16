@@ -58,6 +58,9 @@ import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidContentBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidFloatingActionButton
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.Dispatchers
@@ -203,20 +206,32 @@ fun DebugLogScreen(
                 enter = fadeIn() + scaleIn(initialScale = 0.85f),
                 exit = fadeOut() + scaleOut(targetScale = 0.85f),
             ) {
-                GlassFloatingActionButton(
-                    onClick = {
-                        scope.launch {
-                            listState.animateScrollToItem(filteredEntries.size, scrollOffset = Int.MAX_VALUE)
-                        }
-                    },
-                    backdrop = LocalViperContentBackdrop.current,
-                ) {
+                val jumpToLatest = {
+                    scope.launch {
+                        listState.animateScrollToItem(filteredEntries.size, scrollOffset = Int.MAX_VALUE)
+                    }
+                    Unit
+                }
+                val fabIcon: @Composable () -> Unit = {
                     Symbol(
                         symbol = MiuixIcons.Symbol.ArrowDown,
                         contentDescription = stringResource(R.string.debug_jump_to_latest),
                         weight = SymbolWeights.Regular,
                         tint = MiuixTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(UiDimens.IconMedium),
+                    )
+                }
+                if (isLiquidGlassSelected()) {
+                    ViperLiquidFloatingActionButton(
+                        onClick = jumpToLatest,
+                        backdrop = LocalLiquidContentBackdrop.current,
+                        content = fabIcon,
+                    )
+                } else {
+                    GlassFloatingActionButton(
+                        onClick = jumpToLatest,
+                        backdrop = LocalViperContentBackdrop.current,
+                        content = fabIcon,
                     )
                 }
             }

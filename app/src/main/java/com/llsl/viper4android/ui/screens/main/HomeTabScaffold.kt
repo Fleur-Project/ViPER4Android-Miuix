@@ -5,14 +5,21 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.liquid.LiquidAmbientBackground
+import com.llsl.viper4android.ui.components.liquid.LocalLiquidBackgroundBackdrop
+import com.llsl.viper4android.ui.components.liquid.ViperLiquidTopAppBar
+import com.llsl.viper4android.ui.components.liquid.isLiquidGlassSelected
+import com.llsl.viper4android.ui.components.liquid.rememberLiquidLayerBackdrop
 import com.llsl.viper4android.ui.components.rememberViperBackdrop
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -24,7 +31,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 
-/** Per-tab scaffold owning an isolated [GlassTopAppBar] and body backdrop inside the pager. */
+/** Per-tab scaffold owning an isolated [GlassTopAppBar] or [ViperLiquidTopAppBar] and body backdrop inside the pager. */
 @Composable
 internal fun HomeTabScaffold(
     title: String,
@@ -36,11 +43,15 @@ internal fun HomeTabScaffold(
     searchBarAlpha: () -> Float,
     presetSearchExpanded: Boolean,
     actions: @Composable RowScope.() -> Unit = {},
-    bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
+    bottomContent: @Composable (topBarBackdrop: Backdrop?, liquidBackdrop: com.kyant.backdrop.Backdrop?) -> Unit = { _, _ -> },
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
+    val liquidGlass = isLiquidGlassSelected()
     val blurEnabled = LocalViperBlurEnabled.current
     val pageBackdrop = rememberViperBackdrop()
+    val liquidPageBackdrop = rememberLiquidLayerBackdrop()
+    val liquidBackgroundBackdrop = rememberLiquidLayerBackdrop()
+
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
@@ -55,32 +66,74 @@ internal fun HomeTabScaffold(
                 } else {
                     Dp.Unspecified
                 }
-            GlassTopAppBar(
-                title = title,
-                isContentScrolled = isContentScrolled,
-                contentModifier =
-                    Modifier
-                        .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
-                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                backgroundAlpha = searchBarAlpha,
-                expandable = expandable,
-                progressiveBlur = pageBackdrop != null,
-                backdrop = pageBackdrop,
-                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
-                scrollBehavior = scrollBehavior,
-                centerObstructionStart = centerObstructionStart,
-                actions = actions,
-                bottomContent = { bottomContent(pageBackdrop) },
-            )
+            if (liquidGlass) {
+                ViperLiquidTopAppBar(
+                    title = title,
+                    isContentScrolled = isContentScrolled,
+                    backdrop = liquidPageBackdrop,
+                    contentModifier =
+                        Modifier
+                            .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                    backgroundAlpha = searchBarAlpha,
+                    expandable = expandable,
+                    scrollBehavior = scrollBehavior,
+                    centerObstructionStart = centerObstructionStart,
+                    actions = actions,
+                    bottomContent = { bottomContent(null, liquidPageBackdrop) },
+                )
+            } else {
+                GlassTopAppBar(
+                    title = title,
+                    isContentScrolled = isContentScrolled,
+                    contentModifier =
+                        Modifier
+                            .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                    backgroundAlpha = searchBarAlpha,
+                    expandable = expandable,
+                    progressiveBlur = pageBackdrop != null,
+                    backdrop = pageBackdrop,
+                    titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
+                    scrollBehavior = scrollBehavior,
+                    centerObstructionStart = centerObstructionStart,
+                    actions = actions,
+                    bottomContent = { bottomContent(pageBackdrop, null) },
+                )
+            }
         },
     ) { innerPadding ->
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+                    .then(
+                        when {
+                            liquidGlass && liquidPageBackdrop != null -> Modifier.layerBackdrop(liquidPageBackdrop)
+                            !liquidGlass && pageBackdrop != null -> Modifier.layerBackdrop(pageBackdrop)
+                            else -> Modifier
+                        },
+                    ),
         ) {
-            content(innerPadding.calculateTopPadding())
+            if (liquidGlass) {
+                LiquidAmbientBackground(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(
+                                if (liquidBackgroundBackdrop != null) {
+                                    Modifier.layerBackdrop(liquidBackgroundBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                )
+                CompositionLocalProvider(LocalLiquidBackgroundBackdrop provides liquidBackgroundBackdrop) {
+                    content(innerPadding.calculateTopPadding())
+                }
+            } else {
+                content(innerPadding.calculateTopPadding())
+            }
         }
     }
 }
