@@ -426,6 +426,9 @@
     <string name="per_app_filter_error">Could not load installed apps</string>
     <string name="action_retry">Retry</string>
     <string name="per_app_filter_show_system">Show system apps</string>
+    <string name="per_app_filter_section_selected_exclude">Excluded (%1$d)</string>
+    <string name="per_app_filter_section_selected_include">Included (%1$d)</string>
+    <string name="per_app_filter_section_other">Other apps</string>
 
     <!-- Update -->
     <string name="update_checking">Checking for updates\u2026</string>

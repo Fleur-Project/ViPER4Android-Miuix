@@ -42,6 +42,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_M
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
+import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
@@ -154,9 +155,19 @@ fun AppFilterScreen(
             val apps = installedApps ?: return@remember null
             val missing =
                 missingPackages.map { InstalledAppInfo(packageName = it, label = it, isSystemApp = false) }
-            (apps + missing)
-                .filter { app -> showSystemApps || !app.isSystemApp }
-                .sortedBy { it.label.lowercase() }
+            (apps + missing).filter { app -> showSystemApps || !app.isSystemApp }
+        }
+    val pinnedPackages =
+        remember(filterMode, installedApps != null) {
+            if (installedApps == null) emptySet() else activeSet
+        }
+    val appPartition =
+        remember(baseApps, pinnedPackages) {
+            baseApps?.let { partitionAppFilterApps(it, pinnedPackages) }
+        }
+    val activePinnedCount =
+        remember(appPartition, activeSet) {
+            appPartition?.selected?.count { it.packageName in activeSet } ?: 0
         }
 
     val listState = rememberLazyListState()
@@ -170,7 +181,7 @@ fun AppFilterScreen(
                 .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         actions = {
-            if (!loadFailed && baseApps != null) {
+            if (!loadFailed && appPartition != null) {
                 ViperTopBarIconButton(
                     symbol = MiuixIcons.Symbol.Search,
                     contentDescription = stringResource(R.string.per_app_filter_search),
@@ -184,13 +195,16 @@ fun AppFilterScreen(
                 label = stringResource(R.string.per_app_filter_search),
                 onDismissRequest = { searchExpanded = false },
             ) { searchPadding, searchModifier, searchListState, query ->
-                val source = baseApps.orEmpty()
                 val searchFiltered =
-                    remember(source, query) {
+                    remember(appPartition, query) {
+                        val ordered =
+                            appPartition
+                                ?.let { it.selected + it.unselected }
+                                .orEmpty()
                         if (query.isEmpty()) {
-                            source
+                            ordered
                         } else {
-                            source.filter { app ->
+                            ordered.filter { app ->
                                 app.label.contains(query, ignoreCase = true) ||
                                     app.packageName.contains(query, ignoreCase = true)
                             }
@@ -291,7 +305,7 @@ fun AppFilterScreen(
                         )
                     }
                 }
-            } else if (baseApps == null) {
+            } else if (appPartition == null) {
                 item(key = "loading", contentType = "loading_state") {
                     Column(
                         modifier =
@@ -310,6 +324,7 @@ fun AppFilterScreen(
                     }
                 }
             } else {
+                val hasSelectedSection = appPartition.selected.isNotEmpty()
                 item(key = "show_system", contentType = "toggle_card") {
                     DialogCard {
                         ToggleRow(
@@ -318,23 +333,80 @@ fun AppFilterScreen(
                             onCheckedChange = { showSystemApps = it },
                         )
                     }
-                    Spacer(modifier = Modifier.height(UiDimens.Large))
+                    if (!hasSelectedSection) {
+                        Spacer(modifier = Modifier.height(UiDimens.Large))
+                    }
                 }
 
-                if (baseApps.isEmpty()) {
+                if (!hasSelectedSection && appPartition.unselected.isEmpty()) {
                     item(key = "empty", contentType = "empty_state") {
                         DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
                     }
                 } else {
-                    appFilterListItems(
-                        apps = baseApps,
-                        activeSet = activeSet,
-                        onToggle = onToggle,
-                    )
+                    if (hasSelectedSection) {
+                        item(key = "section_selected", contentType = "section_header") {
+                            DialogSectionLabel(
+                                label =
+                                    stringResource(
+                                        if (isIncludeMode) {
+                                            R.string.per_app_filter_section_selected_include
+                                        } else {
+                                            R.string.per_app_filter_section_selected_exclude
+                                        },
+                                        activePinnedCount,
+                                    ),
+                            )
+                        }
+                        appFilterListItems(
+                            apps = appPartition.selected,
+                            activeSet = activeSet,
+                            onToggle = onToggle,
+                        )
+                    }
+                    if (appPartition.unselected.isNotEmpty()) {
+                        if (hasSelectedSection) {
+                            item(key = "section_unselected", contentType = "section_header") {
+                                DialogSectionLabel(
+                                    label = stringResource(R.string.per_app_filter_section_other),
+                                )
+                            }
+                        }
+                        appFilterListItems(
+                            apps = appPartition.unselected,
+                            activeSet = activeSet,
+                            onToggle = onToggle,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+internal data class AppFilterPartition(
+    val selected: List<InstalledAppInfo>,
+    val unselected: List<InstalledAppInfo>,
+)
+
+private val AppFilterSortOrder =
+    compareBy<InstalledAppInfo, String>(String.CASE_INSENSITIVE_ORDER) { it.label }
+        .thenBy { it.packageName }
+
+internal fun partitionAppFilterApps(
+    apps: List<InstalledAppInfo>,
+    pinnedPackages: Set<String>,
+): AppFilterPartition {
+    if (pinnedPackages.isEmpty()) {
+        return AppFilterPartition(
+            selected = emptyList(),
+            unselected = apps.sortedWith(AppFilterSortOrder),
+        )
+    }
+    val (selected, unselected) = apps.partition { it.packageName in pinnedPackages }
+    return AppFilterPartition(
+        selected = selected.sortedWith(AppFilterSortOrder),
+        unselected = unselected.sortedWith(AppFilterSortOrder),
+    )
 }
 
 private fun LazyListScope.appFilterListItems(
