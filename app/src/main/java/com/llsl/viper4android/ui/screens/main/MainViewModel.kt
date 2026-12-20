@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.IBinder
 import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.llsl.viper4android.BULK_OP_CHANNEL_ID
@@ -2072,6 +2073,114 @@ class MainViewModel
                 }
             }
         }
+
+        fun duplicatePreset(
+            id: Long,
+            newName: String,
+            onCreated: (Long) -> Unit = {},
+        ) {
+            val trimmed = newName.trim()
+            if (trimmed.isEmpty()) return
+            viewModelScope.launch(Dispatchers.IO) {
+                val preset = repository.getPresetById(id) ?: return@launch
+                val now = System.currentTimeMillis()
+                val newPreset =
+                    Preset(
+                        name = trimmed,
+                        settingsJson = preset.settingsJson,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                val newId = repository.savePreset(newPreset)
+                try {
+                    val file = File(getFilesDir("Preset"), "${sanitizePresetFileName(trimmed)}.json")
+                    FileOutputStream(file).use { fos ->
+                        fos.write(formatPresetExportJson(newPreset).toByteArray(Charsets.UTF_8))
+                        fos.fd.sync()
+                    }
+                } catch (e: Exception) {
+                    FileLogger.e("ViewModel", "duplicatePreset: file write failed for $trimmed", e)
+                }
+                launch(Dispatchers.Main) { onCreated(newId) }
+            }
+        }
+
+        fun exportPresetToUri(
+            id: Long,
+            uri: Uri,
+            onResult: (Boolean) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val preset = repository.getPresetById(id)
+                if (preset == null) {
+                    launch(Dispatchers.Main) { onResult(false) }
+                    return@launch
+                }
+                val ok =
+                    try {
+                        val json = formatPresetExportJson(preset)
+                        val context = getApplication<Application>()
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } != null
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "exportPresetToUri: failed for id=$id", e)
+                        false
+                    }
+                launch(Dispatchers.Main) { onResult(ok) }
+            }
+        }
+
+        fun preparePresetShareUri(
+            id: Long,
+            onResult: (Uri?, String?) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val preset = repository.getPresetById(id)
+                    if (preset == null) {
+                        launch(Dispatchers.Main) { onResult(null, null) }
+                        return@launch
+                    }
+                    val context = getApplication<Application>()
+                    val shareDir = File(context.cacheDir, "presets").apply { mkdirs() }
+                    shareDir.listFiles()?.forEach { file ->
+                        if (file.isFile && System.currentTimeMillis() - file.lastModified() > 60_000L) {
+                            file.delete()
+                        }
+                    }
+                    val fileName = "${sanitizePresetFileName(preset.name)}.v2.json"
+                    val outFile = File(shareDir, fileName)
+                    FileOutputStream(outFile).use { fos ->
+                        fos.write(formatPresetExportJson(preset).toByteArray(Charsets.UTF_8))
+                        fos.fd.sync()
+                    }
+                    val uri =
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            outFile,
+                        )
+                    launch(Dispatchers.Main) { onResult(uri, preset.name) }
+                } catch (e: Exception) {
+                    FileLogger.e("ViewModel", "preparePresetShareUri: failed for id=$id", e)
+                    launch(Dispatchers.Main) { onResult(null, null) }
+                }
+            }
+        }
+
+        private fun formatPresetExportJson(preset: Preset): String {
+            val obj = JSONObject(preset.settingsJson)
+            obj.put("name", preset.name)
+            obj.put("createdAt", preset.createdAt)
+            return obj.toString(2)
+        }
+
+        private fun sanitizePresetFileName(name: String): String =
+            name
+                .trim()
+                .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                .ifBlank { "preset" }
 
         private var lastDriverFrames: Long = -1
 

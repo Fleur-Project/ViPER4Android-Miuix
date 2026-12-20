@@ -696,4 +696,13 @@
     <string name="tune_reset_all_title">Reset all effects?</string>
     <string name="tune_reset_all_body">This resets all effect toggles and parameters to defaults. Saved presets, device profiles, and master enable stay unchanged.</string>
     <string name="tune_reset_all_done">All effects reset</string>
+    <string name="preset_export">Export</string>
+    <string name="preset_export_success">Preset exported</string>
+    <string name="preset_export_failed">Failed to export preset</string>
+    <string name="preset_share">Share</string>
+    <string name="preset_share_failed">Failed to share preset</string>
+    <string name="preset_duplicate">Duplicate</string>
+    <string name="preset_duplicate_title">Duplicate preset</string>
+    <string name="preset_duplicated">Preset duplicated</string>
+    <string name="preset_copy_suffix">Copy</string>
 </resources>

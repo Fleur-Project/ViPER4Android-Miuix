@@ -1,5 +1,9 @@
 package com.llsl.viper4android.ui.screens.preset
 
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -27,9 +32,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.ui.components.AlphabetFastScroller
@@ -59,12 +68,24 @@ import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Save
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
+import top.yukonga.miuix.kmp.symbol.Symbol
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.text.Collator
@@ -369,6 +390,9 @@ fun PresetDetailScreen(
     onUpdate: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     onBack: () -> Unit,
+    onExport: (Long, Uri, (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(false) },
+    onShare: (Long, (Uri?, String?) -> Unit) -> Unit = { _, cb -> cb(null, null) },
+    onDuplicate: (Long, String, () -> Unit) -> Unit = { _, _, cb -> cb() },
     vdcFiles: List<String> = emptyList(),
     kernelFiles: List<String> = emptyList(),
     isActive: Boolean = false,
@@ -381,6 +405,10 @@ fun PresetDetailScreen(
 
     var showRenameDialog by remember { mutableStateOf(false) }
     var mountRenameDialog by remember { mutableStateOf(false) }
+    var showDuplicateDialog by remember { mutableStateOf(false) }
+    var mountDuplicateDialog by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val moreAnchor = rememberGlassPopupAnchor()
     var showUpdateConfirm by remember { mutableStateOf(false) }
     var mountUpdateConfirm by remember { mutableStateOf(false) }
     var showLoadConfirm by remember { mutableStateOf(false) }
@@ -388,9 +416,87 @@ fun PresetDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var mountDeleteConfirm by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var snackbarHostState by remember { mutableStateOf<SnackbarHostState?>(null) }
     val updatedStr = stringResource(R.string.action_updated)
+    val exportLabel = stringResource(R.string.preset_export)
+    val exportSuccessStr = stringResource(R.string.preset_export_success)
+    val exportFailedStr = stringResource(R.string.preset_export_failed)
+    val shareLabel = stringResource(R.string.preset_share)
+    val shareFailedStr = stringResource(R.string.preset_share_failed)
+    val duplicateLabel = stringResource(R.string.preset_duplicate)
+    val duplicatedStr = stringResource(R.string.preset_duplicated)
+    val copySuffixStr = stringResource(R.string.preset_copy_suffix)
+
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val targetId = displayPreset?.id ?: return@rememberLauncherForActivityResult
+            if (uri == null) return@rememberLauncherForActivityResult
+            onExport(targetId, uri) { ok ->
+                scope.showViperSnackbar(
+                    snackbarHostState,
+                    if (ok) exportSuccessStr else exportFailedStr,
+                )
+            }
+        }
+
+    val moreEntries =
+        remember(displayPreset?.id, displayPreset?.name, exportLabel, shareLabel, duplicateLabel, shareFailedStr) {
+            val active = displayPreset ?: return@remember emptyList()
+            listOf(
+                DropdownEntry(
+                    items =
+                        listOf(
+                            DropdownItem(
+                                text = exportLabel,
+                                onClick = {
+                                    showMoreMenu = false
+                                    val safeName =
+                                        active.name
+                                            .trim()
+                                            .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                                            .ifBlank { "preset" }
+                                    exportLauncher.launch("$safeName.v2.json")
+                                },
+                            ),
+                            DropdownItem(
+                                text = shareLabel,
+                                onClick = {
+                                    showMoreMenu = false
+                                    onShare(active.id) { uri, name ->
+                                        if (uri == null) {
+                                            scope.showViperSnackbar(snackbarHostState, shareFailedStr)
+                                            return@onShare
+                                        }
+                                        val shareIntent =
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/json"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                putExtra(Intent.EXTRA_SUBJECT, name ?: active.name)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                        runCatching {
+                                            context.startActivity(Intent.createChooser(shareIntent, shareLabel))
+                                        }.onFailure {
+                                            scope.showViperSnackbar(snackbarHostState, shareFailedStr)
+                                        }
+                                    }
+                                },
+                            ),
+                            DropdownItem(
+                                text = duplicateLabel,
+                                onClick = {
+                                    showMoreMenu = false
+                                    mountDuplicateDialog = true
+                                    showDuplicateDialog = true
+                                },
+                            ),
+                        ),
+                ),
+            )
+        }
 
     ViperGlassScaffold(
         title = displayPreset?.name ?: stringResource(R.string.menu_presets),
@@ -398,18 +504,65 @@ fun PresetDetailScreen(
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         actions = {
             if (displayPreset != null) {
-                ViperTopBarIconButton(
-                    symbol = MiuixIcons.Symbol.Edit,
-                    contentDescription = stringResource(R.string.action_rename),
-                    onClick = {
-                        mountRenameDialog = true
-                        showRenameDialog = true
-                    },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                    ViperTopBarIconButton(
+                        symbol = MiuixIcons.Symbol.Edit,
+                        contentDescription = stringResource(R.string.action_rename),
+                        onClick = {
+                            mountRenameDialog = true
+                            showRenameDialog = true
+                        },
+                    )
+                    GlassIconButton(
+                        onClick = { showMoreMenu = !showMoreMenu },
+                        inheritTopBarMaterial = true,
+                        modifier =
+                            Modifier
+                                .semantics { role = Role.Button }
+                                .glassPopupAnchor(
+                                    anchor = moreAnchor,
+                                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                    floating = listState.canScrollBackward,
+                                ),
+                    ) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.More,
+                            contentDescription = stringResource(R.string.cloud_more_actions),
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier =
+                                Modifier
+                                    .size(UiDimens.GlassTopBarIcon)
+                                    .glassPopupAnchorContent(moreAnchor),
+                        )
+                    }
+                }
             }
         },
+        overlay = { overlayBackdrop ->
+            val currentSnackbarHost = LocalViperSnackbarHostState.current
+            LaunchedEffect(currentSnackbarHost) {
+                snackbarHostState = currentSnackbarHost
+            }
+            GlassIconDropdownMenu(
+                show = showMoreMenu,
+                onDismissRequest = { showMoreMenu = false },
+                anchor = moreAnchor,
+                anchorContent = {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.More,
+                        contentDescription = null,
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(UiDimens.GlassTopBarIcon),
+                    )
+                },
+                entries = moreEntries,
+                backdrop = overlayBackdrop,
+                collapseOnSelection = true,
+            )
+        },
         dialogs = {
-            val snackbarHostState = LocalViperSnackbarHostState.current
             val dialogPreset = displayPreset
             if (dialogPreset != null) {
                 if (mountRenameDialog) {
@@ -426,6 +579,26 @@ fun PresetDetailScreen(
                         show = showRenameDialog,
                         onDismissFinished = {
                             if (!showRenameDialog) mountRenameDialog = false
+                        },
+                    )
+                }
+
+                if (mountDuplicateDialog) {
+                    InputDialog(
+                        title = stringResource(R.string.preset_duplicate_title),
+                        initialValue = "${dialogPreset.name} ($copySuffixStr)",
+                        confirmLabel = stringResource(R.string.preset_duplicate),
+                        onConfirm = { name ->
+                            onDuplicate(dialogPreset.id, name) {
+                                scope.showViperSnackbar(snackbarHostState, duplicatedStr)
+                            }
+                            showDuplicateDialog = false
+                        },
+                        onDismiss = { showDuplicateDialog = false },
+                        placeholder = stringResource(R.string.preset_name_hint),
+                        show = showDuplicateDialog,
+                        onDismissFinished = {
+                            if (!showDuplicateDialog) mountDuplicateDialog = false
                         },
                     )
                 }

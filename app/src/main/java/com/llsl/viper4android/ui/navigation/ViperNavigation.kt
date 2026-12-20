@@ -205,6 +205,11 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     popRoute()
                 },
                 onBack = ::popRoute,
+                onExport = viewModel::exportPresetToUri,
+                onShare = viewModel::preparePresetShareUri,
+                onDuplicate = { id, newName, onDone ->
+                    viewModel.duplicatePreset(id, newName) { onDone() }
+                },
                 vdcFiles = vdcFiles,
                 kernelFiles = kernelFiles,
                 isActive = preset != null && preset.name == lastLoadedName,
