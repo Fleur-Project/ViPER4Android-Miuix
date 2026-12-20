@@ -147,11 +147,14 @@ fun ViperHomeScreen(
     val pagerState = pagerCoordinator.pagerState
     val coroutineScope = rememberCoroutineScope()
     var tuneCategory by rememberSaveable { mutableStateOf(TuneCategory.All) }
+    var tuneActiveOnly by rememberSaveable { mutableStateOf(false) }
 
     var presetSearchExpanded by remember { mutableStateOf(false) }
+    var tuneSearchExpanded by remember { mutableStateOf(false) }
+    val anySearchExpanded = presetSearchExpanded || tuneSearchExpanded
     var showPresetsMoreMenu by remember { mutableStateOf(false) }
     val presetsMoreAnchor = rememberGlassPopupAnchor()
-    val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
+    val searchBarAlpha = rememberGlassSearchBarAlpha(anySearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
@@ -165,7 +168,7 @@ fun ViperHomeScreen(
         state = navBackState,
         isBackEnabled =
             isTopRoute &&
-                !presetSearchExpanded &&
+                !anySearchExpanded &&
                 !showCustomizeQuickControls &&
                 updateState.release == null &&
                 !driverDownloadState.dialogOpen &&
@@ -178,6 +181,9 @@ fun ViperHomeScreen(
         if (pagerState.currentPage != TAB_PRESETS) {
             presetSearchExpanded = false
             showPresetsMoreMenu = false
+        }
+        if (pagerState.currentPage != TAB_TUNE) {
+            tuneSearchExpanded = false
         }
     }
 
@@ -351,7 +357,7 @@ fun ViperHomeScreen(
                             selectedIndex = pagerCoordinator.selectedPage,
                             onSelect = pagerCoordinator::select,
                             backdrop = contentBackdrop,
-                            visible = !presetSearchExpanded,
+                            visible = !anySearchExpanded,
                             modifier =
                                 Modifier
                                     .padding(horizontal = UiDimens.NavBarHorizontalPadding)
@@ -374,7 +380,7 @@ fun ViperHomeScreen(
                         modifier =
                             Modifier
                                 .graphicsLayer { alpha = searchBarAlpha.value }
-                                .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                                .then(if (anySearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
                     )
                 }
 
@@ -422,9 +428,29 @@ fun ViperHomeScreen(
                     collapseOnSelection = true,
                 )
 
+                val tuneEffectState by viewModel.uiState.collectAsStateWithLifecycle()
+                TuneSearchOverlay(
+                    expanded = tuneSearchExpanded,
+                    state = tuneEffectState,
+                    onSelectSection = { key ->
+                        tuneCategory = TuneCategory.All
+                        tuneActiveOnly = false
+                        val targetIndex =
+                            tuneSectionListIndex(
+                                key = key,
+                                masterEnabled = tuneEffectState.masterEnable,
+                                isWideWindow = isWideWindow,
+                            )
+                        tuneScrollBehavior.state.heightOffset = 0f
+                        tuneScrollBehavior.state.contentOffset = 0f
+                        coroutineScope.launch { tuneListState.scrollToItem(targetIndex) }
+                    },
+                    onDismissRequest = { tuneSearchExpanded = false },
+                )
+
                 val updateOverlayActive =
                     isTopRoute &&
-                        !presetSearchExpanded &&
+                        !anySearchExpanded &&
                         !showCustomizeQuickControls &&
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
@@ -450,7 +476,7 @@ fun ViperHomeScreen(
                     currentAppVersion = appVersionName,
                     active =
                         isTopRoute &&
-                            !presetSearchExpanded &&
+                            !anySearchExpanded &&
                             !showCustomizeQuickControls &&
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
@@ -492,12 +518,12 @@ fun ViperHomeScreen(
                         .pagerGestureOverride(
                             pagerState = pagerState,
                             flingBehavior = pagerFlingBehavior,
-                            enabled = !presetSearchExpanded,
+                            enabled = !anySearchExpanded,
                             onTriggered = {
                                 showPresetsMoreMenu = false
                                 pagerCoordinator.cancelAndSync()
                             },
-                        ).then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                        ).then(if (anySearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
             ) { page ->
                 val pageListState = listStates[page]
                 val pageScrollBehavior = scrollBehaviors[page]
@@ -525,12 +551,10 @@ fun ViperHomeScreen(
                     isWideWindow = isWideWindow,
                     railState = railState,
                     searchBarAlpha = { searchBarAlpha.value },
-                    presetSearchExpanded = presetSearchExpanded,
+                    presetSearchExpanded = anySearchExpanded,
                     actions = {
                         when (page) {
-                            TAB_HOME,
-                            TAB_TUNE,
-                            -> {
+                            TAB_HOME -> {
                                 HomeTopActions(
                                     viewModel = viewModel,
                                     onOpenDriverStatus = {
@@ -538,6 +562,17 @@ fun ViperHomeScreen(
                                         showDriverStatusDialog = true
                                     },
                                     onOpenDebugLog = onOpenDebugLog,
+                                )
+                            }
+
+                            TAB_TUNE -> {
+                                TuneTopActions(
+                                    viewModel = viewModel,
+                                    onOpenSearch = { tuneSearchExpanded = true },
+                                    onOpenDriverStatus = {
+                                        mountDriverStatusDialog = true
+                                        showDriverStatusDialog = true
+                                    },
                                 )
                             }
 
@@ -623,6 +658,8 @@ fun ViperHomeScreen(
                             TuneTabSlot(
                                 viewModel = viewModel,
                                 category = tuneCategory,
+                                activeOnly = tuneActiveOnly,
+                                onToggleActiveOnly = { tuneActiveOnly = it },
                                 listState = pageListState,
                                 contentPadding = tuneContentPadding,
                                 onOpenHome = { pagerCoordinator.select(TAB_HOME) },
@@ -725,6 +762,60 @@ private fun HomeTopActions(
                 onClick = onOpenDebugLog,
             )
         }
+    }
+}
+
+@Composable
+private fun TuneTopActions(
+    viewModel: MainViewModel,
+    onOpenSearch: () -> Unit,
+    onOpenDriverStatus: () -> Unit,
+) {
+    val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
+    val bypassStateDesc =
+        stringResource(
+            if (masterEnable) R.string.status_active else R.string.status_inactive,
+        )
+    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+        ViperTopBarIconButton(
+            symbol = MiuixIcons.Symbol.Power,
+            contentDescription = stringResource(R.string.action_ab_bypass),
+            tint =
+                if (masterEnable) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
+            semanticRole = Role.Switch,
+            modifier =
+                Modifier.semantics {
+                    toggleableState =
+                        if (masterEnable) {
+                            ToggleableState.On
+                        } else {
+                            ToggleableState.Off
+                        }
+                    stateDescription = bypassStateDesc
+                },
+            onClick = {
+                val next = !masterEnable
+                haptic.performHapticFeedback(
+                    if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                )
+                viewModel.setMasterEnabled(next)
+            },
+        )
+        ViperTopBarIconButton(
+            symbol = MiuixIcons.Symbol.Search,
+            contentDescription = stringResource(R.string.tune_search),
+            onClick = onOpenSearch,
+        )
+        ViperTopBarIconButton(
+            symbol = MiuixIcons.Symbol.Info,
+            contentDescription = stringResource(R.string.menu_driver_status),
+            onClick = onOpenDriverStatus,
+        )
     }
 }
 
@@ -943,6 +1034,8 @@ private fun HomeTabSlot(
 private fun TuneTabSlot(
     viewModel: MainViewModel,
     category: TuneCategory,
+    activeOnly: Boolean,
+    onToggleActiveOnly: (Boolean) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
     onOpenHome: () -> Unit,
@@ -960,6 +1053,8 @@ private fun TuneTabSlot(
         kernelFiles = kernelFiles,
         actions = effectActions,
         category = category,
+        activeOnly = activeOnly,
+        onToggleActiveOnly = onToggleActiveOnly,
         listState = listState,
         contentPadding = contentPadding,
         onOpenHome = onOpenHome,

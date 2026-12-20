@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui.screens.main
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
+import com.llsl.viper4android.ui.components.DialogCard
+import com.llsl.viper4android.ui.components.NavRow
+import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperSearchOverlay
+import com.llsl.viper4android.ui.components.ViperToggleChip
+import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.screens.main.sections.AnalogXSection
 import com.llsl.viper4android.ui.screens.main.sections.AuditoryProtectionSection
@@ -61,6 +68,9 @@ import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import kotlin.math.abs
+
+private const val OUTPUT_ACTIVE_EPSILON = 0.005f
 
 @Composable
 fun TunePage(
@@ -73,6 +83,8 @@ fun TunePage(
     onOpenHome: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    activeOnly: Boolean = false,
+    onToggleActiveOnly: (Boolean) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
 ) {
     EffectList(
@@ -84,6 +96,8 @@ fun TunePage(
         contentPadding = contentPadding,
         onOpenHome = onOpenHome,
         onOpenEqEditor = onOpenEqEditor,
+        activeOnly = activeOnly,
+        onToggleActiveOnly = onToggleActiveOnly,
         modifier = modifier,
         listState = listState,
     )
@@ -100,11 +114,21 @@ fun EffectList(
     onOpenHome: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    activeOnly: Boolean = false,
+    onToggleActiveOnly: (Boolean) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val filteredSections =
+    val categorySections =
         remember(category) {
             TUNE_SECTIONS.filter { category == TuneCategory.All || it.category == category }
+        }
+    val activeCountInCategory =
+        remember(categorySections, state) {
+            categorySections.count { it.isActive(state) }
+        }
+    val filteredSections =
+        remember(categorySections, state, activeOnly) {
+            if (activeOnly) categorySections.filter { it.isActive(state) } else categorySections
         }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -128,7 +152,30 @@ fun EffectList(
                     )
                 }
             }
-            if (isWideWindow) {
+            item(key = "tune_active_filter", contentType = "filter") {
+                val filterLabel =
+                    if (activeCountInCategory > 0) {
+                        stringResource(R.string.tune_active_only_count, activeCountInCategory)
+                    } else {
+                        stringResource(R.string.tune_active_only)
+                    }
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = UiDimens.XSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ViperToggleChip(
+                        label = filterLabel,
+                        checked = activeOnly,
+                        onCheckedChange = onToggleActiveOnly,
+                    )
+                }
+            }
+            if (filteredSections.isEmpty()) {
+                centeredEmptyItem(R.string.tune_active_empty)
+            } else if (isWideWindow) {
                 items(
                     items = sectionPairs,
                     key = { pair -> pair.first().key },
@@ -275,36 +322,122 @@ private fun MasterOffBanner(
     }
 }
 
+/** Full-screen glass search overlay filtering Tune effect cards by localized title and stage. */
+@Composable
+fun TuneSearchOverlay(
+    expanded: Boolean,
+    state: EffectState,
+    onSelectSection: (String) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val sectionTitles = TUNE_SECTIONS.associate { it.key to stringResource(it.titleRes) }
+    val categoryLabels = TuneCategory.entries.associateWith { stringResource(it.labelRes) }
+    ViperSearchOverlay(
+        expanded = expanded,
+        label = stringResource(R.string.tune_search),
+        onDismissRequest = onDismissRequest,
+    ) { contentPadding, listModifier, listState, query ->
+        val filtered =
+            remember(query, sectionTitles, categoryLabels) {
+                if (query.isEmpty()) {
+                    TUNE_SECTIONS
+                } else {
+                    TUNE_SECTIONS.filter { section ->
+                        val title = sectionTitles[section.key].orEmpty()
+                        val stage = categoryLabels[section.category].orEmpty()
+                        title.contains(query, ignoreCase = true) || stage.contains(query, ignoreCase = true)
+                    }
+                }
+            }
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            overscrollEffect = null,
+            modifier = listModifier,
+        ) {
+            if (filtered.isEmpty()) {
+                centeredEmptyItem(R.string.tune_search_empty)
+            } else {
+                item(key = "tune_search_results", contentType = "section_card") {
+                    DialogCard {
+                        filtered.forEachIndexed { index, section ->
+                            val isActive = section.isActive(state)
+                            NavRow(
+                                label = sectionTitles[section.key].orEmpty(),
+                                subtitle = categoryLabels[section.category],
+                                statusColor = if (isActive) MiuixTheme.colorScheme.primary else null,
+                                onClick = {
+                                    onDismissRequest()
+                                    onSelectSection(section.key)
+                                },
+                            )
+                            if (index != filtered.lastIndex) {
+                                RowDivider()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun tuneSectionListIndex(
+    key: String,
+    masterEnabled: Boolean,
+    isWideWindow: Boolean,
+): Int {
+    val idx = TUNE_SECTIONS.indexOfFirst { it.key == key }
+    if (idx < 0) return 0
+    val headerItems = (if (masterEnabled) 0 else 1) + 1
+    return headerItems + if (isWideWindow) idx / 2 else idx
+}
+
 @Immutable
 private data class TuneSectionDescriptor(
     val key: String,
     val category: TuneCategory,
+    @param:StringRes val titleRes: Int,
+    val isActive: (EffectState) -> Boolean,
 )
+
+private fun hasCustomMasterOutput(state: EffectState): Boolean =
+    abs(state.out.volume - 1.0f) > OUTPUT_ACTIVE_EPSILON ||
+        abs(state.out.channelPan) > OUTPUT_ACTIVE_EPSILON ||
+        abs(state.out.limiter - 1.0f) > OUTPUT_ACTIVE_EPSILON
 
 private val TUNE_SECTIONS =
     listOf(
-        TuneSectionDescriptor("masterLimiter", TuneCategory.Output),
-        TuneSectionDescriptor("playbackGainControl", TuneCategory.Dynamics),
-        TuneSectionDescriptor("lufs", TuneCategory.Dynamics),
-        TuneSectionDescriptor("multibandCompressor", TuneCategory.Dynamics),
-        TuneSectionDescriptor("fetCompressor", TuneCategory.Dynamics),
-        TuneSectionDescriptor("ddc", TuneCategory.Tone),
-        TuneSectionDescriptor("spectrumExtension", TuneCategory.Tone),
-        TuneSectionDescriptor("equalizer", TuneCategory.Tone),
-        TuneSectionDescriptor("dynamicEq", TuneCategory.Tone),
-        TuneSectionDescriptor("convolver", TuneCategory.Tone),
-        TuneSectionDescriptor("fieldSurround", TuneCategory.Space),
-        TuneSectionDescriptor("diffSurround", TuneCategory.Space),
-        TuneSectionDescriptor("stereoImager", TuneCategory.Space),
-        TuneSectionDescriptor("headphoneSurround", TuneCategory.Space),
-        TuneSectionDescriptor("reverb", TuneCategory.Space),
-        TuneSectionDescriptor("dynamicSystem", TuneCategory.Dynamics),
-        TuneSectionDescriptor("tubeSimulator", TuneCategory.Tone),
-        TuneSectionDescriptor("psychoacousticBass", TuneCategory.Tone),
-        TuneSectionDescriptor("bass", TuneCategory.Tone),
-        TuneSectionDescriptor("bassMono", TuneCategory.Tone),
-        TuneSectionDescriptor("clarity", TuneCategory.Tone),
-        TuneSectionDescriptor("cure", TuneCategory.Space),
-        TuneSectionDescriptor("analogX", TuneCategory.Tone),
-        TuneSectionDescriptor("speakerCorrection", TuneCategory.Output),
+        TuneSectionDescriptor("masterLimiter", TuneCategory.Output, R.string.section_master_limiter, ::hasCustomMasterOutput),
+        TuneSectionDescriptor("playbackGainControl", TuneCategory.Dynamics, R.string.section_agc) { it.playbackGainControl.enable },
+        TuneSectionDescriptor("lufs", TuneCategory.Dynamics, R.string.section_lufs_targeting) { it.lufs.enable },
+        TuneSectionDescriptor(
+            "multibandCompressor",
+            TuneCategory.Dynamics,
+            R.string.section_multiband_compressor,
+        ) { it.multibandCompressor.enable },
+        TuneSectionDescriptor("fetCompressor", TuneCategory.Dynamics, R.string.section_fet_compressor) { it.fetCompressor.enable },
+        TuneSectionDescriptor("ddc", TuneCategory.Tone, R.string.section_ddc) { it.ddc.enable },
+        TuneSectionDescriptor("spectrumExtension", TuneCategory.Tone, R.string.section_spectrum_extension) { it.spectrumExtension.enable },
+        TuneSectionDescriptor("equalizer", TuneCategory.Tone, R.string.section_equalizer) { it.eq.enable },
+        TuneSectionDescriptor("dynamicEq", TuneCategory.Tone, R.string.section_dynamic_eq) { it.dynamicEq.enable },
+        TuneSectionDescriptor("convolver", TuneCategory.Tone, R.string.section_convolver) { it.convolver.enable },
+        TuneSectionDescriptor("fieldSurround", TuneCategory.Space, R.string.section_field_surround) { it.fieldSurround.enable },
+        TuneSectionDescriptor("diffSurround", TuneCategory.Space, R.string.section_diff_surround) { it.diffSurround.enable },
+        TuneSectionDescriptor("stereoImager", TuneCategory.Space, R.string.section_stereo_imager) { it.stereoImager.enable },
+        TuneSectionDescriptor("headphoneSurround", TuneCategory.Space, R.string.section_headphone_surround) { it.headphoneSurround.enable },
+        TuneSectionDescriptor("reverb", TuneCategory.Space, R.string.section_reverb) { it.reverb.enable },
+        TuneSectionDescriptor("dynamicSystem", TuneCategory.Dynamics, R.string.section_dynamic_system) { it.dynamicSystem.enable },
+        TuneSectionDescriptor("tubeSimulator", TuneCategory.Tone, R.string.section_tube_simulator) { it.tubeSimulator.enable },
+        TuneSectionDescriptor("psychoacousticBass", TuneCategory.Tone, R.string.section_psycho_bass) { it.psychoacousticBass.enable },
+        TuneSectionDescriptor("bass", TuneCategory.Tone, R.string.section_viper_bass) { it.bass.enable },
+        TuneSectionDescriptor("bassMono", TuneCategory.Tone, R.string.section_viper_bass_mono) { it.bassMono.enable },
+        TuneSectionDescriptor("clarity", TuneCategory.Tone, R.string.section_viper_clarity) { it.clarity.enable },
+        TuneSectionDescriptor("cure", TuneCategory.Space, R.string.section_cure) { it.cure.enable },
+        TuneSectionDescriptor("analogX", TuneCategory.Tone, R.string.section_analogx) { it.analogX.enable },
+        TuneSectionDescriptor(
+            "speakerCorrection",
+            TuneCategory.Output,
+            R.string.section_speaker_optimization,
+        ) { it.speakerCorrection.enable },
     )
