@@ -656,7 +656,7 @@
     <string name="setup_welcome_title">ViPER4Android</string>
     <string name="setup_welcome_subtitle">Tuned audio processing built around Miuix and the ViPERFX DSP engine.</string>
     <string name="setup_welcome_item_appearance">Theme &amp; Glass</string>
-    <string name="setup_welcome_item_appearance_desc">Pick Monet, Light, or Dark appearance with optional runtime blur</string>
+    <string name="setup_welcome_item_appearance_desc">Choose System, Light, or Dark theme with optional dynamic color and blur</string>
     <string name="setup_welcome_item_driver">DSP driver &amp; HAL</string>
     <string name="setup_welcome_item_driver_desc">Verify your native driver and fetch the matching module</string>
     <string name="setup_welcome_item_routing">Session routing &amp; system</string>
