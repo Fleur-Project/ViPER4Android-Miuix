@@ -358,6 +358,7 @@ private fun SetupRouteContent(
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onThemeModeChanged = viewModel::setThemeMode,
+        onDynamicColorChanged = viewModel::toggleDynamicColor,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
         onAutoCheckUpdatesChanged = viewModel::toggleAutoCheckUpdates,
         onIncludeRcUpdatesChanged = viewModel::toggleIncludeRcUpdates,

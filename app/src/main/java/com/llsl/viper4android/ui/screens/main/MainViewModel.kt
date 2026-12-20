@@ -30,6 +30,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUT
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_START
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLUR_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DYNAMIC_COLOR
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_HOME_QUICK_CONTROLS
@@ -154,6 +155,7 @@ private data class SetupFlagSnapshot(
     val notificationsGranted: Boolean,
     val ignoringBatteryOptimizations: Boolean,
     val includeRcUpdates: Boolean,
+    val dynamicColorEnabled: Boolean,
 )
 
 @Suppress("StaticFieldLeak")
@@ -244,6 +246,10 @@ class MainViewModel
             field: MutableStateFlow<ViperThemeMode> =
             MutableStateFlow(StartupPrefsCache.readThemeMode(application))
 
+        val dynamicColorEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> =
+            MutableStateFlow(StartupPrefsCache.readDynamicColorEnabled(application))
+
         val blurEnabled: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> =
             MutableStateFlow(StartupPrefsCache.readBlurEnabled(application))
@@ -318,11 +324,13 @@ class MainViewModel
                 notificationsGranted,
                 ignoringBatteryOptimizations,
                 includeRcUpdates,
-            ) { notifications, battery, includeRc ->
+                dynamicColorEnabled,
+            ) { notifications, battery, includeRc, dynamicColor ->
                 SetupFlagSnapshot(
                     notificationsGranted = notifications,
                     ignoringBatteryOptimizations = battery,
                     includeRcUpdates = includeRc,
+                    dynamicColorEnabled = dynamicColor,
                 )
             }
 
@@ -344,6 +352,7 @@ class MainViewModel
                     ignoringBatteryOptimizations = flags.ignoringBatteryOptimizations,
                     autoStartEnabled = prefs.autoStartEnabled,
                     themeMode = prefs.themeMode,
+                    dynamicColorEnabled = flags.dynamicColorEnabled,
                     blurEnabled = prefs.blurEnabled,
                     appFilterMode = routing.appFilterMode,
                     excludedAppsCount = routing.excludedAppsCount,
@@ -591,10 +600,19 @@ class MainViewModel
             autoCheckUpdates.value = repository.getBooleanPreference(PREF_AUTO_CHECK_UPDATES, false).first()
             includeRcUpdates.value =
                 repository.getBooleanPreference(PREF_INCLUDE_RC_UPDATES, isRcBuild()).first()
-            val loadedThemeMode =
-                ViperThemeMode.fromKey(repository.getStringPreference(PREF_THEME_MODE, ViperThemeMode.MonetSystem.key).first())
+            val rawThemeMode = repository.getStringPreference(PREF_THEME_MODE, ViperThemeMode.System.key).first()
+            val loadedThemeMode = ViperThemeMode.fromKey(rawThemeMode)
+            val storedDynamicColor = repository.getBooleanPreferenceOrNull(PREF_DYNAMIC_COLOR).first()
+            val loadedDynamicColor =
+                storedDynamicColor ?: ViperThemeMode.isLegacyMonetKey(rawThemeMode)
             themeMode.value = loadedThemeMode
+            dynamicColorEnabled.value = loadedDynamicColor
             StartupPrefsCache.writeThemeMode(getApplication(), loadedThemeMode)
+            StartupPrefsCache.writeDynamicColorEnabled(getApplication(), loadedDynamicColor)
+            if (storedDynamicColor == null || ViperThemeMode.isLegacyMonetKey(rawThemeMode)) {
+                repository.setStringPreference(PREF_THEME_MODE, loadedThemeMode.key)
+                repository.setBooleanPreference(PREF_DYNAMIC_COLOR, loadedDynamicColor)
+            }
 
             val loadedBlurEnabled = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
             blurEnabled.value = loadedBlurEnabled
@@ -2095,6 +2113,12 @@ class MainViewModel
             themeMode.value = mode
             StartupPrefsCache.writeThemeMode(getApplication(), mode)
             viewModelScope.launch { repository.setStringPreference(PREF_THEME_MODE, mode.key) }
+        }
+
+        fun toggleDynamicColor(enabled: Boolean) {
+            dynamicColorEnabled.value = enabled
+            StartupPrefsCache.writeDynamicColorEnabled(getApplication(), enabled)
+            viewModelScope.launch { repository.setBooleanPreference(PREF_DYNAMIC_COLOR, enabled) }
         }
 
         fun toggleBlurEnabled(enabled: Boolean) {

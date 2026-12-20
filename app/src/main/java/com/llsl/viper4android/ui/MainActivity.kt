@@ -29,9 +29,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
             val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
             ViperTheme(
                 themeMode = themeMode,
+                dynamicColorEnabled = dynamicColorEnabled,
                 blurEnabled = blurEnabled,
                 onResolvedDarkThemeChanged = ::updateEdgeToEdge,
             ) {

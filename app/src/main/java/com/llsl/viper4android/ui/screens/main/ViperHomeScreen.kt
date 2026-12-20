@@ -1028,6 +1028,7 @@ private fun SettingsTabSlot(
     val autoStart by viewModel.autoStartEnabled.collectAsStateWithLifecycle()
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
     val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
@@ -1037,6 +1038,7 @@ private fun SettingsTabSlot(
         autoStart = autoStart,
         globalMode = globalMode,
         themeMode = themeMode,
+        dynamicColorEnabled = dynamicColorEnabled,
         blurEnabled = blurEnabled,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
@@ -1047,6 +1049,7 @@ private fun SettingsTabSlot(
         onAutoStartChanged = viewModel::toggleAutoStart,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onThemeModeChanged = viewModel::setThemeMode,
+        onDynamicColorChanged = viewModel::toggleDynamicColor,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
         onImportPresets = viewModel::importPresetFiles,
         onImportKernels = viewModel::importKernels,
@@ -1063,6 +1066,7 @@ private fun SettingsPage(
     autoStart: Boolean,
     globalMode: Boolean,
     themeMode: ViperThemeMode,
+    dynamicColorEnabled: Boolean,
     blurEnabled: Boolean,
     appFilterMode: String,
     excludedAppsCount: Int,
@@ -1073,6 +1077,7 @@ private fun SettingsPage(
     onAutoStartChanged: (Boolean) -> Unit,
     onGlobalModeChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
     onImportPresets: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
@@ -1131,6 +1136,7 @@ private fun SettingsPage(
         autoStartEnabled = autoStart,
         globalModeEnabled = globalMode,
         themeMode = themeMode,
+        dynamicColorEnabled = dynamicColorEnabled,
         blurEnabled = blurEnabled,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedAppsCount,
@@ -1140,6 +1146,7 @@ private fun SettingsPage(
         onAutoStartChanged = onAutoStartChanged,
         onGlobalModeChanged = onGlobalModeChanged,
         onThemeModeChanged = onThemeModeChanged,
+        onDynamicColorChanged = onDynamicColorChanged,
         onBlurEnabledChanged = onBlurEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,

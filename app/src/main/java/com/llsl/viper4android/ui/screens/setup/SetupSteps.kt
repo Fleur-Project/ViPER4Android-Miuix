@@ -237,9 +237,12 @@ private fun WelcomeHighlightRow(
 @Composable
 internal fun AppearanceStepContent(
     themeMode: ViperThemeMode,
+    dynamicColorEnabled: Boolean,
+    dynamicColorSupported: Boolean,
     blurEnabled: Boolean,
     shaderSupported: Boolean,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
 ) {
     val themeModes = ViperThemeMode.entries
@@ -268,6 +271,21 @@ internal fun AppearanceStepContent(
         }
         Spacer(modifier = Modifier.height(UiDimens.Large))
         DialogCard {
+            ToggleRow(
+                label = stringResource(R.string.settings_dynamic_color),
+                subtitle =
+                    stringResource(
+                        if (dynamicColorSupported) {
+                            R.string.settings_dynamic_color_desc
+                        } else {
+                            R.string.settings_dynamic_color_unsupported
+                        },
+                    ),
+                checked = dynamicColorEnabled && dynamicColorSupported,
+                enabled = dynamicColorSupported,
+                onCheckedChange = onDynamicColorChanged,
+            )
+            RowDivider()
             ToggleRow(
                 label = stringResource(R.string.settings_blur_enabled),
                 subtitle =

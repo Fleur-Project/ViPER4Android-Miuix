@@ -371,12 +371,12 @@
     <string name="settings_files_section">文件</string>
     <string name="settings_about_section">关于</string>
     <string name="settings_theme_mode">Theme</string>
-    <string name="theme_mode_monet_system">Dynamic (System)</string>
-    <string name="theme_mode_monet_light">Dynamic (Light)</string>
-    <string name="theme_mode_monet_dark">Dynamic (Dark)</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color</string>
+    <string name="settings_dynamic_color_desc">Match accent and surface colors to your wallpaper</string>
+    <string name="settings_dynamic_color_unsupported">Requires Android 12 or newer</string>
     <string name="settings_blur_enabled">Glass blur effects</string>
     <string name="settings_blur_enabled_desc">Enable real-time backdrop blur and shader effects</string>
     <string name="settings_blur_unsupported">Requires Android 13 or newer with shader support</string>

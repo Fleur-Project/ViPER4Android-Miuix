@@ -77,6 +77,7 @@ import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.ui.theme.isDynamicColorSupported
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -112,6 +113,7 @@ fun SetupScreen(
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit = {},
     onBlurEnabledChanged: (Boolean) -> Unit,
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
@@ -178,6 +180,7 @@ fun SetupScreen(
         onGlobalModeChanged = onGlobalModeChanged,
         onAutoStartChanged = onAutoStartChanged,
         onThemeModeChanged = onThemeModeChanged,
+        onDynamicColorChanged = onDynamicColorChanged,
         onBlurEnabledChanged = onBlurEnabledChanged,
         onAutoCheckUpdatesChanged = onAutoCheckUpdatesChanged,
         onIncludeRcUpdatesChanged = onIncludeRcUpdatesChanged,
@@ -238,6 +241,7 @@ fun SetupScreenContent(
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit = {},
     onBlurEnabledChanged: (Boolean) -> Unit,
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
@@ -264,6 +268,7 @@ fun SetupScreenContent(
 ) {
     val context = LocalContext.current
     val currentAppVersion = remember(context) { readAppVersionInfo(context).versionName }
+    val dynamicColorSupported = remember { isDynamicColorSupported() }
     val shaderSupported = remember { isRuntimeShaderSupported() }
 
     val steps = remember(isFirstRun) { stepsForSetup(isFirstRun) }
@@ -383,9 +388,12 @@ fun SetupScreenContent(
                         SetupStep.Appearance -> {
                             AppearanceStepContent(
                                 themeMode = state.themeMode,
+                                dynamicColorEnabled = state.dynamicColorEnabled,
+                                dynamicColorSupported = dynamicColorSupported,
                                 blurEnabled = state.blurEnabled,
                                 shaderSupported = shaderSupported,
                                 onThemeModeChanged = onThemeModeChanged,
+                                onDynamicColorChanged = onDynamicColorChanged,
                                 onBlurEnabledChanged = onBlurEnabledChanged,
                             )
                         }

@@ -114,6 +114,12 @@ class ViperRepository
                 emitAll(dataStore.data.map { it[booleanPreferencesKey(key)] ?: default })
             }
 
+        fun getBooleanPreferenceOrNull(key: String): Flow<Boolean?> =
+            flow {
+                ensureV2Initialized()
+                emitAll(dataStore.data.map { it[booleanPreferencesKey(key)] })
+            }
+
         val aidlMode: Boolean by lazy {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return@lazy false
             hasAidlEffectFactoryService()
@@ -275,6 +281,7 @@ class ViperRepository
             const val PREF_INCLUDED_APPS = "included_apps"
             const val PREF_APP_FILTER_MODE = "app_filter_mode"
             const val PREF_THEME_MODE = "theme_mode"
+            const val PREF_DYNAMIC_COLOR = "dynamic_color"
             const val PREF_BLUR_ENABLED = "blur_enabled"
             const val PREF_SETUP_COMPLETED = "setup_completed"
             const val PREF_HOME_QUICK_CONTROLS = "home_quick_controls"

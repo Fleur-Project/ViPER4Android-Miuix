@@ -51,6 +51,7 @@ class SetupScreenUiTest {
                     },
                     onAutoStartChanged = { state = state.copy(autoStartEnabled = it) },
                     onThemeModeChanged = { state = state.copy(themeMode = it) },
+                    onDynamicColorChanged = { state = state.copy(dynamicColorEnabled = it) },
                     onBlurEnabledChanged = { state = state.copy(blurEnabled = it) },
                     onRequestNotifications = {},
                     onOpenBatterySettings = {},
@@ -71,6 +72,7 @@ class SetupScreenUiTest {
         // Advance to Appearance
         composeRule.onNodeWithText("Get started").performClick()
         composeRule.onNodeWithText("Personalize look").assertExists()
+        composeRule.onNodeWithText("Dynamic color").assertExists()
 
         // Advance to Driver
         composeRule.onNodeWithText("Next").performClick()

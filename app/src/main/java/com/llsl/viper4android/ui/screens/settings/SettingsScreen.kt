@@ -32,6 +32,7 @@ import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.ui.theme.isDynamicColorSupported
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
@@ -156,6 +157,7 @@ fun SettingsTabContent(
     autoStartEnabled: Boolean,
     globalModeEnabled: Boolean,
     themeMode: ViperThemeMode,
+    dynamicColorEnabled: Boolean,
     blurEnabled: Boolean,
     appFilterMode: String,
     excludedAppsCount: Int,
@@ -165,6 +167,7 @@ fun SettingsTabContent(
     onAutoStartChanged: (Boolean) -> Unit,
     onGlobalModeChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit,
     onBlurEnabledChanged: (Boolean) -> Unit,
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
@@ -177,6 +180,7 @@ fun SettingsTabContent(
 ) {
     val themeModes = ViperThemeMode.entries
     val themeModeLabels = themeModes.map { stringResource(it.labelRes) }
+    val dynamicColorSupported = remember { isDynamicColorSupported() }
     val shaderSupported = remember { isRuntimeShaderSupported() }
     val backdrop = LocalViperBackdrop.current
 
@@ -238,6 +242,21 @@ fun SettingsTabContent(
                     onSelectedIndexChange = { index ->
                         themeModes.getOrNull(index)?.let(onThemeModeChanged)
                     },
+                )
+                RowDivider()
+                ToggleRow(
+                    label = stringResource(R.string.settings_dynamic_color),
+                    subtitle =
+                        stringResource(
+                            if (dynamicColorSupported) {
+                                R.string.settings_dynamic_color_desc
+                            } else {
+                                R.string.settings_dynamic_color_unsupported
+                            },
+                        ),
+                    checked = dynamicColorEnabled && dynamicColorSupported,
+                    enabled = dynamicColorSupported,
+                    onCheckedChange = onDynamicColorChanged,
                 )
                 RowDivider()
                 ToggleRow(
