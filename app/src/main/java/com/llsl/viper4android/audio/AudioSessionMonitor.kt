@@ -55,6 +55,8 @@ class AudioSessionMonitor(
         FileLogger.i(TAG, "Playback monitor stopped")
     }
 
+    fun canQuerySessions(): Boolean = isSystemPrivileged || RootShell.isRootAvailable()
+
     fun getActiveSessions(): Map<Int, String> =
         synchronized(activePiids) {
             val result = mutableMapOf<Int, String>()

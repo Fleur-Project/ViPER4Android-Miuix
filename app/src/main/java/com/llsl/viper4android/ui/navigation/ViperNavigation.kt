@@ -317,6 +317,7 @@ fun ViperNavigation(
                 onToggleIncluded = viewModel::setAppIncluded,
                 loadInstalledApps = viewModel::loadInstalledApps,
                 onBack = ::popRoute,
+                onGetActiveSessions = viewModel::getActiveSessionsSnapshot,
             )
         }
 

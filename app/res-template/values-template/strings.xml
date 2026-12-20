@@ -810,4 +810,17 @@
     <string name="qs_tile_preset_cycle_label">ViPER Preset</string>
     <string name="qs_tile_preset_cycle_empty">No favorites</string>
     <string name="qs_tile_preset_cycle_ready">Tap to cycle</string>
+    <string name="sessions_monitor_title">Active sessions</string>
+    <string name="sessions_refresh">Refresh sessions</string>
+    <string name="sessions_global_mode_hint">Active session monitoring is only available in Per-app mode.</string>
+    <string name="sessions_master_off_hint">Master processing is currently off.</string>
+    <string name="sessions_unavailable_hint">Requires root or system audio routing permission to inspect active playback sessions.</string>
+    <string name="sessions_empty">No active playback sessions detected.</string>
+    <string name="sessions_status_processing">Processing</string>
+    <string name="sessions_status_filtered">Filtered out</string>
+    <string name="sessions_status_unmatched">Unmatched</string>
+    <string name="sessions_rule_exclude">Exclude</string>
+    <string name="sessions_rule_unexclude">Remove exclusion</string>
+    <string name="sessions_rule_include">Include</string>
+    <string name="sessions_rule_remove">Remove</string>
 </resources>

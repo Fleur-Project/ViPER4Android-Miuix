@@ -67,6 +67,7 @@ import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
+import com.llsl.viper4android.service.ActiveSessionsSnapshot
 import com.llsl.viper4android.service.ViperService
 import com.llsl.viper4android.ui.screens.assets.LocalAudioAsset
 import com.llsl.viper4android.ui.screens.home.QuickControlsCatalog
@@ -2657,6 +2658,14 @@ class MainViewModel
             autoStartEnabled.value = enabled
             viewModelScope.launch { repository.setBooleanPreference(PREF_AUTO_START, enabled) }
         }
+
+        fun getActiveSessionsSnapshot(): ActiveSessionsSnapshot =
+            viperService?.getActiveSessionsSnapshot()
+                ?: ActiveSessionsSnapshot(
+                    available = false,
+                    globalMode = globalModeEnabled.value,
+                    masterEnabled = masterEnable.value,
+                )
 
         fun toggleGlobalMode(enabled: Boolean) {
             globalModeEnabled.value = enabled

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -40,6 +41,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_EXCLUDE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_INCLUDE
+import com.llsl.viper4android.service.ActiveSessionsSnapshot
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogEmptyState
 import com.llsl.viper4android.ui.components.DialogSectionLabel
@@ -64,12 +66,13 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private object AppIconCache {
+internal object AppIconCache {
     private val entries = LruCache<String, ImageBitmap>(96)
 
     suspend fun load(
@@ -102,12 +105,15 @@ fun AppFilterScreen(
     onToggleIncluded: (String, Boolean) -> Unit,
     loadInstalledApps: ((List<InstalledAppInfo>) -> Unit, () -> Unit) -> Unit,
     onBack: () -> Unit,
+    onGetActiveSessions: () -> ActiveSessionsSnapshot = { ActiveSessionsSnapshot() },
 ) {
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var loadAttempt by remember { mutableIntStateOf(0) }
     var showSystemApps by remember { mutableStateOf(false) }
     var searchExpanded by remember { mutableStateOf(false) }
+    var showSessionsSheet by remember { mutableStateOf(false) }
+    var mountSessionsSheet by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
 
     val isIncludeMode = filterMode == FILTER_MODE_INCLUDE
@@ -181,11 +187,36 @@ fun AppFilterScreen(
                 .then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
         navigationIcon = { MiuixBackButton(onClick = onBack) },
         actions = {
-            if (!loadFailed && appPartition != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
                 ViperTopBarIconButton(
-                    symbol = MiuixIcons.Symbol.Search,
-                    contentDescription = stringResource(R.string.per_app_filter_search),
-                    onClick = { searchExpanded = true },
+                    symbol = MiuixIcons.Symbol.Info,
+                    contentDescription = stringResource(R.string.sessions_monitor_title),
+                    onClick = {
+                        mountSessionsSheet = true
+                        showSessionsSheet = true
+                    },
+                )
+                if (!loadFailed && appPartition != null) {
+                    ViperTopBarIconButton(
+                        symbol = MiuixIcons.Symbol.Search,
+                        contentDescription = stringResource(R.string.per_app_filter_search),
+                        onClick = { searchExpanded = true },
+                    )
+                }
+            }
+        },
+        dialogs = {
+            if (mountSessionsSheet) {
+                ActiveSessionsSheet(
+                    show = showSessionsSheet,
+                    filterMode = filterMode,
+                    activeSet = activeSet,
+                    onLoadSnapshot = onGetActiveSessions,
+                    onToggleRule = onToggle,
+                    onDismissRequest = { showSessionsSheet = false },
+                    onDismissFinished = {
+                        if (!showSessionsSheet) mountSessionsSheet = false
+                    },
                 )
             }
         },

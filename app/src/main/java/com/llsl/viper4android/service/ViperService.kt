@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
+import androidx.compose.runtime.Immutable
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -40,6 +41,28 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32
 import javax.inject.Inject
+
+@Immutable
+enum class SessionStatus {
+    Processing,
+    FilteredOut,
+    Unmatched,
+}
+
+@Immutable
+data class ActiveSessionInfo(
+    val sessionId: Int,
+    val packageName: String,
+    val status: SessionStatus,
+)
+
+@Immutable
+data class ActiveSessionsSnapshot(
+    val available: Boolean = false,
+    val globalMode: Boolean = false,
+    val masterEnabled: Boolean = false,
+    val sessions: List<ActiveSessionInfo> = emptyList(),
+)
 
 @AndroidEntryPoint
 class ViperService : LifecycleService() {
@@ -410,6 +433,41 @@ class ViperService : LifecycleService() {
             )
         monitor.start()
         sessionMonitor = monitor
+    }
+
+    fun getActiveSessionsSnapshot(): ActiveSessionsSnapshot {
+        if (globalMode) {
+            return ActiveSessionsSnapshot(available = true, globalMode = true, masterEnabled = masterEnabled)
+        }
+        if (!masterEnabled) {
+            return ActiveSessionsSnapshot(available = true, globalMode = false, masterEnabled = false)
+        }
+        val monitor = sessionMonitor ?: return ActiveSessionsSnapshot(available = false, masterEnabled = true)
+        if (!monitor.canQuerySessions()) {
+            return ActiveSessionsSnapshot(available = false, masterEnabled = true)
+        }
+        val openSessions = effectRegistry.getOpenSessions()
+        val activePlayback = monitor.getActiveSessions()
+        val merged = linkedMapOf<Int, ActiveSessionInfo>()
+        openSessions.forEach { (sid, pkg) ->
+            merged[sid] = ActiveSessionInfo(sessionId = sid, packageName = pkg, status = SessionStatus.Processing)
+        }
+        activePlayback.forEach { (sid, pkg) ->
+            if (sid !in merged) {
+                val status = if (isAppAllowed(pkg)) SessionStatus.Unmatched else SessionStatus.FilteredOut
+                merged[sid] = ActiveSessionInfo(sessionId = sid, packageName = pkg, status = status)
+            }
+        }
+        val sorted =
+            merged.values.sortedWith(
+                compareBy<ActiveSessionInfo> { it.status.ordinal }.thenBy { it.packageName },
+            )
+        return ActiveSessionsSnapshot(
+            available = true,
+            globalMode = false,
+            masterEnabled = true,
+            sessions = sorted,
+        )
     }
 
     private fun stopSessionMonitor() {
