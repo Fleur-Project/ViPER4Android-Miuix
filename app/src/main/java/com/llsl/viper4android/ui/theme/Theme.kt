@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.luminance
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.LocalViperGlassStyle
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -50,6 +51,29 @@ enum class ViperThemeMode(
 
 fun isDynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+enum class ViperGlassStyle(
+    val key: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descRes: Int,
+) {
+    Off("off", R.string.glass_style_off, R.string.settings_glass_style_off_desc),
+    Standard("standard", R.string.glass_style_standard, R.string.settings_glass_style_standard_desc),
+    Liquid("liquid", R.string.glass_style_liquid, R.string.settings_glass_style_liquid_desc),
+    ;
+
+    val blurEnabled: Boolean
+        get() = this != Off
+
+    val isLiquid: Boolean
+        get() = this == Liquid
+
+    companion object {
+        fun fromKey(key: String): ViperGlassStyle = entries.firstOrNull { it.key == key } ?: Standard
+
+        fun fromLegacyBlurEnabled(enabled: Boolean): ViperGlassStyle = if (enabled) Standard else Off
+    }
+}
+
 val LocalViperSemanticColors = staticCompositionLocalOf { LightViperSemanticColors }
 
 object ViperThemeTokens {
@@ -64,6 +88,7 @@ fun ViperTheme(
     themeMode: ViperThemeMode = ViperThemeMode.System,
     dynamicColorEnabled: Boolean = false,
     blurEnabled: Boolean = true,
+    glassStyle: ViperGlassStyle = if (blurEnabled) ViperGlassStyle.Standard else ViperGlassStyle.Off,
     onResolvedDarkThemeChanged: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -80,7 +105,8 @@ fun ViperTheme(
 
         CompositionLocalProvider(
             LocalViperSemanticColors provides semanticColors,
-            LocalViperBlurEnabled provides blurEnabled,
+            LocalViperGlassStyle provides glassStyle,
+            LocalViperBlurEnabled provides glassStyle.blurEnabled,
             content = content,
         )
     }

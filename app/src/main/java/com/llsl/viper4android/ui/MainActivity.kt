@@ -30,11 +30,11 @@ class MainActivity : ComponentActivity() {
             val viewModel: MainViewModel = hiltViewModel()
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
-            val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+            val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
             ViperTheme(
                 themeMode = themeMode,
                 dynamicColorEnabled = dynamicColorEnabled,
-                blurEnabled = blurEnabled,
+                glassStyle = glassStyle,
                 onResolvedDarkThemeChanged = ::updateEdgeToEdge,
             ) {
                 ViperNavigation(viewModel = viewModel)

@@ -31,16 +31,19 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
@@ -239,13 +242,16 @@ internal fun AppearanceStepContent(
     themeMode: ViperThemeMode,
     dynamicColorEnabled: Boolean,
     dynamicColorSupported: Boolean,
-    blurEnabled: Boolean,
+    glassStyle: ViperGlassStyle,
     shaderSupported: Boolean,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
-    onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit,
 ) {
     val themeModes = ViperThemeMode.entries
+    val glassStyles = ViperGlassStyle.entries
+    val glassStyleLabels = glassStyles.map { stringResource(it.labelRes) }
+    val backdrop = LocalViperBackdrop.current
     Column(modifier = Modifier.fillMaxWidth()) {
         SetupHeroHeader(
             symbol = MiuixIcons.Symbol.Theme,
@@ -286,15 +292,22 @@ internal fun AppearanceStepContent(
                 onCheckedChange = onDynamicColorChanged,
             )
             RowDivider()
-            ToggleRow(
-                label = stringResource(R.string.settings_blur_enabled),
-                subtitle =
+            GlassDropdownPreference(
+                items = glassStyleLabels,
+                selectedIndex =
+                    glassStyles
+                        .indexOf(if (shaderSupported) glassStyle else ViperGlassStyle.Off)
+                        .coerceAtLeast(0),
+                title = stringResource(R.string.settings_glass_style),
+                summary =
                     stringResource(
-                        if (shaderSupported) R.string.settings_blur_enabled_desc else R.string.settings_blur_unsupported,
+                        if (shaderSupported) glassStyle.descRes else R.string.settings_blur_unsupported,
                     ),
-                checked = blurEnabled && shaderSupported,
                 enabled = shaderSupported,
-                onCheckedChange = onBlurEnabledChanged,
+                backdrop = backdrop,
+                onSelectedIndexChange = { index ->
+                    glassStyles.getOrNull(index)?.let(onGlassStyleChanged)
+                },
             )
         }
     }

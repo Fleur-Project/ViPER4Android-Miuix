@@ -52,7 +52,7 @@ class SetupScreenUiTest {
                     onAutoStartChanged = { state = state.copy(autoStartEnabled = it) },
                     onThemeModeChanged = { state = state.copy(themeMode = it) },
                     onDynamicColorChanged = { state = state.copy(dynamicColorEnabled = it) },
-                    onBlurEnabledChanged = { state = state.copy(blurEnabled = it) },
+                    onGlassStyleChanged = { state = state.copy(glassStyle = it) },
                     onRequestNotifications = {},
                     onOpenBatterySettings = {},
                     onOpenDriverModule = {},
@@ -73,6 +73,7 @@ class SetupScreenUiTest {
         composeRule.onNodeWithText("Get started").performClick()
         composeRule.onNodeWithText("Personalize look").assertExists()
         composeRule.onNodeWithText("Dynamic color").assertExists()
+        composeRule.onNodeWithText("Glass style").assertExists()
 
         // Advance to Driver
         composeRule.onNodeWithText("Next").performClick()
@@ -122,7 +123,7 @@ class SetupScreenUiTest {
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},
-                    onBlurEnabledChanged = {},
+                    onGlassStyleChanged = {},
                     onRequestNotifications = {},
                     onOpenBatterySettings = {},
                     onOpenDriverModule = {},
@@ -161,7 +162,7 @@ class SetupScreenUiTest {
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},
-                    onBlurEnabledChanged = {},
+                    onGlassStyleChanged = {},
                     onRequestNotifications = {},
                     onOpenBatterySettings = {},
                     onOpenDriverModule = {},
@@ -215,7 +216,7 @@ class SetupScreenUiTest {
                     onGlobalModeChanged = {},
                     onAutoStartChanged = {},
                     onThemeModeChanged = {},
-                    onBlurEnabledChanged = {},
+                    onGlassStyleChanged = {},
                     onRequestNotifications = {},
                     onOpenBatterySettings = {},
                     onOpenDriverModule = { downloadOpened = true },

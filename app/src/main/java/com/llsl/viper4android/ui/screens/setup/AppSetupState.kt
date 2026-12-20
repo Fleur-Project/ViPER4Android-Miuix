@@ -17,6 +17,7 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.service.MasterTileService
 import com.llsl.viper4android.ui.screens.main.DriverStatus
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 
 @Immutable
@@ -32,7 +33,7 @@ data class AppSetupState(
     val autoStartEnabled: Boolean = false,
     val themeMode: ViperThemeMode = ViperThemeMode.System,
     val dynamicColorEnabled: Boolean = false,
-    val blurEnabled: Boolean = true,
+    val glassStyle: ViperGlassStyle = ViperGlassStyle.Standard,
     val appFilterMode: String = ViperRepository.FILTER_MODE_EXCLUDE,
     val excludedAppsCount: Int = 0,
     val includedAppsCount: Int = 0,

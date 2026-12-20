@@ -55,8 +55,10 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.LiquidGlassNavigationBar
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
+import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
@@ -77,6 +79,7 @@ import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -342,21 +345,34 @@ fun ViperHomeScreen(
         ViperLayeredScaffold(
             bottomBar = { contentBackdrop ->
                 if (!isWideWindow) {
+                    val liquidBackdrop = LocalViperLiquidBackdrop.current
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        GlassNavigationBar(
-                            items = navItems,
-                            selectedIndex = pagerCoordinator.selectedPage,
-                            onSelect = pagerCoordinator::select,
-                            backdrop = contentBackdrop,
-                            visible = !presetSearchExpanded,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = UiDimens.NavBarHorizontalPadding)
-                                    .widthIn(max = UiDimens.NavBarMaxContentWidth),
-                        )
+                        val navModifier =
+                            Modifier
+                                .padding(horizontal = UiDimens.NavBarHorizontalPadding)
+                                .widthIn(max = UiDimens.NavBarMaxContentWidth)
+                        if (liquidBackdrop != null) {
+                            LiquidGlassNavigationBar(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = liquidBackdrop,
+                                visible = !presetSearchExpanded,
+                                modifier = navModifier,
+                            )
+                        } else {
+                            GlassNavigationBar(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = contentBackdrop,
+                                visible = !presetSearchExpanded,
+                                modifier = navModifier,
+                            )
+                        }
                     }
                 }
             },
@@ -1029,7 +1045,7 @@ private fun SettingsTabSlot(
     val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
-    val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+    val glassStyle by viewModel.glassStyle.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
@@ -1039,7 +1055,7 @@ private fun SettingsTabSlot(
         globalMode = globalMode,
         themeMode = themeMode,
         dynamicColorEnabled = dynamicColorEnabled,
-        blurEnabled = blurEnabled,
+        glassStyle = glassStyle,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
         includedAppsCount = includedApps.size,
@@ -1050,7 +1066,7 @@ private fun SettingsTabSlot(
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onThemeModeChanged = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::toggleDynamicColor,
-        onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+        onGlassStyleChanged = viewModel::setGlassStyle,
         onImportPresets = viewModel::importPresetFiles,
         onImportKernels = viewModel::importKernels,
         onImportVdcs = viewModel::importVdcs,
@@ -1067,7 +1083,7 @@ private fun SettingsPage(
     globalMode: Boolean,
     themeMode: ViperThemeMode,
     dynamicColorEnabled: Boolean,
-    blurEnabled: Boolean,
+    glassStyle: ViperGlassStyle,
     appFilterMode: String,
     excludedAppsCount: Int,
     includedAppsCount: Int,
@@ -1078,7 +1094,7 @@ private fun SettingsPage(
     onGlobalModeChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
-    onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit,
     onImportPresets: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
@@ -1137,7 +1153,7 @@ private fun SettingsPage(
         globalModeEnabled = globalMode,
         themeMode = themeMode,
         dynamicColorEnabled = dynamicColorEnabled,
-        blurEnabled = blurEnabled,
+        glassStyle = glassStyle,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedAppsCount,
         includedAppsCount = includedAppsCount,
@@ -1147,7 +1163,7 @@ private fun SettingsPage(
         onGlobalModeChanged = onGlobalModeChanged,
         onThemeModeChanged = onThemeModeChanged,
         onDynamicColorChanged = onDynamicColorChanged,
-        onBlurEnabledChanged = onBlurEnabledChanged,
+        onGlassStyleChanged = onGlassStyleChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
         onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },

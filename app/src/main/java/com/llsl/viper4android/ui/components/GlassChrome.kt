@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -43,6 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.CardColors
@@ -83,6 +91,9 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.kyant.backdrop.backdrops.LayerBackdrop as LiquidLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 
 /** Full page + chrome backdrop sampled by dialogs, sheets, and dropdown popups. */
 val LocalViperBackdrop = compositionLocalOf<Backdrop?> { null }
@@ -90,11 +101,17 @@ val LocalViperBackdrop = compositionLocalOf<Backdrop?> { null }
 /** Scrollable body-only backdrop sampled by top/bottom glass chrome without self-sampling. */
 val LocalViperContentBackdrop = compositionLocalOf<Backdrop?> { null }
 
+/** Scrollable body-only liquid glass backdrop, non-null only when Liquid Glass is active on API 33+. */
+val LocalViperLiquidBackdrop = compositionLocalOf<LiquidLayerBackdrop?> { null }
+
 /** Scaffold-hosted snackbar state for transient in-page operation feedback. */
 val LocalViperSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
 
 /** User preference controlling runtime backdrop blur and animated shader effects. */
 val LocalViperBlurEnabled = staticCompositionLocalOf { true }
+
+/** User preference selecting Off, Standard Miuix glass, or Liquid Glass chrome. */
+val LocalViperGlassStyle = staticCompositionLocalOf { ViperGlassStyle.Standard }
 
 /** Dismisses any visible snackbar before displaying [message] so rapid triggers never queue duplicates. */
 fun CoroutineScope.showViperSnackbar(
@@ -117,6 +134,22 @@ fun rememberViperBackdrop(blurEnabled: Boolean = LocalViperBlurEnabled.current):
     } else {
         null
     }
+
+/** Creates an API 33+ Kyant [LiquidLayerBackdrop] pre-filled with the theme canvas when Liquid Glass is active. */
+@Composable
+fun rememberViperLiquidBackdrop(glassStyle: ViperGlassStyle = LocalViperGlassStyle.current): LiquidLayerBackdrop? {
+    if (glassStyle != ViperGlassStyle.Liquid || !isRuntimeShaderSupported()) return null
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val onDraw =
+        remember(surfaceColor) {
+            val draw: ContentDrawScope.() -> Unit = {
+                drawRect(surfaceColor)
+                drawContent()
+            }
+            draw
+        }
+    return rememberLiquidLayerBackdrop(onDraw = onDraw)
+}
 
 /** Shared vertical haptic + overscroll + app-bar nested scroll modifier matching Miuix ordering. */
 @Composable
@@ -159,11 +192,13 @@ fun ViperLayeredScaffold(
 ) {
     val contentBackdrop = rememberViperBackdrop()
     val overlayBackdrop = rememberViperBackdrop()
+    val liquidContentBackdrop = rememberViperLiquidBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
 
     CompositionLocalProvider(
         LocalViperBackdrop provides overlayBackdrop,
         LocalViperContentBackdrop provides contentBackdrop,
+        LocalViperLiquidBackdrop provides liquidContentBackdrop,
         LocalViperSnackbarHostState provides snackbarHostState,
     ) {
         Scaffold(
@@ -188,7 +223,14 @@ fun ViperLayeredScaffold(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .then(if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier),
+                                .then(if (contentBackdrop != null) Modifier.layerBackdrop(contentBackdrop) else Modifier)
+                                .then(
+                                    if (liquidContentBackdrop != null) {
+                                        Modifier.liquidLayerBackdrop(liquidContentBackdrop)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                     ) {
                         content(paddingValues)
                     }
@@ -266,20 +308,40 @@ fun ViperGlassBottomBar(
     content: @Composable () -> Unit,
 ) {
     val backdrop = LocalViperContentBackdrop.current
+    val liquidBackdrop = LocalViperLiquidBackdrop.current
     val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val surfaceModifier =
+        if (liquidBackdrop != null) {
+            val tint = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.45f else 0.56f)
+            Modifier.drawBackdrop(
+                backdrop = liquidBackdrop,
+                shape = { RoundedCornerShape(0.dp) },
+                effects = {
+                    vibrancy()
+                    blur(12.dp.toPx())
+                    lens(16.dp.toPx(), 16.dp.toPx())
+                },
+                highlight = { Highlight.Default.copy(alpha = if (isDark) 0.45f else 0.7f) },
+                shadow = null,
+                onDrawSurface = { drawRect(tint) },
+            )
+        } else {
+            Modifier.glassPanel(
+                backdrop = backdrop,
+                shape = GlassShape(UiDimens.None),
+                material = GlassMaterials.actionBarMask(isDark),
+                stroke = null,
+                shadow = null,
+                shading = false,
+                fallback = Modifier.background(MiuixTheme.colorScheme.surface),
+            )
+        }
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .glassPanel(
-                    backdrop = backdrop,
-                    shape = GlassShape(UiDimens.None),
-                    material = GlassMaterials.actionBarMask(isDark),
-                    stroke = null,
-                    shadow = null,
-                    shading = false,
-                    fallback = Modifier.background(MiuixTheme.colorScheme.surface),
-                ).pointerInput(Unit) {
+                .then(surfaceModifier)
+                .pointerInput(Unit) {
                     // Swallow taps in gutters so items scrolled beneath the bar cannot receive clicks.
                     detectTapGestures {}
                 }.windowInsetsPadding(

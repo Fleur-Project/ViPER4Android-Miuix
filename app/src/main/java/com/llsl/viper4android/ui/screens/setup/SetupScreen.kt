@@ -76,6 +76,7 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.isDynamicColorSupported
 import top.yukonga.miuix.kmp.basic.Button
@@ -114,7 +115,7 @@ fun SetupScreen(
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit = {},
-    onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit,
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
     onMasterEnabledChanged: (Boolean) -> Unit = {},
@@ -181,7 +182,7 @@ fun SetupScreen(
         onAutoStartChanged = onAutoStartChanged,
         onThemeModeChanged = onThemeModeChanged,
         onDynamicColorChanged = onDynamicColorChanged,
-        onBlurEnabledChanged = onBlurEnabledChanged,
+        onGlassStyleChanged = onGlassStyleChanged,
         onAutoCheckUpdatesChanged = onAutoCheckUpdatesChanged,
         onIncludeRcUpdatesChanged = onIncludeRcUpdatesChanged,
         onMasterEnabledChanged = onMasterEnabledChanged,
@@ -242,7 +243,7 @@ fun SetupScreenContent(
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit = {},
-    onBlurEnabledChanged: (Boolean) -> Unit,
+    onGlassStyleChanged: (ViperGlassStyle) -> Unit,
     onAutoCheckUpdatesChanged: (Boolean) -> Unit = {},
     onIncludeRcUpdatesChanged: (Boolean) -> Unit = {},
     onMasterEnabledChanged: (Boolean) -> Unit = {},
@@ -390,11 +391,11 @@ fun SetupScreenContent(
                                 themeMode = state.themeMode,
                                 dynamicColorEnabled = state.dynamicColorEnabled,
                                 dynamicColorSupported = dynamicColorSupported,
-                                blurEnabled = state.blurEnabled,
+                                glassStyle = state.glassStyle,
                                 shaderSupported = shaderSupported,
                                 onThemeModeChanged = onThemeModeChanged,
                                 onDynamicColorChanged = onDynamicColorChanged,
-                                onBlurEnabledChanged = onBlurEnabledChanged,
+                                onGlassStyleChanged = onGlassStyleChanged,
                             )
                         }
 

@@ -198,6 +198,12 @@ class ViperRepository
                 emitAll(dataStore.data.map { it[stringPreferencesKey(key)] ?: default })
             }
 
+        fun getStringPreferenceOrNull(key: String): Flow<String?> =
+            flow {
+                ensureV2Initialized()
+                emitAll(dataStore.data.map { it[stringPreferencesKey(key)] })
+            }
+
         suspend fun setStringPreference(
             key: String,
             value: String,
@@ -283,6 +289,7 @@ class ViperRepository
             const val PREF_THEME_MODE = "theme_mode"
             const val PREF_DYNAMIC_COLOR = "dynamic_color"
             const val PREF_BLUR_ENABLED = "blur_enabled"
+            const val PREF_GLASS_STYLE = "glass_style"
             const val PREF_SETUP_COMPLETED = "setup_completed"
             const val PREF_HOME_QUICK_CONTROLS = "home_quick_controls"
 

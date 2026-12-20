@@ -32,6 +32,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLU
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DYNAMIC_COLOR
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLASS_STYLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_HOME_QUICK_CONTROLS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
@@ -65,6 +66,7 @@ import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
 import com.llsl.viper4android.ui.screens.setup.isModifyAudioRoutingGranted
 import com.llsl.viper4android.ui.screens.setup.isNotificationPermissionGranted
+import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.utils.DriverDownloader
 import com.llsl.viper4android.utils.DriverHalProbe
@@ -139,7 +141,7 @@ private data class SetupPrefSnapshot(
     val globalModeEnabled: Boolean,
     val autoStartEnabled: Boolean,
     val themeMode: ViperThemeMode,
-    val blurEnabled: Boolean,
+    val glassStyle: ViperGlassStyle,
     val autoCheckUpdates: Boolean,
 )
 
@@ -250,9 +252,9 @@ class MainViewModel
             field: MutableStateFlow<Boolean> =
             MutableStateFlow(StartupPrefsCache.readDynamicColorEnabled(application))
 
-        val blurEnabled: StateFlow<Boolean>
-            field: MutableStateFlow<Boolean> =
-            MutableStateFlow(StartupPrefsCache.readBlurEnabled(application))
+        val glassStyle: StateFlow<ViperGlassStyle>
+            field: MutableStateFlow<ViperGlassStyle> =
+            MutableStateFlow(StartupPrefsCache.readGlassStyle(application))
 
         val setupCompleted: StateFlow<Boolean?>
             field: MutableStateFlow<Boolean?> =
@@ -290,14 +292,14 @@ class MainViewModel
                 globalModeEnabled,
                 autoStartEnabled,
                 themeMode,
-                blurEnabled,
+                glassStyle,
                 autoCheckUpdates,
-            ) { global, autoStart, theme, blur, autoCheck ->
+            ) { global, autoStart, theme, style, autoCheck ->
                 SetupPrefSnapshot(
                     globalModeEnabled = global,
                     autoStartEnabled = autoStart,
                     themeMode = theme,
-                    blurEnabled = blur,
+                    glassStyle = style,
                     autoCheckUpdates = autoCheck,
                 )
             }
@@ -353,7 +355,7 @@ class MainViewModel
                     autoStartEnabled = prefs.autoStartEnabled,
                     themeMode = prefs.themeMode,
                     dynamicColorEnabled = flags.dynamicColorEnabled,
-                    blurEnabled = prefs.blurEnabled,
+                    glassStyle = prefs.glassStyle,
                     appFilterMode = routing.appFilterMode,
                     excludedAppsCount = routing.excludedAppsCount,
                     includedAppsCount = routing.includedAppsCount,
@@ -614,9 +616,24 @@ class MainViewModel
                 repository.setBooleanPreference(PREF_DYNAMIC_COLOR, loadedDynamicColor)
             }
 
-            val loadedBlurEnabled = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
-            blurEnabled.value = loadedBlurEnabled
-            StartupPrefsCache.writeBlurEnabled(getApplication(), loadedBlurEnabled)
+            val storedGlassStyle = repository.getStringPreferenceOrNull(PREF_GLASS_STYLE).first()
+            val legacyBlurEnabled =
+                if (storedGlassStyle == null) {
+                    repository.getBooleanPreferenceOrNull(PREF_BLUR_ENABLED).first()
+                } else {
+                    null
+                }
+            val loadedGlassStyle =
+                when {
+                    storedGlassStyle != null -> ViperGlassStyle.fromKey(storedGlassStyle)
+                    legacyBlurEnabled != null -> ViperGlassStyle.fromLegacyBlurEnabled(legacyBlurEnabled)
+                    else -> ViperGlassStyle.Standard
+                }
+            glassStyle.value = loadedGlassStyle
+            StartupPrefsCache.writeGlassStyle(getApplication(), loadedGlassStyle)
+            if (storedGlassStyle == null) {
+                repository.setStringPreference(PREF_GLASS_STYLE, loadedGlassStyle.key)
+            }
 
             val loadedSetupCompleted = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
             setupCompleted.value = loadedSetupCompleted
@@ -2121,10 +2138,10 @@ class MainViewModel
             viewModelScope.launch { repository.setBooleanPreference(PREF_DYNAMIC_COLOR, enabled) }
         }
 
-        fun toggleBlurEnabled(enabled: Boolean) {
-            blurEnabled.value = enabled
-            StartupPrefsCache.writeBlurEnabled(getApplication(), enabled)
-            viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
+        fun setGlassStyle(style: ViperGlassStyle) {
+            glassStyle.value = style
+            StartupPrefsCache.writeGlassStyle(getApplication(), style)
+            viewModelScope.launch { repository.setStringPreference(PREF_GLASS_STYLE, style.key) }
         }
 
         fun completeSetup() {
