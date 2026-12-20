@@ -17,24 +17,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
-import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
-import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.settings.openUrlOrCopy
@@ -52,8 +55,12 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import top.yukonga.miuix.kmp.preference.RadioButtonPreferenceDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+data class DriverDialogFeedback(
+    val message: String,
+    val isError: Boolean,
+)
 
 @Composable
 fun DriverDownloadDialogHost(
@@ -70,8 +77,6 @@ fun DriverDownloadDialogHost(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val snackbarHostState = LocalViperSnackbarHostState.current
 
     val savedStr = stringResource(R.string.driver_download_saved)
     val saveFailedStr = stringResource(R.string.driver_download_save_failed)
@@ -81,6 +86,9 @@ fun DriverDownloadDialogHost(
     val driverTitle = stringResource(R.string.driver_download_title)
 
     var mountDialog by remember { mutableStateOf(false) }
+    var dialogSession by remember { mutableIntStateOf(0) }
+    var lastDisplayState by remember { mutableStateOf<DriverDownloadState?>(null) }
+    var inlineFeedback by remember { mutableStateOf<DriverDialogFeedback?>(null) }
     var pendingSaveFileName by remember { mutableStateOf<String?>(null) }
 
     val saveLauncher =
@@ -91,49 +99,88 @@ fun DriverDownloadDialogHost(
             pendingSaveFileName = null
             if (uri != null && fileName != null) {
                 onSaveToUri(fileName, uri) { saved ->
-                    coroutineScope.showViperSnackbar(
-                        snackbarHostState,
-                        if (saved) savedStr else saveFailedStr,
-                    )
+                    inlineFeedback =
+                        DriverDialogFeedback(
+                            message = if (saved) savedStr else saveFailedStr,
+                            isError = !saved,
+                        )
                 }
             }
         }
 
     val dialogVisible = active && state.dialogOpen
+    val currentDialogVisible by rememberUpdatedState(dialogVisible)
+
     LaunchedEffect(dialogVisible) {
         if (dialogVisible) {
+            dialogSession += 1
             mountDialog = true
+            inlineFeedback = null
+        }
+    }
+
+    LaunchedEffect(
+        state.fetching,
+        state.downloading,
+        state.downloadedFileName,
+        state.error,
+        state.release?.tagName,
+    ) {
+        inlineFeedback = null
+    }
+
+    if (dialogVisible) {
+        SideEffect {
+            lastDisplayState = state
         }
     }
 
     if (mountDialog) {
+        val displayState = if (dialogVisible) state else (lastDisplayState ?: state)
+        val closeSession = dialogSession
         DriverDownloadDialog(
-            state = state,
+            state = displayState,
             driverStatus = driverStatus,
             currentAppVersion = currentAppVersion,
             show = dialogVisible,
-            onSelectAsset = onSelectAsset,
-            onDownload = onStartDownload,
+            feedback = inlineFeedback,
+            onSelectAsset = {
+                inlineFeedback = null
+                onSelectAsset(it)
+            },
+            onDownload = {
+                inlineFeedback = null
+                onStartDownload()
+            },
             onSaveAs = { fileName ->
+                inlineFeedback = null
                 pendingSaveFileName = fileName
                 saveLauncher.launch(fileName)
             },
             onOpenWith = { fileName ->
                 if (!onOpenWithManager(fileName, chooserTitle)) {
-                    coroutineScope.showViperSnackbar(snackbarHostState, openFailedStr)
+                    inlineFeedback = DriverDialogFeedback(message = openFailedStr, isError = true)
                 }
             },
             onViewOnGithub = { url ->
                 openUrlOrCopy(context, url, driverTitle) {
-                    coroutineScope.showViperSnackbar(snackbarHostState, linkFailedStr)
+                    inlineFeedback = DriverDialogFeedback(message = linkFailedStr, isError = true)
                 }
             },
-            onRetry = onRetry,
-            onCancelDownload = onCancelDownload,
+            onRetry = {
+                inlineFeedback = null
+                onRetry()
+            },
+            onCancelDownload = {
+                inlineFeedback = null
+                onCancelDownload()
+            },
             onDismiss = onDismiss,
             onDismissFinished = {
-                if (!active || !state.dialogOpen) {
+                if (!currentDialogVisible && closeSession == dialogSession) {
                     mountDialog = false
+                    lastDisplayState = null
+                    inlineFeedback = null
                 }
             },
         )
@@ -146,6 +193,7 @@ fun DriverDownloadDialog(
     driverStatus: DriverStatus,
     currentAppVersion: String,
     show: Boolean = true,
+    feedback: DriverDialogFeedback? = null,
     onSelectAsset: (String) -> Unit,
     onDownload: () -> Unit,
     onSaveAs: (String) -> Unit,
@@ -157,6 +205,7 @@ fun DriverDownloadDialog(
     onDismissFinished: (() -> Unit)? = null,
 ) {
     val backdrop = LocalViperBackdrop.current
+    val semanticColors = ViperThemeTokens.semanticColors
 
     GlassDialog(
         onDismissRequest = {
@@ -213,6 +262,17 @@ fun DriverDownloadDialog(
                         onViewOnGithub = { onViewOnGithub(state.release.htmlUrl) },
                     )
                 }
+            }
+            if (feedback != null) {
+                Text(
+                    text = feedback.message,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (feedback.isError) MiuixTheme.colorScheme.error else semanticColors.statusActiveGreen,
+                    modifier =
+                        Modifier
+                            .padding(top = UiDimens.Medium)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         }
     }
@@ -348,19 +408,21 @@ private fun ColumnScope.DownloadedBody(
                 .fillMaxWidth()
                 .weight(1f, fill = false),
     ) {
-        Column(modifier = Modifier.padding(UiDimens.XLarge)) {
-            Text(
-                text = stringResource(R.string.driver_download_flash_note),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            if (asset.variant == DriverVariant.AIDL) {
-                Spacer(modifier = Modifier.height(UiDimens.Compact))
+        ScrollableDialogBody(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(UiDimens.XLarge)) {
                 Text(
-                    text = stringResource(R.string.driver_download_aml_note),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = semanticColors.logLevelWarn,
+                    text = stringResource(R.string.driver_download_flash_note),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
+                if (asset.variant == DriverVariant.AIDL) {
+                    Spacer(modifier = Modifier.height(UiDimens.Compact))
+                    Text(
+                        text = stringResource(R.string.driver_download_aml_note),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = semanticColors.logLevelWarn,
+                    )
+                }
             }
         }
     }
@@ -431,14 +493,6 @@ private fun ColumnScope.ReleaseSelectionBody(
             modifier = Modifier.padding(top = UiDimens.Tiny),
         )
     }
-    if (selectedAsset?.variant == DriverVariant.AIDL) {
-        Text(
-            text = stringResource(R.string.driver_download_aml_note),
-            style = MiuixTheme.textStyles.footnote1,
-            color = semanticColors.logLevelWarn,
-            modifier = Modifier.padding(top = UiDimens.Tiny),
-        )
-    }
     Spacer(modifier = Modifier.height(UiDimens.Medium))
     GlassCard(
         colors = viperGlassDialogCardColors(backdrop),
@@ -451,38 +505,51 @@ private fun ColumnScope.ReleaseSelectionBody(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = UiDimens.ReleaseNotesHeight)
-                    .selectableGroup(),
+                    .heightIn(max = UiDimens.ReleaseNotesHeight),
         ) {
-            release.assets.forEachIndexed { index, asset ->
-                val sizeLabel =
-                    if (asset.sizeBytes > 0L) {
-                        Formatter.formatShortFileSize(context, asset.sizeBytes)
-                    } else {
-                        "-"
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                release.assets.forEachIndexed { index, asset ->
+                    val sizeLabel =
+                        if (asset.sizeBytes > 0L) {
+                            Formatter.formatShortFileSize(context, asset.sizeBytes)
+                        } else {
+                            "-"
+                        }
+                    val variantSummary =
+                        when (asset.variant) {
+                            DriverVariant.AIDL -> stringResource(R.string.driver_download_variant_aidl, sizeLabel)
+                            DriverVariant.NON_AIDL -> stringResource(R.string.driver_download_variant_legacy, sizeLabel)
+                            null -> sizeLabel
+                        }
+                    val summary =
+                        if (asset.downloadUrl == state.recommendedAssetUrl) {
+                            "$variantSummary · ${stringResource(R.string.driver_download_recommended)}"
+                        } else {
+                            variantSummary
+                        }
+                    RadioButtonPreference(
+                        title = asset.name,
+                        summary = summary,
+                        selected = asset.downloadUrl == selectedAsset?.downloadUrl,
+                        onClick = { onSelectAsset(asset.downloadUrl) },
+                    )
+                    if (index != release.assets.lastIndex) {
+                        RowDivider()
                     }
-                val variantSummary =
-                    when (asset.variant) {
-                        DriverVariant.AIDL -> stringResource(R.string.driver_download_variant_aidl, sizeLabel)
-                        DriverVariant.NON_AIDL -> stringResource(R.string.driver_download_variant_legacy, sizeLabel)
-                        null -> sizeLabel
-                    }
-                val summary =
-                    if (asset.downloadUrl == state.recommendedAssetUrl) {
-                        "$variantSummary · ${stringResource(R.string.driver_download_recommended)}"
-                    } else {
-                        variantSummary
-                    }
-                RadioButtonPreference(
-                    title = asset.name,
-                    summary = summary,
-                    selected = asset.downloadUrl == selectedAsset?.downloadUrl,
-                    colors = RadioButtonPreferenceDefaults.radioButtonPreferenceColors(),
-                    onClick = { onSelectAsset(asset.downloadUrl) },
-                )
-                if (index != release.assets.lastIndex) {
-                    RowDivider()
                 }
+            }
+            if (selectedAsset?.variant == DriverVariant.AIDL) {
+                RowDivider()
+                Text(
+                    text = stringResource(R.string.driver_download_aml_note),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = semanticColors.logLevelWarn,
+                    modifier =
+                        Modifier.padding(
+                            horizontal = UiDimens.Standard,
+                            vertical = UiDimens.Medium,
+                        ),
+                )
             }
         }
     }

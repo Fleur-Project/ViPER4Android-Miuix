@@ -1,5 +1,9 @@
 package com.llsl.viper4android.ui.screens.setup
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -201,5 +205,54 @@ class DriverDownloadDialogUiTest {
         composeRule.onNodeWithText("HTTP 503").assertExists()
         composeRule.onNodeWithText("Retry").performClick()
         assertTrue(retried)
+    }
+
+    @Test
+    fun downloadedStateShowsInlineFeedbackAndDismissKeepsSnapshot() {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            var dialogState by remember {
+                mutableStateOf(
+                    DriverDownloadState(
+                        dialogOpen = true,
+                        release = release,
+                        downloadedAsset = aidlAsset,
+                        downloadedFileName = aidlAsset.name,
+                    ),
+                )
+            }
+            ViperTheme(themeMode = ViperThemeMode.Light, blurEnabled = false) {
+                Scaffold {
+                    DriverDownloadDialogHost(
+                        state = dialogState,
+                        driverStatus = DriverStatus(installed = false, probed = true),
+                        currentAppVersion = "2.1.2",
+                        onSelectAsset = {},
+                        onStartDownload = {},
+                        onSaveToUri = { _, _, _ -> },
+                        onOpenWithManager = { _, _ -> false },
+                        onRetry = {},
+                        onCancelDownload = {},
+                        onDismiss = {
+                            dialogState =
+                                dialogState.copy(
+                                    dialogOpen = false,
+                                    downloadedAsset = null,
+                                    downloadedFileName = null,
+                                )
+                        },
+                    )
+                }
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithText("Open with").performClick()
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithText("No app found to open module zip; use Save As instead").assertExists()
+
+        composeRule.onNodeWithText("Close").performClick()
+        composeRule.mainClock.advanceTimeBy(50)
+        composeRule.onNodeWithText("Downloaded").assertExists()
     }
 }
