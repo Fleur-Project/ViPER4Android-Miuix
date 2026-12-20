@@ -104,6 +104,9 @@ val LocalViperContentBackdrop = compositionLocalOf<Backdrop?> { null }
 /** Scrollable body-only liquid glass backdrop, non-null only when Liquid Glass is active on API 33+. */
 val LocalViperLiquidBackdrop = compositionLocalOf<LiquidLayerBackdrop?> { null }
 
+/** Full page + chrome liquid glass backdrop sampled by cards inside dialogs and sheets. */
+val LocalViperLiquidOverlayBackdrop = compositionLocalOf<LiquidLayerBackdrop?> { null }
+
 /** Scaffold-hosted snackbar state for transient in-page operation feedback. */
 val LocalViperSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
 
@@ -193,12 +196,14 @@ fun ViperLayeredScaffold(
     val contentBackdrop = rememberViperBackdrop()
     val overlayBackdrop = rememberViperBackdrop()
     val liquidContentBackdrop = rememberViperLiquidBackdrop()
+    val liquidOverlayBackdrop = rememberViperLiquidBackdrop()
     val snackbarHostState = remember { SnackbarHostState() }
 
     CompositionLocalProvider(
         LocalViperBackdrop provides overlayBackdrop,
         LocalViperContentBackdrop provides contentBackdrop,
         LocalViperLiquidBackdrop provides liquidContentBackdrop,
+        LocalViperLiquidOverlayBackdrop provides liquidOverlayBackdrop,
         LocalViperSnackbarHostState provides snackbarHostState,
     ) {
         Scaffold(
@@ -211,7 +216,14 @@ fun ViperLayeredScaffold(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .then(if (overlayBackdrop != null) Modifier.layerBackdrop(overlayBackdrop) else Modifier),
+                            .then(if (overlayBackdrop != null) Modifier.layerBackdrop(overlayBackdrop) else Modifier)
+                            .then(
+                                if (liquidOverlayBackdrop != null) {
+                                    Modifier.liquidLayerBackdrop(liquidOverlayBackdrop)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     topBar = { topBar(contentBackdrop) },
                     bottomBar = { bottomBar(contentBackdrop) },
                     floatingActionButton = { floatingActionButton(contentBackdrop) },

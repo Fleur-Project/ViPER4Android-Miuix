@@ -13,11 +13,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +43,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -58,6 +62,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +75,11 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import top.yukonga.miuix.kmp.basic.BadgedBox
+import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassFloatingActionButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
@@ -81,6 +89,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.SidebarExpand
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LiquidNavBarHeight = 60.dp
@@ -613,5 +622,139 @@ fun LiquidGlassNavigationRail(
                 }
             }
         }
+    }
+}
+
+/** Horizontally scrollable capsule tab row rendered with Kyant's Liquid Glass refraction pipeline. */
+@Composable
+fun LiquidGlassScrollableTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: LayerBackdrop,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = UiDimens.Standard),
+) {
+    if (tabs.isEmpty()) return
+    val safeSelectedIndex = selectedIndex.coerceIn(0, tabs.lastIndex)
+    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val containerColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.45f else 0.56f)
+    val activePillColor = MiuixTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.16f)
+    val shadowColor = Color.Black.copy(alpha = if (isDark) 0.26f else 0.08f)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(contentPadding)
+                .selectableGroup(),
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val isSelected = index == safeSelectedIndex
+            val textColor by animateColorAsState(
+                targetValue =
+                    if (isSelected) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                label = "liquid_scrollable_tab_tint",
+            )
+            val tint = if (isSelected) activePillColor else containerColor
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .height(GlassTabRowDefaults.Height)
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { Capsule() },
+                            effects = {
+                                vibrancy()
+                                blur(LiquidNavBarBlurRadius.toPx())
+                                lens(
+                                    LiquidTabIndicatorLensHeight.toPx(),
+                                    LiquidTabIndicatorLensAmount.toPx(),
+                                    chromaticAberration = isSelected,
+                                )
+                            },
+                            highlight = {
+                                Highlight.Default.copy(
+                                    alpha =
+                                        if (isSelected) {
+                                            0.75f
+                                        } else if (isDark) {
+                                            0.35f
+                                        } else {
+                                            0.6f
+                                        },
+                                )
+                            },
+                            shadow = { Shadow(radius = 8.dp, color = shadowColor) },
+                            onDrawSurface = { drawRect(tint) },
+                        ).clickable(role = Role.Tab, onClick = { onSelect(index) })
+                        .semantics { selected = isSelected }
+                        .padding(horizontal = GlassTabRowDefaults.TabPaddingHorizontal),
+            ) {
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.body2,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Dialog/sheet card switching to Kyant's Liquid Glass refraction when [LocalViperLiquidOverlayBackdrop]
+ * is active, otherwise delegating directly to Miuix [GlassCard].
+ */
+@Composable
+fun ViperGlassCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = GlassCardDefaults.CornerRadius,
+    insideMargin: PaddingValues = GlassCardDefaults.InsideMargin,
+    colors: CardColors = GlassCardDefaults.colors(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val liquidBackdrop = LocalViperLiquidOverlayBackdrop.current
+    if (liquidBackdrop != null) {
+        val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+        val tint = MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.54f else 0.74f)
+        val shadowColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.1f)
+        CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
+            Column(
+                modifier =
+                    modifier
+                        .drawBackdrop(
+                            backdrop = liquidBackdrop,
+                            shape = { RoundedCornerShape(cornerRadius) },
+                            effects = {
+                                vibrancy()
+                                blur(LiquidNavBarBlurRadius.toPx())
+                                lens(LiquidFabLensSize.toPx(), LiquidFabLensSize.toPx())
+                            },
+                            highlight = { Highlight.Default.copy(alpha = if (isDark) 0.4f else 0.68f) },
+                            shadow = { Shadow(radius = 12.dp, color = shadowColor) },
+                            onDrawSurface = { drawRect(tint) },
+                        ).padding(insideMargin),
+                content = content,
+            )
+        }
+    } else {
+        GlassCard(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            colors = colors,
+            content = content,
+        )
     }
 }

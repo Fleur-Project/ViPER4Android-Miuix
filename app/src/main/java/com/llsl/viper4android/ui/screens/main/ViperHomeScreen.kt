@@ -59,6 +59,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LiquidGlassNavigationBar
 import com.llsl.viper4android.ui.components.LiquidGlassNavigationRail
+import com.llsl.viper4android.ui.components.LiquidGlassScrollableTabRow
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
 import com.llsl.viper4android.ui.components.LocalViperGlassStyle
@@ -618,21 +619,33 @@ fun ViperHomeScreen(
                             }
                         }
                     },
-                    bottomContent = { pageBackdrop ->
+                    bottomContent = { pageBackdrop, liquidPageBackdrop ->
                         if (page == TAB_TUNE) {
                             val blurEnabled = LocalViperBlurEnabled.current
-                            GlassScrollableTabRow(
-                                tabs = tuneCategoryLabels,
-                                selectedIndex = tuneCategory.ordinal,
-                                onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
-                                backdrop = pageBackdrop,
-                                surfaceAlpha = if (blurEnabled && isPageScrolled) 1f else 0f,
-                                contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                            )
+                            val tabRowModifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = UiDimens.Compact, bottom = UiDimens.Large)
+                            if (liquidPageBackdrop != null) {
+                                LiquidGlassScrollableTabRow(
+                                    tabs = tuneCategoryLabels,
+                                    selectedIndex = tuneCategory.ordinal,
+                                    onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
+                                    backdrop = liquidPageBackdrop,
+                                    contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+                                    modifier = tabRowModifier,
+                                )
+                            } else {
+                                GlassScrollableTabRow(
+                                    tabs = tuneCategoryLabels,
+                                    selectedIndex = tuneCategory.ordinal,
+                                    onSelect = { index -> selectTuneCategory(TuneCategory.entries[index]) },
+                                    backdrop = pageBackdrop,
+                                    surfaceAlpha = if (blurEnabled && isPageScrolled) 1f else 0f,
+                                    contentPadding = PaddingValues(horizontal = GlassTopAppBarDefaults.HorizontalPadding),
+                                    modifier = tabRowModifier,
+                                )
+                            }
                         }
                     },
                 ) { topContentPadding ->

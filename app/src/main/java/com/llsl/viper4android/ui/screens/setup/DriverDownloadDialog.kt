@@ -33,6 +33,7 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
@@ -46,7 +47,6 @@ import com.llsl.viper4android.utils.DriverVariant
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -341,7 +341,7 @@ private fun ColumnScope.DownloadedBody(
         )
     }
     Spacer(modifier = Modifier.height(UiDimens.Medium))
-    GlassCard(
+    ViperGlassCard(
         colors = viperGlassDialogCardColors(backdrop),
         modifier =
             Modifier
@@ -440,7 +440,7 @@ private fun ColumnScope.ReleaseSelectionBody(
         )
     }
     Spacer(modifier = Modifier.height(UiDimens.Medium))
-    GlassCard(
+    ViperGlassCard(
         colors = viperGlassDialogCardColors(backdrop),
         modifier =
             Modifier

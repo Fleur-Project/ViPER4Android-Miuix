@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -65,8 +66,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -456,6 +463,7 @@ private fun SetupTopStrip(
     onRecheck: () -> Unit,
 ) {
     val blurEnabled = LocalViperBlurEnabled.current
+    val liquidBackdrop = LocalViperLiquidBackdrop.current
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val blurAlpha by animateFloatAsState(
@@ -479,20 +487,40 @@ private fun SetupTopStrip(
                     .matchParentSize()
                     .background(MiuixTheme.colorScheme.surface),
         )
+        val topStripSurfaceModifier =
+            if (liquidBackdrop != null) {
+                val tint = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.45f else 0.56f)
+                Modifier
+                    .graphicsLayer { alpha = blurAlpha }
+                    .drawBackdrop(
+                        backdrop = liquidBackdrop,
+                        shape = { RoundedCornerShape(0.dp) },
+                        effects = {
+                            vibrancy()
+                            blur(10.dp.toPx())
+                            lens(12.dp.toPx(), 12.dp.toPx())
+                        },
+                        highlight = { Highlight.Default.copy(alpha = if (isDark) 0.35f else 0.6f) },
+                        shadow = null,
+                        onDrawSurface = { drawRect(tint) },
+                    )
+            } else {
+                Modifier.glassPanel(
+                    backdrop = if (blurEnabled) contentBackdrop else null,
+                    shape = GlassShape(UiDimens.None),
+                    alpha = blurAlpha,
+                    material = GlassMaterials.actionBarMask(isDark),
+                    stroke = null,
+                    shadow = null,
+                    shading = false,
+                    fallback = Modifier.background(MiuixTheme.colorScheme.surface),
+                )
+            }
         Box(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .glassPanel(
-                        backdrop = if (blurEnabled) contentBackdrop else null,
-                        shape = GlassShape(UiDimens.None),
-                        alpha = blurAlpha,
-                        material = GlassMaterials.actionBarMask(isDark),
-                        stroke = null,
-                        shadow = null,
-                        shading = false,
-                        fallback = Modifier.background(MiuixTheme.colorScheme.surface),
-                    ),
+                    .then(topStripSurfaceModifier),
         )
 
         Row(

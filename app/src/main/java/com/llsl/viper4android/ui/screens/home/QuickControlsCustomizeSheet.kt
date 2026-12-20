@@ -53,12 +53,12 @@ import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -286,7 +286,7 @@ fun QuickControlsCustomizeSheet(
                     DialogSectionLabel(label = stringResource(R.string.home_quick_controls_available))
                 }
                 item(key = "available_card", contentType = "available_card") {
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    ViperGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             availableItems.forEachIndexed { idx, item ->
                                 AvailableQuickControlRow(
@@ -368,7 +368,7 @@ private fun SelectedQuickControlRow(
     val moveDownLabel = stringResource(R.string.action_move_down)
     val dragHandleDesc = stringResource(R.string.home_quick_controls_drag_handle, label)
 
-    GlassCard(
+    ViperGlassCard(
         modifier =
             modifier
                 .fillMaxWidth()

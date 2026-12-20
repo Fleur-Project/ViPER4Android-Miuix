@@ -24,6 +24,7 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassCard
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
@@ -31,7 +32,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -89,7 +89,7 @@ fun UpdateDialog(
                 modifier = Modifier.padding(bottom = UiDimens.Medium),
             )
             if (blocks.isNotEmpty()) {
-                GlassCard(
+                ViperGlassCard(
                     colors = cardColors,
                     modifier =
                         Modifier

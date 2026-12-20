@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.rememberViperBackdrop
+import com.llsl.viper4android.ui.components.rememberViperLiquidBackdrop
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -23,6 +24,8 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
+import com.kyant.backdrop.backdrops.LayerBackdrop as LiquidLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 
 /** Per-tab scaffold owning an isolated [GlassTopAppBar] and body backdrop inside the pager. */
 @Composable
@@ -36,13 +39,14 @@ internal fun HomeTabScaffold(
     searchBarAlpha: () -> Float,
     presetSearchExpanded: Boolean,
     actions: @Composable RowScope.() -> Unit = {},
-    bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
+    bottomContent: @Composable (topBarBackdrop: Backdrop?, liquidBackdrop: LiquidLayerBackdrop?) -> Unit = { _, _ -> },
     railProgressOverride: (() -> Float)? = null,
     collapsedObstructionStartOverride: Dp? = null,
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
     val blurEnabled = LocalViperBlurEnabled.current
     val pageBackdrop = rememberViperBackdrop()
+    val liquidPageBackdrop = rememberViperLiquidBackdrop()
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
@@ -85,7 +89,7 @@ internal fun HomeTabScaffold(
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
                 actions = actions,
-                bottomContent = { bottomContent(pageBackdrop) },
+                bottomContent = { bottomContent(pageBackdrop, liquidPageBackdrop) },
             )
         },
     ) { innerPadding ->
@@ -93,7 +97,14 @@ internal fun HomeTabScaffold(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                    .then(
+                        if (liquidPageBackdrop != null) {
+                            Modifier.liquidLayerBackdrop(liquidPageBackdrop)
+                        } else {
+                            Modifier
+                        },
+                    ),
         ) {
             content(innerPadding.calculateTopPadding())
         }
