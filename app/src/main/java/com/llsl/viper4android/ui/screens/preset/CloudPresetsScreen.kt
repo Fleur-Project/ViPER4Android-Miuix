@@ -64,7 +64,6 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
-import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.showViperSnackbar
@@ -76,9 +75,12 @@ import com.llsl.viper4android.ui.screens.preset.components.CloudPresetActionDial
 import com.llsl.viper4android.ui.screens.preset.components.CloudResourcePage
 import com.llsl.viper4android.ui.screens.preset.components.CloudSelectionBottomBar
 import com.llsl.viper4android.ui.screens.preset.components.CloudTabCoordinator
+import com.llsl.viper4android.ui.screens.preset.components.buildCloudSectionData
 import com.llsl.viper4android.ui.screens.preset.components.cloudRepoItems
+import com.llsl.viper4android.ui.screens.preset.components.isItemInstalled
 import com.llsl.viper4android.ui.screens.preset.components.labelRes
 import com.llsl.viper4android.ui.screens.preset.components.localizedLabel
+import com.llsl.viper4android.ui.screens.preset.components.partitionCloudItems
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -238,33 +240,33 @@ fun CloudPresetsScreen(
             }
         }
 
-    val presetIndexed =
-        remember(readyCatalog, presetDeviceFilter, itemComparator) {
+    val presetSections =
+        remember(readyCatalog, presetDeviceFilter, itemComparator, installedPresets, installedDdcs, installedKernels) {
             readyCatalog?.presets?.let { items ->
-                buildAlphabetIndex(
+                buildCloudSectionData(
                     items = items.filterByPresetDevice(presetDeviceFilter),
                     comparator = itemComparator,
-                    nameSelector = { it.displayName },
+                    isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
                 )
             }
         }
-    val ddcIndexed =
-        remember(readyCatalog, itemComparator) {
+    val ddcSections =
+        remember(readyCatalog, itemComparator, installedPresets, installedDdcs, installedKernels) {
             readyCatalog?.ddcs?.let { items ->
-                buildAlphabetIndex(
+                buildCloudSectionData(
                     items = items,
                     comparator = itemComparator,
-                    nameSelector = { it.displayName },
+                    isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
                 )
             }
         }
-    val kernelIndexed =
-        remember(readyCatalog, itemComparator) {
+    val kernelSections =
+        remember(readyCatalog, itemComparator, installedPresets, installedDdcs, installedKernels) {
             readyCatalog?.kernels?.let { items ->
-                buildAlphabetIndex(
+                buildCloudSectionData(
                     items = items,
                     comparator = itemComparator,
-                    nameSelector = { it.displayName },
+                    isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
                 )
             }
         }
@@ -777,14 +779,18 @@ fun CloudPresetsScreen(
                 onDismissRequest = { searchExpanded = false },
             ) { searchPadding, searchModifier, searchListState, query ->
                 val filtered =
-                    remember(activeVisibleItems, query, itemComparator) {
+                    remember(activeVisibleItems, query, itemComparator, installedPresets, installedDdcs, installedKernels) {
                         val matched =
                             if (query.isEmpty()) {
                                 activeVisibleItems
                             } else {
                                 activeVisibleItems.filter { it.displayName.contains(query, ignoreCase = true) }
                             }
-                        matched.sortedWith(itemComparator)
+                        partitionCloudItems(
+                            items = matched,
+                            comparator = itemComparator,
+                            isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
+                        )
                     }
                 LazyColumn(
                     state = searchListState,
@@ -1017,12 +1023,20 @@ fun CloudPresetsScreen(
 
                             is CloudCatalogUiState.Ready -> {
                                 val pageKind = CloudResourceKind.entries[pageIndex]
-                                val indexed =
+                                val sections =
                                     when (pageKind) {
-                                        CloudResourceKind.PRESET -> presetIndexed
-                                        CloudResourceKind.DDC -> ddcIndexed
-                                        CloudResourceKind.KERNEL -> kernelIndexed
-                                    } ?: remember(state.catalog, pageKind, presetDeviceFilter, itemComparator) {
+                                        CloudResourceKind.PRESET -> presetSections
+                                        CloudResourceKind.DDC -> ddcSections
+                                        CloudResourceKind.KERNEL -> kernelSections
+                                    } ?: remember(
+                                        state.catalog,
+                                        pageKind,
+                                        presetDeviceFilter,
+                                        itemComparator,
+                                        installedPresets,
+                                        installedDdcs,
+                                        installedKernels,
+                                    ) {
                                         val rawItems =
                                             when (pageKind) {
                                                 CloudResourceKind.PRESET -> {
@@ -1037,10 +1051,10 @@ fun CloudPresetsScreen(
                                                     state.catalog.kernels
                                                 }
                                             }
-                                        buildAlphabetIndex(
+                                        buildCloudSectionData(
                                             items = rawItems,
                                             comparator = itemComparator,
-                                            nameSelector = { it.displayName },
+                                            isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
                                         )
                                     }
                                 val isPresetTabWithItems =
@@ -1056,7 +1070,7 @@ fun CloudPresetsScreen(
                                     }
                                 }
                                 CloudResourcePage(
-                                    indexed = indexed,
+                                    sections = sections,
                                     staleError = state.staleError,
                                     listState = listStates[pageIndex],
                                     contentPadding = baseListPadding,

@@ -357,6 +357,8 @@
     <string name="cloud_refresh_progress">Refreshing\u2026</string>
     <string name="cloud_refresh_done">Refreshed</string>
     <string name="cloud_installed_label">Saved</string>
+    <string name="cloud_section_saved">Saved (%1$d)</string>
+    <string name="cloud_section_available">Available</string>
     <string name="cloud_item_installed_subtitle">%1$s · %2$s</string>
     <string name="cloud_filter_all">All</string>
     <string name="cloud_filter_headset">Headset</string>

@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -42,9 +43,11 @@ import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.ui.components.AlphabetFastScroller
 import com.llsl.viper4android.ui.components.AlphabetIndexData
 import com.llsl.viper4android.ui.components.AlphabetScrollerContentEndReserve
+import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -62,9 +65,44 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MIN_ITEMS_FOR_FAST_SCROLLER = 8
 
+@Immutable
+internal data class CloudSectionData(
+    val savedItems: List<CloudRepoItem>,
+    val availableIndexed: AlphabetIndexData<CloudRepoItem>,
+) {
+    val isEmpty: Boolean
+        get() = savedItems.isEmpty() && availableIndexed.sortedItems.isEmpty()
+}
+
+internal fun partitionCloudItems(
+    items: List<CloudRepoItem>,
+    comparator: Comparator<CloudRepoItem>,
+    isSaved: (CloudRepoItem) -> Boolean,
+): List<CloudRepoItem> {
+    val (saved, available) = items.partition(isSaved)
+    return saved.sortedWith(comparator) + available.sortedWith(comparator)
+}
+
+internal fun buildCloudSectionData(
+    items: List<CloudRepoItem>,
+    comparator: Comparator<CloudRepoItem>,
+    isSaved: (CloudRepoItem) -> Boolean,
+): CloudSectionData {
+    val (saved, available) = items.partition(isSaved)
+    return CloudSectionData(
+        savedItems = saved.sortedWith(comparator),
+        availableIndexed =
+            buildAlphabetIndex(
+                items = available,
+                comparator = comparator,
+                nameSelector = { it.displayName },
+            ),
+    )
+}
+
 @Composable
 internal fun CloudResourcePage(
-    indexed: AlphabetIndexData<CloudRepoItem>,
+    sections: CloudSectionData,
     staleError: String?,
     listState: LazyListState,
     contentPadding: PaddingValues,
@@ -84,10 +122,21 @@ internal fun CloudResourcePage(
 ) {
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
-    val items = indexed.sortedItems
-    val showFastScroller by remember(items, listState) {
+    val savedItems = sections.savedItems
+    val availableIndexed = sections.availableIndexed
+    val availableItems = availableIndexed.sortedItems
+    val hasSavedSection = savedItems.isNotEmpty()
+    val hasAvailableSection = availableItems.isNotEmpty()
+    val alphaHeaderCount =
+        (if (staleError != null) 1 else 0) +
+            if (hasSavedSection) {
+                1 + savedItems.size + if (hasAvailableSection) 1 else 0
+            } else {
+                0
+            }
+    val showFastScroller by remember(availableItems, listState) {
         derivedStateOf {
-            items.size >= MIN_ITEMS_FOR_FAST_SCROLLER &&
+            availableItems.size >= MIN_ITEMS_FOR_FAST_SCROLLER &&
                 (listState.canScrollForward || listState.canScrollBackward)
         }
     }
@@ -138,7 +187,7 @@ internal fun CloudResourcePage(
                 }
             }
 
-            if (items.isEmpty()) {
+            if (sections.isEmpty) {
                 if (onResetFilter != null) {
                     item(key = "cloud_filter_empty", contentType = "empty_filter") {
                         Box(
@@ -171,28 +220,58 @@ internal fun CloudResourcePage(
                     centeredEmptyItem(R.string.cloud_empty)
                 }
             } else {
-                cloudRepoItems(
-                    items = items,
-                    context = context,
-                    isSelectionMode = isSelectionMode,
-                    selectedPaths = selectedPaths,
-                    downloadingPaths = downloadingPaths,
-                    installedPresets = installedPresets,
-                    installedDdcs = installedDdcs,
-                    installedKernels = installedKernels,
-                    semanticSuccessColor = semanticSuccessColor,
-                    onItemClick = onItemClick,
-                    onItemLongClick = onItemLongClick,
-                )
+                if (hasSavedSection) {
+                    item(key = "cloud_section_saved", contentType = "section_header") {
+                        DialogSectionLabel(
+                            label = stringResource(R.string.cloud_section_saved, savedItems.size),
+                        )
+                    }
+                    cloudRepoItems(
+                        items = savedItems,
+                        context = context,
+                        isSelectionMode = isSelectionMode,
+                        selectedPaths = selectedPaths,
+                        downloadingPaths = downloadingPaths,
+                        installedPresets = installedPresets,
+                        installedDdcs = installedDdcs,
+                        installedKernels = installedKernels,
+                        semanticSuccessColor = semanticSuccessColor,
+                        onItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                    )
+                }
+                if (hasAvailableSection) {
+                    if (hasSavedSection) {
+                        item(key = "cloud_section_available", contentType = "section_header") {
+                            DialogSectionLabel(
+                                label = stringResource(R.string.cloud_section_available),
+                            )
+                        }
+                    }
+                    cloudRepoItems(
+                        items = availableItems,
+                        context = context,
+                        isSelectionMode = isSelectionMode,
+                        selectedPaths = selectedPaths,
+                        downloadingPaths = downloadingPaths,
+                        installedPresets = installedPresets,
+                        installedDdcs = installedDdcs,
+                        installedKernels = installedKernels,
+                        semanticSuccessColor = semanticSuccessColor,
+                        onItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                    )
+                }
             }
         }
         if (showFastScroller) {
             AlphabetFastScroller(
                 listState = listState,
-                sectionFirstIndex = indexed.sectionFirstIndex,
-                indexToSection = indexed.indexToSection,
+                sectionFirstIndex = availableIndexed.sectionFirstIndex,
+                indexToSection = availableIndexed.indexToSection,
                 contentPadding = contentPadding,
-                headerCount = if (staleError != null) 1 else 0,
+                headerCount = alphaHeaderCount,
+                scrollFirstSectionToTop = !hasSavedSection,
                 onJumpScroll = onJumpScroll,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
@@ -335,7 +414,7 @@ internal fun LazyListScope.cloudRepoItems(
     }
 }
 
-private fun isItemInstalled(
+internal fun isItemInstalled(
     item: CloudRepoItem,
     installedPresets: Set<String>,
     installedDdcs: Set<String>,

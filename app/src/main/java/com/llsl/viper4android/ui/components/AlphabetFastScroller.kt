@@ -137,6 +137,7 @@ fun AlphabetFastScroller(
     modifier: Modifier = Modifier,
     sections: List<Char> = AlphabetIndexSections,
     headerCount: Int = 0,
+    scrollFirstSectionToTop: Boolean = true,
     onJumpScroll: ((isAtTop: Boolean) -> Unit)? = null,
 ) {
     if (sectionFirstIndex.isEmpty() || sections.isEmpty()) return
@@ -165,6 +166,8 @@ fun AlphabetFastScroller(
     val a11yDescription = stringResource(R.string.preset_fast_scroller_desc)
 
     val latestSectionFirstIndex by rememberUpdatedState(sectionFirstIndex)
+    val latestHeaderCount by rememberUpdatedState(headerCount)
+    val latestScrollFirstSectionToTop by rememberUpdatedState(scrollFirstSectionToTop)
     val latestOnJumpScroll by rememberUpdatedState(onJumpScroll)
 
     BoxWithConstraints(
@@ -258,8 +261,9 @@ fun AlphabetFastScroller(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                                 val targetIndex = currentSections[resolved] ?: return
-                                val scrollTarget = if (targetIndex == 0) 0 else targetIndex + headerCount
-                                latestOnJumpScroll?.invoke(targetIndex == 0)
+                                val jumpToTop = targetIndex == 0 && latestScrollFirstSectionToTop
+                                val scrollTarget = if (jumpToTop) 0 else targetIndex + latestHeaderCount
+                                latestOnJumpScroll?.invoke(jumpToTop)
                                 scope.launch {
                                     listState.scrollToItem(scrollTarget)
                                 }
