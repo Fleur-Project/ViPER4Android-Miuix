@@ -34,6 +34,7 @@ import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.components.ViperGlassCard
+import com.llsl.viper4android.ui.components.ViperGlassDialog
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
@@ -47,7 +48,6 @@ import com.llsl.viper4android.utils.DriverVariant
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
@@ -158,7 +158,7 @@ fun DriverDownloadDialog(
 ) {
     val backdrop = LocalViperBackdrop.current
 
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = {
             if (state.downloading) onCancelDownload()
             onDismiss()

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 
 @Composable
@@ -21,7 +20,7 @@ fun ConfirmDialog(
     show: Boolean = true,
     onDismissFinished: (() -> Unit)? = null,
 ) {
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = onDismiss,
         show = show,
         backdrop = LocalViperBackdrop.current,

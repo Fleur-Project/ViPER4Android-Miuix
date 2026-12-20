@@ -1,6 +1,7 @@
 package com.llsl.viper4android.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
@@ -31,7 +34,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.luminance
@@ -50,6 +55,7 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.shapes.Capsule
 import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -544,18 +550,56 @@ fun ViperGlassDialogButton(
     enabled: Boolean = true,
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
 ) {
-    GlassDialogButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        role = role,
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.button,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    if (LocalInsideLiquidOverlay.current) {
+        val colorScheme = MiuixTheme.colorScheme
+        val containerColor =
+            when {
+                !enabled -> colorScheme.disabledSecondaryVariant
+                role == GlassDialogButtonRole.Primary -> colorScheme.primary
+                role == GlassDialogButtonRole.Destructive -> colorScheme.error
+                else -> colorScheme.secondaryVariant
+            }
+        val contentColor =
+            when {
+                !enabled -> colorScheme.disabledOnSecondaryVariant
+                role == GlassDialogButtonRole.Primary -> colorScheme.onPrimary
+                role == GlassDialogButtonRole.Destructive -> colorScheme.onError
+                else -> colorScheme.onSecondaryVariant
+            }
+        val shape = Capsule()
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                modifier
+                    .heightIn(min = UiDimens.MinTouchTarget)
+                    .clip(shape)
+                    .background(containerColor, shape)
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                    .padding(horizontal = UiDimens.Large, vertical = UiDimens.Medium),
+        ) {
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        GlassDialogButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            role = role,
+        ) {
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

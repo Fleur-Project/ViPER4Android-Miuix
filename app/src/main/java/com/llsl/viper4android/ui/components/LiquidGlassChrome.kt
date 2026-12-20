@@ -725,7 +725,20 @@ fun ViperGlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val liquidBackdrop = LocalViperLiquidOverlayBackdrop.current
-    if (liquidBackdrop != null) {
+    val insideLiquidOverlay = LocalInsideLiquidOverlay.current
+    if (insideLiquidOverlay) {
+        val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+        val tint = MiuixTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (isDark) 0.55f else 0.72f)
+        CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
+            Column(
+                modifier =
+                    modifier
+                        .background(tint, RoundedCornerShape(cornerRadius))
+                        .padding(insideMargin),
+                content = content,
+            )
+        }
+    } else if (liquidBackdrop != null) {
         val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
         val tint = MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (isDark) 0.54f else 0.74f)
         val shadowColor = Color.Black.copy(alpha = if (isDark) 0.28f else 0.1f)

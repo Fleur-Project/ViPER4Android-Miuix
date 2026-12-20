@@ -25,6 +25,7 @@ import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassCard
+import com.llsl.viper4android.ui.components.ViperGlassDialog
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.theme.ViperSemanticColors
@@ -32,7 +33,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -59,7 +59,7 @@ fun UpdateDialog(
     val blocks = remember(release.body) { parseBlocks(release.body) }
     val cardColors = viperGlassDialogCardColors(backdrop)
 
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = {
             if (downloading) onCancelDownload()
             onDismiss()

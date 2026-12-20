@@ -40,12 +40,12 @@ import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RichText
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassDialog
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
@@ -219,7 +219,7 @@ fun EffectSection(
     }
 
     if (mountHelpDialog || showHelpDialog) {
-        GlassDialog(
+        ViperGlassDialog(
             onDismissRequest = { showHelpDialog = false },
             show = showHelpDialog,
             backdrop = LocalViperBackdrop.current,

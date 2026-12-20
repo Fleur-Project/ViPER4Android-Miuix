@@ -40,7 +40,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddSetCircleBottom
@@ -256,7 +255,7 @@ fun NumberInputDialog(
         }
     }
 
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = onDismiss,
         show = show,
         backdrop = LocalViperBackdrop.current,

@@ -26,6 +26,7 @@ import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassCard
+import com.llsl.viper4android.ui.components.ViperGlassDialog
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.preset.CloudBatchConfirmDraft
@@ -35,7 +36,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -86,7 +86,7 @@ internal fun CloudPresetActionDialog(
             null
         }
 
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = onDismiss,
         show = show,
         backdrop = LocalViperBackdrop.current,
@@ -264,7 +264,7 @@ internal fun CloudBatchConfirmDialog(
         }
     val estimatedTotalBytes = draft.baseBytes + (activeSummary?.missingDownloadBytes ?: 0L)
 
-    GlassDialog(
+    ViperGlassDialog(
         onDismissRequest = onDismiss,
         show = show,
         backdrop = LocalViperBackdrop.current,

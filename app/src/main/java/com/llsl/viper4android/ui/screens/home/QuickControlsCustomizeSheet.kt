@@ -53,12 +53,12 @@ import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassBottomSheet
 import com.llsl.viper4android.ui.components.ViperGlassCard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -119,7 +119,7 @@ fun QuickControlsCustomizeSheet(
             }
     }
 
-    GlassBottomSheet(
+    ViperGlassBottomSheet(
         onDismissRequest = onDismissRequest,
         show = show,
         backdrop = backdrop,
