@@ -71,6 +71,28 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".service.BypassTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_master"
+            android:label="@string/qs_tile_bypass_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".service.PresetCycleTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_qs_master"
+            android:label="@string/qs_tile_preset_cycle_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".receiver.BootCompletedReceiver"
             android:exported="true">

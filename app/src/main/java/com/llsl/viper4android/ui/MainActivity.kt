@@ -1,5 +1,6 @@
 package com.llsl.viper4android.ui
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -8,11 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.service.ViperService
+import com.llsl.viper4android.ui.navigation.LauncherShortcuts
 import com.llsl.viper4android.ui.navigation.ViperNavigation
 import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.theme.ViperTheme
@@ -21,25 +25,41 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private var lastIsDark: Boolean? = null
+    private val pendingShortcutIntent = mutableStateOf<Intent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ViperService.startService(this)
+        pendingShortcutIntent.value = intent
         updateEdgeToEdge(isSystemDark())
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
             val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+            val favoritePresets by viewModel.favoritePresets.collectAsStateWithLifecycle()
+            LaunchedEffect(favoritePresets) {
+                LauncherShortcuts.updateDynamicShortcuts(this@MainActivity, favoritePresets)
+            }
             ViperTheme(
                 themeMode = themeMode,
                 dynamicColorEnabled = dynamicColorEnabled,
                 blurEnabled = blurEnabled,
                 onResolvedDarkThemeChanged = ::updateEdgeToEdge,
             ) {
-                ViperNavigation(viewModel = viewModel)
+                ViperNavigation(
+                    viewModel = viewModel,
+                    pendingShortcutIntent = pendingShortcutIntent.value,
+                    onShortcutConsumed = { pendingShortcutIntent.value = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingShortcutIntent.value = intent
     }
 
     override fun onResume() {

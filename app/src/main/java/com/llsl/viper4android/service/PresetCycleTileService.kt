@@ -1,0 +1,71 @@
+package com.llsl.viper4android.service
+
+import android.os.Build
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import com.llsl.viper4android.R
+import com.llsl.viper4android.data.repository.ViperRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class PresetCycleTileService : TileService() {
+    @Inject
+    lateinit var repository: ViperRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onStartListening() {
+        super.onStartListening()
+        scope.launch {
+            val favorites = repository.getFavoritePresetsList()
+            val lastLoaded = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_NAME).first()
+            render(hasFavorites = favorites.isNotEmpty(), activeName = lastLoaded.ifBlank { null })
+        }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        scope.launch {
+            val favorites = repository.getFavoritePresetsList()
+            if (favorites.isEmpty()) {
+                render(hasFavorites = false, activeName = null)
+                return@launch
+            }
+            val currentName = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_NAME).first()
+            val currentIndex = favorites.indexOfFirst { it.name == currentName }
+            val next = favorites[(currentIndex + 1) % favorites.size]
+            repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, next.name)
+            ViperService.loadPresetById(this@PresetCycleTileService, next.id)
+            render(hasFavorites = true, activeName = next.name)
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun render(
+        hasFavorites: Boolean,
+        activeName: String?,
+    ) {
+        val tile = qsTile ?: return
+        tile.state = if (hasFavorites) Tile.STATE_ACTIVE else Tile.STATE_UNAVAILABLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle =
+                if (!hasFavorites) {
+                    getString(R.string.qs_tile_preset_cycle_empty)
+                } else {
+                    activeName ?: getString(R.string.qs_tile_preset_cycle_ready)
+                }
+        }
+        tile.updateTile()
+    }
+}

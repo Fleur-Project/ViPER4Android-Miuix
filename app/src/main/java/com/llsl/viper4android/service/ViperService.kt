@@ -19,6 +19,7 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
+import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.utils.FileLogger
 import com.llsl.viper4android.utils.WavDecoder
@@ -52,6 +53,10 @@ class ViperService : LifecycleService() {
         const val ACTION_STOP = "com.llsl.viper4android.service.STOP"
         const val ACTION_TOGGLE_MASTER = "com.llsl.viper4android.service.TOGGLE_MASTER"
         const val EXTRA_MASTER_ENABLED = "com.llsl.viper4android.service.EXTRA_MASTER_ENABLED"
+        const val ACTION_TOGGLE_BYPASS = "com.llsl.viper4android.service.TOGGLE_BYPASS"
+        const val EXTRA_BYPASS = "com.llsl.viper4android.service.EXTRA_BYPASS"
+        const val ACTION_LOAD_PRESET = "com.llsl.viper4android.service.LOAD_PRESET"
+        const val EXTRA_PRESET_ID = "com.llsl.viper4android.service.EXTRA_PRESET_ID"
 
         fun startService(context: Context) {
             val intent =
@@ -72,6 +77,30 @@ class ViperService : LifecycleService() {
                 }
             context.startForegroundService(intent)
         }
+
+        fun setBypass(
+            context: Context,
+            bypassed: Boolean,
+        ) {
+            val intent =
+                Intent(context, ViperService::class.java).apply {
+                    action = ACTION_TOGGLE_BYPASS
+                    putExtra(EXTRA_BYPASS, bypassed)
+                }
+            context.startForegroundService(intent)
+        }
+
+        fun loadPresetById(
+            context: Context,
+            presetId: Long,
+        ) {
+            val intent =
+                Intent(context, ViperService::class.java).apply {
+                    action = ACTION_LOAD_PRESET
+                    putExtra(EXTRA_PRESET_ID, presetId)
+                }
+            context.startForegroundService(intent)
+        }
     }
 
     inner class LocalBinder : Binder() {
@@ -87,6 +116,9 @@ class ViperService : LifecycleService() {
     private var sessionMonitor: AudioSessionMonitor? = null
     private var stateProvider: (() -> EffectState)? = null
     private var lastUiState: EffectState? = null
+
+    @Volatile
+    private var bypassed: Boolean = false
 
     @Volatile
     private var excludedApps: Set<String> = emptySet()
@@ -187,6 +219,7 @@ class ViperService : LifecycleService() {
             }.also { installBulkSideChannels(it) }
         globalMode = repository.getBooleanPreference(ViperRepository.PREF_GLOBAL_MODE).first()
         bootMasterEnabled = repository.getBooleanPreference(ViperRepository.PREF_MASTER_ENABLE).first()
+        bypassed = repository.getBooleanPreference(ViperRepository.PREF_BYPASS).first()
         configLoaded = true
     }
 
@@ -221,6 +254,11 @@ class ViperService : LifecycleService() {
             if (newGlobalEffect) initGlobalEffect()
         } else {
             if (sessionMonitor == null) startSessionMonitor()
+        }
+        if (bypassed) {
+            effectRegistry.liveEffects().forEach { it.enabled = false }
+            transport.pushFullState(state.copy(masterEnable = false), forceBulk = false)
+            return
         }
         effectRegistry.liveEffects().forEach { it.enabled = true }
         transport.pushFullState(state, forceBulk = newGlobalEffect)
@@ -320,6 +358,32 @@ class ViperService : LifecycleService() {
                     stateProvider = null
                     lastUiState = state
                     applyState(state, next)
+                }
+            }
+
+            ACTION_TOGGLE_BYPASS -> {
+                val nextBypass = intent.getBooleanExtra(EXTRA_BYPASS, false)
+                lifecycleScope.launch {
+                    ensureConfigLoaded()
+                    bypassed = nextBypass
+                    val state = currentDeviceState()
+                    lastUiState = state
+                    applyState(state, masterEnabled)
+                }
+            }
+
+            ACTION_LOAD_PRESET -> {
+                val presetId = intent.getLongExtra(EXTRA_PRESET_ID, -1L)
+                if (presetId > 0L) {
+                    lifecycleScope.launch {
+                        ensureConfigLoaded()
+                        val preset = repository.getPresetById(presetId) ?: return@launch
+                        val parsed = deserializeEffectPrefs(JSONObject(preset.settingsJson), currentDeviceState())
+                        saveEffectPrefs(repository, parsed)
+                        repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
+                        lastUiState = parsed
+                        applyState(parsed, masterEnabled)
+                    }
                 }
             }
         }

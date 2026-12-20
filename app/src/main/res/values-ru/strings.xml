@@ -794,4 +794,11 @@
     <string name="preset_favorite_added">Added to favorites</string>
     <string name="preset_favorite_removed">Removed from favorites</string>
     <string name="home_favorite_quick_switch">Tap to load favorite</string>
+    <string name="qs_tile_bypass_label">ViPER Bypass</string>
+    <string name="qs_tile_bypass_on">Bypassed</string>
+    <string name="qs_tile_bypass_off">Processing</string>
+    <string name="qs_tile_bypass_master_off">Master off</string>
+    <string name="qs_tile_preset_cycle_label">ViPER Preset</string>
+    <string name="qs_tile_preset_cycle_empty">No favorites</string>
+    <string name="qs_tile_preset_cycle_ready">Tap to cycle</string>
 </resources>

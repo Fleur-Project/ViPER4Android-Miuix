@@ -2145,6 +2145,7 @@ class MainViewModel
                 uiState.update { deserializeEffectPrefs(json, it) }
                 saveEffectPrefs(repository, uiState.value)
                 lastLoadedName.value = preset.name
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
                 dispatchFullState()
             }
         }

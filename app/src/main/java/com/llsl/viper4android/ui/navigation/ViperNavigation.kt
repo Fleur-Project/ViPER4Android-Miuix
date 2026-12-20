@@ -1,11 +1,13 @@
 package com.llsl.viper4android.ui.navigation
 
+import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -86,7 +88,11 @@ sealed interface ViperRoute : NavKey {
 }
 
 @Composable
-fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
+fun ViperNavigation(
+    viewModel: MainViewModel = hiltViewModel(),
+    pendingShortcutIntent: Intent? = null,
+    onShortcutConsumed: () -> Unit = {},
+) {
     val setupCompleted by viewModel.setupCompleted.collectAsStateWithLifecycle()
     val resolvedSetupCompleted = setupCompleted
     if (resolvedSetupCompleted == null) {
@@ -111,6 +117,26 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         if (backStack.lastOrNull() != route) {
             backStack.add(route)
         }
+    }
+
+    LaunchedEffect(pendingShortcutIntent, resolvedSetupCompleted) {
+        val shortcutIntent = pendingShortcutIntent ?: return@LaunchedEffect
+        if (!resolvedSetupCompleted) return@LaunchedEffect
+        when (shortcutIntent.getStringExtra(LauncherShortcuts.EXTRA_SHORTCUT_ROUTE)) {
+            LauncherShortcuts.ROUTE_EQ_EDITOR -> {
+                pushRoute(ViperRoute.EqEditor(viewModel.uiState.value.eq.bandCount))
+            }
+
+            LauncherShortcuts.ROUTE_CLOUD_PRESETS -> {
+                pushRoute(ViperRoute.CloudPresets)
+            }
+
+            LauncherShortcuts.ROUTE_PRESET_DETAIL -> {
+                val id = shortcutIntent.getLongExtra(LauncherShortcuts.EXTRA_SHORTCUT_PRESET_ID, -1L)
+                if (id > 0L) pushRoute(ViperRoute.PresetDetail(id))
+            }
+        }
+        onShortcutConsumed()
     }
 
     fun popRoute() {
