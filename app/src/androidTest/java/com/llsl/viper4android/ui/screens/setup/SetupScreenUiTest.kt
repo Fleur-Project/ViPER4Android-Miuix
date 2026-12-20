@@ -69,10 +69,11 @@ class SetupScreenUiTest {
         composeRule.onNodeWithText("Skip").performClick()
         assertTrue(skipped)
 
-        // Advance to Appearance
+        // Advance to Appearance (Skip should only exist on Welcome)
         composeRule.onNodeWithText("Get started").performClick()
         composeRule.onNodeWithText("Personalize look").assertExists()
         composeRule.onNodeWithText("Dynamic color").assertExists()
+        composeRule.onNodeWithText("Skip").assertDoesNotExist()
 
         // Advance to Driver
         composeRule.onNodeWithText("Next").performClick()

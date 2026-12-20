@@ -1,6 +1,9 @@
 package com.llsl.viper4android.ui.screens.setup
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,9 +58,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,7 +85,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -153,7 +155,16 @@ fun SetupScreen(
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission(),
-        ) {
+        ) { granted ->
+            if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val canAskAgain =
+                    context.findActivity()?.shouldShowRequestPermissionRationale(
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    ) == true
+                if (!canAskAgain && !openNotificationSettings(context)) {
+                    coroutineScope.showViperSnackbar(snackbarHostState, settingsOpenFailedStr)
+                }
+            }
             onRecheck()
         }
 
@@ -261,7 +272,6 @@ fun SetupScreenContent(
     onCancelDriverDownload: () -> Unit = {},
     onDismissDriverDownload: () -> Unit = {},
     onRecheck: () -> Unit,
-    onResumeRecheck: () -> Unit = onRecheck,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
     onBack: () -> Unit,
@@ -278,7 +288,7 @@ fun SetupScreenContent(
     val safeStepIndex = currentStepIndex.coerceIn(0, steps.lastIndex)
     val currentStep = steps[safeStepIndex]
     val pagerState = rememberPagerState(initialPage = safeStepIndex) { steps.size }
-    val stepListStates = steps.map { rememberLazyListState() }
+    val stepListStates = steps.map { step -> key(step) { rememberLazyListState() } }
 
     LaunchedEffect(safeStepIndex) {
         if (pagerState.currentPage != safeStepIndex) {
@@ -313,7 +323,7 @@ fun SetupScreenContent(
                     step = currentStep,
                     stepIndex = safeStepIndex,
                     stepCount = steps.size,
-                    isFirstRun = isFirstRun,
+                    showBack = safeStepIndex > 0 || !isFirstRun,
                     listState = stepListStates[safeStepIndex],
                     contentBackdrop = contentBackdrop,
                     onBack = {
@@ -323,7 +333,6 @@ fun SetupScreenContent(
                             onBack()
                         }
                     },
-                    onSkip = onSkip,
                     onRecheck = onRecheck,
                 )
             },
@@ -333,9 +342,8 @@ fun SetupScreenContent(
                     stepIndex = safeStepIndex,
                     stepCount = steps.size,
                     isFirstRun = isFirstRun,
-                    wideContent = isWideWindow && currentStep == SetupStep.System,
+                    wideContent = isWideWindow,
                     onSkip = onSkip,
-                    onRecheck = onRecheck,
                     onPrevious = { goToStep(safeStepIndex - 1) },
                     onNext = { goToStep(safeStepIndex + 1) },
                     onFinish = onFinish,
@@ -447,14 +455,14 @@ private fun SetupTopStrip(
     step: SetupStep,
     stepIndex: Int,
     stepCount: Int,
-    isFirstRun: Boolean,
+    showBack: Boolean,
     listState: LazyListState,
     contentBackdrop: Backdrop?,
     onBack: () -> Unit,
-    onSkip: () -> Unit,
     onRecheck: () -> Unit,
 ) {
     val blurEnabled = LocalViperBlurEnabled.current
+    val effectiveBackdrop = if (blurEnabled) contentBackdrop else null
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
     val blurAlpha by animateFloatAsState(
@@ -462,14 +470,8 @@ private fun SetupTopStrip(
         animationSpec = tween(durationMillis = 180),
         label = "setupTopStripBlurAlpha",
     )
-    val showBack = stepIndex > 0 || !isFirstRun
     val showRecheckAction =
         step == SetupStep.Driver || step == SetupStep.ProcessingMode || step == SetupStep.System
-    val showSkipAction =
-        isFirstRun &&
-            step != SetupStep.Welcome &&
-            !showRecheckAction &&
-            stepIndex < stepCount - 1
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -478,21 +480,22 @@ private fun SetupTopStrip(
                     .matchParentSize()
                     .background(MiuixTheme.colorScheme.surface),
         )
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .glassPanel(
-                        backdrop = if (blurEnabled) contentBackdrop else null,
-                        shape = GlassShape(UiDimens.None),
-                        alpha = blurAlpha,
-                        material = GlassMaterials.actionBarMask(isDark),
-                        stroke = null,
-                        shadow = null,
-                        shading = false,
-                        fallback = Modifier.background(MiuixTheme.colorScheme.surface),
-                    ),
-        )
+        if (effectiveBackdrop != null) {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .glassPanel(
+                            backdrop = effectiveBackdrop,
+                            shape = GlassShape(UiDimens.None),
+                            alpha = blurAlpha,
+                            material = GlassMaterials.actionBarMask(isDark),
+                            stroke = null,
+                            shadow = null,
+                            shading = false,
+                        ),
+            )
+        }
 
         Row(
             modifier =
@@ -500,6 +503,7 @@ private fun SetupTopStrip(
                     .fillMaxWidth()
                     .windowInsetsPadding(
                         WindowInsets.statusBars
+                            .union(WindowInsets.navigationBars)
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     ).height(TopStripHeight)
@@ -511,7 +515,11 @@ private fun SetupTopStrip(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (showBack) {
-                    MiuixBackButton(onClick = onBack)
+                    MiuixBackButton(
+                        onClick = onBack,
+                        inheritTopBarMaterial = false,
+                        backdrop = effectiveBackdrop,
+                    )
                 }
             }
 
@@ -525,23 +533,14 @@ private fun SetupTopStrip(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                when {
-                    showRecheckAction -> {
-                        ViperTopBarIconButton(
-                            symbol = MiuixIcons.Symbol.Refresh,
-                            contentDescription = stringResource(R.string.setup_recheck),
-                            onClick = onRecheck,
-                        )
-                    }
-
-                    showSkipAction -> {
-                        TextButton(
-                            text = stringResource(R.string.setup_skip),
-                            onClick = onSkip,
-                            colors = ButtonDefaults.textButtonColors(),
-                            minHeight = UiDimens.MinTouchTarget,
-                        )
-                    }
+                if (showRecheckAction) {
+                    ViperTopBarIconButton(
+                        symbol = MiuixIcons.Symbol.Refresh,
+                        contentDescription = stringResource(R.string.setup_recheck),
+                        inheritTopBarMaterial = false,
+                        backdrop = effectiveBackdrop,
+                        onClick = onRecheck,
+                    )
                 }
             }
         }
@@ -559,13 +558,8 @@ private fun StepProgressCapsules(
         horizontalArrangement = Arrangement.spacedBy(UiDimens.Compact),
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            modifier.semantics {
+            modifier.semantics(mergeDescendants = true) {
                 contentDescription = stepDescription
-                progressBarRangeInfo =
-                    ProgressBarRangeInfo(
-                        current = (stepIndex + 1).toFloat(),
-                        range = 1f..stepCount.coerceAtLeast(1).toFloat(),
-                    )
             },
     ) {
         for (i in 0 until stepCount) {
@@ -579,7 +573,7 @@ private fun StepProgressCapsules(
             val color =
                 when {
                     isActive -> MiuixTheme.colorScheme.primary
-                    isCompleted -> MiuixTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    isCompleted -> MiuixTheme.colorScheme.primaryContainer
                     else -> MiuixTheme.colorScheme.surfaceContainerHighest
                 }
             Box(
@@ -603,7 +597,6 @@ private fun SetupBottomBar(
     isFirstRun: Boolean,
     wideContent: Boolean,
     onSkip: () -> Unit,
-    onRecheck: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
@@ -637,7 +630,7 @@ private fun SetupBottomBar(
                             trailingSymbol = MiuixIcons.Symbol.Next,
                             onClick = onNext,
                             colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.weight(1.3f),
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
@@ -652,7 +645,7 @@ private fun SetupBottomBar(
                             text = stringResource(if (isFirstRun) R.string.setup_start_using else R.string.setup_done),
                             onClick = onFinish,
                             colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.weight(1.2f),
+                            modifier = Modifier.weight(1f),
                         )
                     }
 
@@ -732,3 +725,10 @@ private fun SetupActionButton(
         }
     }
 }
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
