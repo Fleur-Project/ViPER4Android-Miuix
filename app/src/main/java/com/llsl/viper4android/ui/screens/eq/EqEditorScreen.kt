@@ -44,7 +44,13 @@ import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PlainTooltip
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
+import top.yukonga.miuix.kmp.basic.TooltipDefaults
+import top.yukonga.miuix.kmp.basic.rememberTooltipState
 import top.yukonga.miuix.kmp.glass.GlassFloatingToolbar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
@@ -338,26 +344,36 @@ private fun EqToolbarIconButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier =
-            Modifier.semantics {
-                role = Role.Button
-                if (!enabled) disabled()
-            },
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(text = contentDescription)
+            }
+        },
+        state = rememberTooltipState(),
     ) {
-        Symbol(
-            symbol = symbol,
-            contentDescription = contentDescription,
-            weight = SymbolWeights.Medium,
-            tint =
-                if (enabled) {
-                    MiuixTheme.colorScheme.onSurface
-                } else {
-                    MiuixTheme.colorScheme.disabledOnSurface
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier =
+                Modifier.semantics {
+                    role = Role.Button
+                    if (!enabled) disabled()
                 },
-            modifier = Modifier.size(UiDimens.IconMedium),
-        )
+        ) {
+            Symbol(
+                symbol = symbol,
+                contentDescription = contentDescription,
+                weight = SymbolWeights.Medium,
+                tint =
+                    if (enabled) {
+                        MiuixTheme.colorScheme.onSurface
+                    } else {
+                        MiuixTheme.colorScheme.disabledOnSurface
+                    },
+                modifier = Modifier.size(UiDimens.IconMedium),
+            )
+        }
     }
 }
