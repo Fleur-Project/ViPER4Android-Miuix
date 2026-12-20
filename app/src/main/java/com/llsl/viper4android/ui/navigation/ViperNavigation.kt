@@ -159,6 +159,8 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
         ) { route ->
             val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
             val deviceSettings by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
+            val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
+            val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
             val device =
                 remember(deviceSettings, route.deviceId) {
                     deviceSettings?.find { it.deviceId == route.deviceId }
@@ -177,6 +179,11 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     popRoute()
                 },
                 onBack = ::popRoute,
+                allDevices = deviceSettings.orEmpty(),
+                vdcFiles = vdcFiles,
+                kernelFiles = kernelFiles,
+                onCopyToDevice = viewModel::copyDeviceProfile,
+                onSaveAsPreset = viewModel::saveDeviceAsPreset,
             )
         }
 

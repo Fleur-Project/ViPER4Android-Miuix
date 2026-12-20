@@ -56,9 +56,20 @@ fun inspectPreset(
     preset: Preset,
     installedVdcFiles: List<String>,
     installedKernelFiles: List<String>,
+): PresetInspection =
+    inspectSettingsJson(
+        settingsJson = preset.settingsJson,
+        installedVdcFiles = installedVdcFiles,
+        installedKernelFiles = installedKernelFiles,
+    )
+
+fun inspectSettingsJson(
+    settingsJson: String,
+    installedVdcFiles: List<String>,
+    installedKernelFiles: List<String>,
 ): PresetInspection {
     val root =
-        runCatching { JSONObject(preset.settingsJson) }.getOrNull()
+        runCatching { JSONObject(settingsJson) }.getOrNull()
             ?: return PresetInspection(parseFailed = true)
 
     val schemaLabel = parseSchemaLabel(root.optDouble(KEY_SCHEMA_VERSION, 0.0))

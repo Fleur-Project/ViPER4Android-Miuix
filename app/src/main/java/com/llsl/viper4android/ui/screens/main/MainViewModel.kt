@@ -1661,6 +1661,75 @@ class MainViewModel
             }
         }
 
+        fun copyDeviceProfile(
+            sourceDeviceId: String,
+            targetDeviceId: String,
+            onResult: (Boolean) -> Unit,
+        ) {
+            if (sourceDeviceId == targetDeviceId) {
+                onResult(false)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val source = repository.getDeviceSettings(sourceDeviceId)
+                val target = repository.getDeviceSettings(targetDeviceId)
+                if (source == null || target == null) {
+                    launch(Dispatchers.Main) { onResult(false) }
+                    return@launch
+                }
+                repository.saveDeviceSettings(target.copy(settingsJson = source.settingsJson))
+                if (targetDeviceId == uiState.value.activeDeviceId) {
+                    val json = JSONObject(source.settingsJson)
+                    uiState.update { deserializeEffectPrefs(json, it) }
+                    saveEffectPrefs(repository, uiState.value)
+                    launch(Dispatchers.Main) {
+                        dispatchFullState()
+                        onResult(true)
+                    }
+                } else {
+                    launch(Dispatchers.Main) { onResult(true) }
+                }
+            }
+        }
+
+        fun saveDeviceAsPreset(
+            deviceId: String,
+            presetName: String,
+            onResult: (Boolean) -> Unit,
+        ) {
+            val trimmed = presetName.trim()
+            if (trimmed.isEmpty()) {
+                onResult(false)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val source = repository.getDeviceSettings(deviceId)
+                if (source == null) {
+                    launch(Dispatchers.Main) { onResult(false) }
+                    return@launch
+                }
+                val now = System.currentTimeMillis()
+                val newPreset =
+                    Preset(
+                        name = trimmed,
+                        settingsJson = source.settingsJson,
+                        createdAt = now,
+                        updatedAt = now,
+                    )
+                repository.savePreset(newPreset)
+                try {
+                    val file = File(getFilesDir("Preset"), "${sanitizePresetFileName(trimmed)}.json")
+                    FileOutputStream(file).use { fos ->
+                        fos.write(formatPresetExportJson(newPreset).toByteArray(Charsets.UTF_8))
+                        fos.fd.sync()
+                    }
+                } catch (e: Exception) {
+                    FileLogger.e("ViewModel", "saveDeviceAsPreset: file write failed for $trimmed", e)
+                }
+                launch(Dispatchers.Main) { onResult(true) }
+            }
+        }
+
         private fun getFilesDir(subDir: String): File {
             val dir = File(getApplication<Application>().getExternalFilesDir(null), subDir)
             if (!dir.exists()) dir.mkdirs()

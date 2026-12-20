@@ -695,4 +695,16 @@
     <string name="preset_duplicate_title">Duplicate preset</string>
     <string name="preset_duplicated">Preset duplicated</string>
     <string name="preset_copy_suffix">Copy</string>
+    <string name="device_copy_to">Copy to device…</string>
+    <string name="device_copy_to_desc">Overwrite another device profile with these settings</string>
+    <string name="device_copy_sheet_title">Copy to device</string>
+    <string name="device_copy_empty">No other saved device profiles</string>
+    <string name="device_copy_confirm_title">Copy profile?</string>
+    <string name="device_copy_confirm_body">Overwrite \"%2$s\" with settings from \"%1$s\"?</string>
+    <string name="device_copy_success">Profile copied to %1$s</string>
+    <string name="device_copy_failed">Failed to copy profile</string>
+    <string name="device_save_as_preset">Save as preset</string>
+    <string name="device_save_as_preset_desc">Create a reusable preset from this profile</string>
+    <string name="device_saved_as_preset">Saved as preset</string>
+    <string name="device_save_as_preset_failed">Failed to save preset</string>
 </resources>
