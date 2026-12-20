@@ -1,7 +1,10 @@
 package com.llsl.viper4android.ui.screens.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +31,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
@@ -48,6 +50,7 @@ import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
 import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.screens.main.totalCount
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
@@ -86,6 +89,7 @@ fun HomePage(
     modifier: Modifier = Modifier,
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
+    onOpenDriverStatus: () -> Unit = {},
 ) {
     val quickControlItems =
         remember(quickControlKeys) {
@@ -113,6 +117,7 @@ fun HomePage(
                 driverStatus = driverStatus,
                 deviceName = activeDeviceName,
                 onToggle = { onToggleMaster(!state.masterEnable) },
+                onOpenDriverStatus = onOpenDriverStatus,
                 modifier = Modifier.padding(bottom = UiDimens.Large),
             )
         }
@@ -230,9 +235,11 @@ private fun MasterHero(
     driverStatus: DriverStatus,
     deviceName: String,
     onToggle: () -> Unit,
+    onOpenDriverStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val semanticColors = ViperThemeTokens.semanticColors
     val stateDesc =
         stringResource(
             if (masterOn) R.string.status_active else R.string.status_inactive,
@@ -267,27 +274,36 @@ private fun MasterHero(
                 },
             label = "masterPowerContent",
         )
+    val driverStatusColor =
+        when {
+            !driverStatus.probed -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+            !driverStatus.installed -> MiuixTheme.colorScheme.error
+            driverStatus.streaming -> semanticColors.statusActiveGreen
+            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        }
+    val toggleInteractionSource = remember { MutableInteractionSource() }
     Card(
-        onClick = {
-            haptic.performHapticFeedback(
-                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-            )
-            onToggle()
-        },
-        pressFeedbackType = PressFeedbackType.Sink,
-        showIndication = true,
-        insideMargin = PaddingValues(UiDimens.Standard),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {
-                    role = Role.Switch
-                    toggleableState = ToggleableState(masterOn)
-                    stateDescription = stateDesc
-                },
+        insideMargin = PaddingValues(UiDimens.None),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = toggleInteractionSource,
+                        indication = LocalIndication.current,
+                        role = Role.Switch,
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                if (masterOn) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            onToggle()
+                        },
+                    ).semantics(mergeDescendants = true) {
+                        toggleableState = ToggleableState(masterOn)
+                        stateDescription = stateDesc
+                    }.padding(UiDimens.Standard),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -300,12 +316,6 @@ private fun MasterHero(
                     text = stateDesc,
                     style = MiuixTheme.textStyles.body2,
                     color = stateColor,
-                )
-                Spacer(modifier = Modifier.height(UiDimens.Tiny))
-                Text(
-                    text = driverSummaryText(driverStatus),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 if (deviceName.isNotBlank()) {
                     Spacer(modifier = Modifier.height(UiDimens.Tiny))
@@ -334,6 +344,12 @@ private fun MasterHero(
                 )
             }
         }
+        RowDivider()
+        NavRow(
+            label = driverSummaryText(driverStatus),
+            statusColor = driverStatusColor,
+            onClick = onOpenDriverStatus,
+        )
     }
 }
 

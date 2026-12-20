@@ -611,6 +611,10 @@ fun ViperHomeScreen(
                                 onSaveCurrent = { showSavePresetInput = true },
                                 onOpenPresets = { pagerCoordinator.select(TAB_PRESETS) },
                                 onOpenSetup = onOpenSetup,
+                                onOpenDriverStatus = {
+                                    mountDriverStatusDialog = true
+                                    showDriverStatusDialog = true
+                                },
                                 modifier = pageScrollModifier,
                             )
                         }
@@ -890,6 +894,7 @@ private fun HomeTabSlot(
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenDriverStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val effectState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -929,6 +934,7 @@ private fun HomeTabSlot(
         onOpenPresets = onOpenPresets,
         setupBannerRes = setupBannerRes,
         onOpenSetup = onOpenSetup,
+        onOpenDriverStatus = onOpenDriverStatus,
         modifier = modifier,
     )
 }
