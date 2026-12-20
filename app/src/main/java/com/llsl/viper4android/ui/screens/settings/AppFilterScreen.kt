@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -62,12 +63,15 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -95,6 +99,7 @@ internal object AppIconCache {
     }
 }
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun AppFilterScreen(
     filterMode: String,
@@ -274,142 +279,152 @@ fun AppFilterScreen(
         val includeLabel = stringResource(R.string.filter_mode_include)
         val modeOptions = remember(excludeLabel, includeLabel) { listOf(excludeLabel, includeLabel) }
 
-        LazyColumn(
-            state = listState,
-            contentPadding = contentPadding,
-            overscrollEffect = null,
-            modifier = scrollModifier.then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-        ) {
-            item(key = "mode_card", contentType = "mode_card") {
-                DialogCard {
-                    GlassDropdownPreference(
-                        items = modeOptions,
-                        selectedIndex = if (isIncludeMode) 1 else 0,
-                        title = stringResource(R.string.label_mode),
-                        backdrop = backdrop,
-                        onSelectedIndexChange = { index ->
-                            val nextMode = if (index == 1) FILTER_MODE_INCLUDE else FILTER_MODE_EXCLUDE
-                            if (nextMode != filterMode) {
-                                onFilterModeChange(nextMode)
-                            }
-                        },
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = contentPadding,
+                overscrollEffect = null,
+                modifier = scrollModifier.then(if (searchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+            ) {
+                item(key = "mode_card", contentType = "mode_card") {
+                    DialogCard {
+                        GlassDropdownPreference(
+                            items = modeOptions,
+                            selectedIndex = if (isIncludeMode) 1 else 0,
+                            title = stringResource(R.string.label_mode),
+                            backdrop = backdrop,
+                            onSelectedIndexChange = { index ->
+                                val nextMode = if (index == 1) FILTER_MODE_INCLUDE else FILTER_MODE_EXCLUDE
+                                if (nextMode != filterMode) {
+                                    onFilterModeChange(nextMode)
+                                }
+                            },
+                        )
+                    }
+                    Text(
+                        text =
+                            stringResource(
+                                if (isIncludeMode) {
+                                    R.string.filter_mode_include_desc
+                                } else {
+                                    R.string.filter_mode_exclude_desc
+                                },
+                            ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier =
+                            Modifier.padding(
+                                horizontal = UiDimens.Standard,
+                                vertical = UiDimens.Medium,
+                            ),
                     )
                 }
-                Text(
-                    text =
-                        stringResource(
-                            if (isIncludeMode) {
-                                R.string.filter_mode_include_desc
-                            } else {
-                                R.string.filter_mode_exclude_desc
-                            },
-                        ),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier =
-                        Modifier.padding(
-                            horizontal = UiDimens.Standard,
-                            vertical = UiDimens.Medium,
-                        ),
-                )
-            }
 
-            if (loadFailed) {
-                item(key = "load_error", contentType = "error_state") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = UiDimens.IconLarge * 2),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.per_app_filter_error),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                        TextButton(
-                            text = stringResource(R.string.action_retry),
-                            onClick = { loadAttempt++ },
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                    }
-                }
-            } else if (appPartition == null) {
-                item(key = "loading", contentType = "loading_state") {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = UiDimens.IconLarge * 2),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
-                    ) {
-                        InfiniteProgressIndicator()
-                        Text(
-                            text = stringResource(R.string.per_app_filter_loading),
-                            style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            } else {
-                val hasSelectedSection = appPartition.selected.isNotEmpty()
-                item(key = "show_system", contentType = "toggle_card") {
-                    DialogCard {
-                        ToggleRow(
-                            label = stringResource(R.string.per_app_filter_show_system),
-                            checked = showSystemApps,
-                            onCheckedChange = { showSystemApps = it },
-                        )
-                    }
-                    if (!hasSelectedSection) {
-                        Spacer(modifier = Modifier.height(UiDimens.Large))
-                    }
-                }
-
-                if (!hasSelectedSection && appPartition.unselected.isEmpty()) {
-                    item(key = "empty", contentType = "empty_state") {
-                        DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
-                    }
-                } else {
-                    if (hasSelectedSection) {
-                        item(key = "section_selected", contentType = "section_header") {
-                            DialogSectionLabel(
-                                label =
-                                    stringResource(
-                                        if (isIncludeMode) {
-                                            R.string.per_app_filter_section_selected_include
-                                        } else {
-                                            R.string.per_app_filter_section_selected_exclude
-                                        },
-                                        activePinnedCount,
-                                    ),
+                if (loadFailed) {
+                    item(key = "load_error", contentType = "error_state") {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = UiDimens.IconLarge * 2),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.per_app_filter_error),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.error,
+                            )
+                            TextButton(
+                                text = stringResource(R.string.action_retry),
+                                onClick = { loadAttempt++ },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
                             )
                         }
-                        appFilterListItems(
-                            apps = appPartition.selected,
-                            activeSet = activeSet,
-                            onToggle = onToggle,
-                        )
                     }
-                    if (appPartition.unselected.isNotEmpty()) {
+                } else if (appPartition == null) {
+                    item(key = "loading", contentType = "loading_state") {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = UiDimens.IconLarge * 2),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                        ) {
+                            InfiniteProgressIndicator()
+                            Text(
+                                text = stringResource(R.string.per_app_filter_loading),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                } else {
+                    val hasSelectedSection = appPartition.selected.isNotEmpty()
+                    item(key = "show_system", contentType = "toggle_card") {
+                        DialogCard {
+                            ToggleRow(
+                                label = stringResource(R.string.per_app_filter_show_system),
+                                checked = showSystemApps,
+                                onCheckedChange = { showSystemApps = it },
+                            )
+                        }
+                        if (!hasSelectedSection) {
+                            Spacer(modifier = Modifier.height(UiDimens.Large))
+                        }
+                    }
+
+                    if (!hasSelectedSection && appPartition.unselected.isEmpty()) {
+                        item(key = "empty", contentType = "empty_state") {
+                            DialogEmptyState(text = stringResource(R.string.excluded_apps_empty))
+                        }
+                    } else {
                         if (hasSelectedSection) {
-                            item(key = "section_unselected", contentType = "section_header") {
+                            item(key = "section_selected", contentType = "section_header") {
                                 DialogSectionLabel(
-                                    label = stringResource(R.string.per_app_filter_section_other),
+                                    label =
+                                        stringResource(
+                                            if (isIncludeMode) {
+                                                R.string.per_app_filter_section_selected_include
+                                            } else {
+                                                R.string.per_app_filter_section_selected_exclude
+                                            },
+                                            activePinnedCount,
+                                        ),
                                 )
                             }
+                            appFilterListItems(
+                                apps = appPartition.selected,
+                                activeSet = activeSet,
+                                onToggle = onToggle,
+                            )
                         }
-                        appFilterListItems(
-                            apps = appPartition.unselected,
-                            activeSet = activeSet,
-                            onToggle = onToggle,
-                        )
+                        if (appPartition.unselected.isNotEmpty()) {
+                            if (hasSelectedSection) {
+                                item(key = "section_unselected", contentType = "section_header") {
+                                    DialogSectionLabel(
+                                        label = stringResource(R.string.per_app_filter_section_other),
+                                    )
+                                }
+                            }
+                            appFilterListItems(
+                                apps = appPartition.unselected,
+                                activeSet = activeSet,
+                                onToggle = onToggle,
+                            )
+                        }
                     }
                 }
             }
+            VerticalScrollBar(
+                adapter = rememberScrollBarAdapter(listState),
+                trackPadding = contentPadding,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
     }
 }

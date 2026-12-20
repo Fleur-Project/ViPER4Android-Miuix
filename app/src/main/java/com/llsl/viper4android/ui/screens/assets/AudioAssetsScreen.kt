@@ -10,12 +10,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,10 +66,13 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Immutable
@@ -79,6 +85,7 @@ data class LocalAudioAsset(
     val referenceCount: Int = 0,
 )
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun AudioAssetsScreen(
     onLoadAssets: ((kernels: List<LocalAudioAsset>, vdcs: List<LocalAudioAsset>) -> Unit) -> Unit,
@@ -334,45 +341,55 @@ fun AudioAssetsScreen(
                 bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
             )
 
-        LazyColumn(
-            state = listState,
-            contentPadding = contentPadding,
-            overscrollEffect = null,
-            modifier = scrollModifier,
-        ) {
-            when {
-                loading -> {
-                    centeredLoadingItem(R.string.assets_loading)
-                }
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = contentPadding,
+                overscrollEffect = null,
+                modifier = scrollModifier,
+            ) {
+                when {
+                    loading -> {
+                        centeredLoadingItem(R.string.assets_loading)
+                    }
 
-                activeItems.isEmpty() -> {
-                    centeredEmptyItem(if (isKernelTab) R.string.assets_empty_kernels else R.string.assets_empty_ddc)
-                }
+                    activeItems.isEmpty() -> {
+                        centeredEmptyItem(if (isKernelTab) R.string.assets_empty_kernels else R.string.assets_empty_ddc)
+                    }
 
-                else -> {
-                    itemsIndexed(
-                        items = activeItems,
-                        key = { _, item -> item.fileName },
-                        contentType = { _, _ -> "asset_row" },
-                    ) { index, asset ->
-                        val isSelected = asset.fileName in selectedNames
-                        GroupedCardRow(
-                            isFirst = index == 0,
-                            isLast = index == activeItems.lastIndex,
-                        ) {
-                            AssetRowContent(
-                                asset = asset,
-                                isSelected = isSelected,
-                                onToggleSelect = {
-                                    selectedNames =
-                                        if (isSelected) selectedNames - asset.fileName else selectedNames + asset.fileName
-                                },
-                            )
-                            if (index != activeItems.lastIndex) RowDivider()
+                    else -> {
+                        itemsIndexed(
+                            items = activeItems,
+                            key = { _, item -> item.fileName },
+                            contentType = { _, _ -> "asset_row" },
+                        ) { index, asset ->
+                            val isSelected = asset.fileName in selectedNames
+                            GroupedCardRow(
+                                isFirst = index == 0,
+                                isLast = index == activeItems.lastIndex,
+                            ) {
+                                AssetRowContent(
+                                    asset = asset,
+                                    isSelected = isSelected,
+                                    onToggleSelect = {
+                                        selectedNames =
+                                            if (isSelected) selectedNames - asset.fileName else selectedNames + asset.fileName
+                                    },
+                                )
+                                if (index != activeItems.lastIndex) RowDivider()
+                            }
                         }
                     }
                 }
             }
+            VerticalScrollBar(
+                adapter = rememberScrollBarAdapter(listState),
+                trackPadding = contentPadding,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
     }
 }
