@@ -57,7 +57,9 @@ import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.data.remote.filterByPresetDevice
 import com.llsl.viper4android.ui.components.ConfirmDialog
+import com.llsl.viper4android.ui.components.LiquidGlassTabRow
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
@@ -579,18 +581,30 @@ fun CloudPresetsScreen(
         topBarBottomContent = { contentBackdrop ->
             if (catalogState !is CloudCatalogUiState.Error) {
                 val blurEnabled = LocalViperBlurEnabled.current
-                GlassTabRow(
-                    tabs = tabLabels,
-                    selectedIndex = tabCoordinator.selectedTab,
-                    onSelect = tabCoordinator::select,
-                    backdrop = contentBackdrop,
-                    surfaceAlpha = if (blurEnabled && isContentScrolled) 1f else 0f,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = UiDimens.Large)
-                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
-                )
+                val liquidBackdrop = LocalViperLiquidBackdrop.current
+                val tabModifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = UiDimens.Large)
+                        .padding(top = UiDimens.Compact, bottom = UiDimens.Large)
+                if (liquidBackdrop != null) {
+                    LiquidGlassTabRow(
+                        tabs = tabLabels,
+                        selectedIndex = tabCoordinator.selectedTab,
+                        onSelect = tabCoordinator::select,
+                        backdrop = liquidBackdrop,
+                        modifier = tabModifier,
+                    )
+                } else {
+                    GlassTabRow(
+                        tabs = tabLabels,
+                        selectedIndex = tabCoordinator.selectedTab,
+                        onSelect = tabCoordinator::select,
+                        backdrop = contentBackdrop,
+                        surfaceAlpha = if (blurEnabled && isContentScrolled) 1f else 0f,
+                        modifier = tabModifier,
+                    )
+                }
             }
         },
         bottomBar = {

@@ -37,6 +37,8 @@ internal fun HomeTabScaffold(
     presetSearchExpanded: Boolean,
     actions: @Composable RowScope.() -> Unit = {},
     bottomContent: @Composable (topBarBackdrop: Backdrop?) -> Unit = {},
+    railProgressOverride: (() -> Float)? = null,
+    collapsedObstructionStartOverride: Dp? = null,
     content: @Composable (topContentPadding: Dp) -> Unit,
 ) {
     val blurEnabled = LocalViperBlurEnabled.current
@@ -48,12 +50,25 @@ internal fun HomeTabScaffold(
         snackbarHost = {},
         topBar = {
             val centerObstructionStart =
-                if (isWideWindow && !railState.expanded && railState.collapsedWidth > 0.dp) {
-                    val railClearance =
-                        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * railState.progress
-                    (railState.collapsedStart - railClearance).coerceAtLeast(0.dp)
-                } else {
-                    Dp.Unspecified
+                when {
+                    !isWideWindow || railState.expanded -> {
+                        Dp.Unspecified
+                    }
+
+                    collapsedObstructionStartOverride != null -> {
+                        collapsedObstructionStartOverride
+                    }
+
+                    railState.collapsedWidth > 0.dp -> {
+                        val progress = railProgressOverride?.invoke() ?: railState.progress
+                        val railClearance =
+                            (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * progress
+                        (railState.collapsedStart - railClearance).coerceAtLeast(0.dp)
+                    }
+
+                    else -> {
+                        Dp.Unspecified
+                    }
                 }
             GlassTopAppBar(
                 title = title,
@@ -88,11 +103,13 @@ internal fun HomeTabScaffold(
 internal fun Modifier.railStartClearance(
     railState: GlassNavigationRailState,
     enabled: Boolean,
+    railProgressOverride: (() -> Float)? = null,
 ): Modifier {
     if (!enabled) return this
     return this.layout { measurable, constraints ->
+        val progress = railProgressOverride?.invoke() ?: railState.progress
         val startClearancePx =
-            ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * railState.progress)
+            ((GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * progress)
                 .roundToPx()
                 .coerceIn(0, constraints.maxWidth)
         val placeable =

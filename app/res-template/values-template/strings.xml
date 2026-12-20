@@ -395,7 +395,7 @@
     <string name="glass_style_liquid">Liquid glass</string>
     <string name="settings_glass_style_off_desc">Solid surfaces without blur or shaders</string>
     <string name="settings_glass_style_standard_desc">Real-time backdrop blur and shaders</string>
-    <string name="settings_glass_style_liquid_desc">Refractive lens glass on floating bars</string>
+    <string name="settings_glass_style_liquid_desc">Refractive lens glass effects</string>
     <string name="settings_blur_unsupported">Requires Android 13 or newer with shader support</string>
     <string name="settings_auto_start">Auto-start on boot</string>
     <string name="settings_global_mode">Global mode</string>

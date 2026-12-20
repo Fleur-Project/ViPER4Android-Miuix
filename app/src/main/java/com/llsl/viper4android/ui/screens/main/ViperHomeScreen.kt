@@ -3,6 +3,8 @@ package com.llsl.viper4android.ui.screens.main
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,8 +58,10 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LiquidGlassNavigationBar
+import com.llsl.viper4android.ui.components.LiquidGlassNavigationRail
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
+import com.llsl.viper4android.ui.components.LocalViperGlassStyle
 import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
@@ -93,6 +97,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -114,6 +119,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -338,9 +344,23 @@ fun ViperHomeScreen(
     val navRailExpandStr = stringResource(R.string.nav_rail_expand)
     val navRailCollapseStr = stringResource(R.string.nav_rail_collapse)
 
+    val glassStyleCurrent = LocalViperGlassStyle.current
+    val shaderSupported = remember { isRuntimeShaderSupported() }
+    val useLiquidRail = glassStyleCurrent == ViperGlassStyle.Liquid && shaderSupported
+    val liquidRailProgress by animateFloatAsState(
+        targetValue = if (railState.expanded) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+        label = "liquid_rail_progress",
+    )
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
-        val railClearanceModifier = Modifier.railStartClearance(railState = railState, enabled = isWideWindow)
+        val railClearanceModifier =
+            Modifier.railStartClearance(
+                railState = railState,
+                enabled = isWideWindow,
+                railProgressOverride = if (useLiquidRail) ({ liquidRailProgress }) else null,
+            )
 
         ViperLayeredScaffold(
             bottomBar = { contentBackdrop ->
@@ -379,19 +399,35 @@ fun ViperHomeScreen(
             overlay = { overlayBackdrop ->
                 val snackbarHostState = LocalViperSnackbarHostState.current
                 if (isWideWindow) {
-                    GlassNavigationRail(
-                        items = navItems,
-                        selectedIndex = pagerCoordinator.selectedPage,
-                        onSelect = pagerCoordinator::select,
-                        backdrop = LocalViperContentBackdrop.current,
-                        state = railState,
-                        expandContentDescription = navRailExpandStr,
-                        collapseContentDescription = navRailCollapseStr,
-                        modifier =
-                            Modifier
-                                .graphicsLayer { alpha = searchBarAlpha.value }
-                                .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                    )
+                    val liquidBackdrop = LocalViperLiquidBackdrop.current
+                    val railModifier =
+                        Modifier
+                            .graphicsLayer { alpha = searchBarAlpha.value }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier)
+                    if (liquidBackdrop != null) {
+                        LiquidGlassNavigationRail(
+                            items = navItems,
+                            selectedIndex = pagerCoordinator.selectedPage,
+                            onSelect = pagerCoordinator::select,
+                            backdrop = liquidBackdrop,
+                            expanded = railState.expanded,
+                            onToggleExpanded = { railState.expanded = !railState.expanded },
+                            expandContentDescription = navRailExpandStr,
+                            collapseContentDescription = navRailCollapseStr,
+                            modifier = railModifier,
+                        )
+                    } else {
+                        GlassNavigationRail(
+                            items = navItems,
+                            selectedIndex = pagerCoordinator.selectedPage,
+                            onSelect = pagerCoordinator::select,
+                            backdrop = LocalViperContentBackdrop.current,
+                            state = railState,
+                            expandContentDescription = navRailExpandStr,
+                            collapseContentDescription = navRailCollapseStr,
+                            modifier = railModifier,
+                        )
+                    }
                 }
 
                 if (mountDriverStatusDialog) {
@@ -540,6 +576,13 @@ fun ViperHomeScreen(
                     expandable = !isWideWindow,
                     isWideWindow = isWideWindow,
                     railState = railState,
+                    railProgressOverride = if (useLiquidRail) ({ liquidRailProgress }) else null,
+                    collapsedObstructionStartOverride =
+                        if (useLiquidRail && !railState.expanded) {
+                            GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.CollapsedHeight + UiDimens.Medium
+                        } else {
+                            null
+                        },
                     searchBarAlpha = { searchBarAlpha.value },
                     presetSearchExpanded = presetSearchExpanded,
                     actions = {
