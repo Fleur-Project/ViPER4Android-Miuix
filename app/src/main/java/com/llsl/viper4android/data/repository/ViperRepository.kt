@@ -42,6 +42,15 @@ class ViperRepository
     ) {
         fun getAllPresets(): Flow<List<Preset>> = presetDao.getAll()
 
+        fun getFavoritePresets(): Flow<List<Preset>> = presetDao.getFavorites()
+
+        suspend fun getFavoritePresetsList(): List<Preset> = presetDao.getFavoritesList()
+
+        suspend fun setPresetFavorite(
+            id: Long,
+            favorite: Boolean,
+        ) = presetDao.setFavorite(id, favorite)
+
         suspend fun getPresetById(id: Long): Preset? = presetDao.getById(id)
 
         suspend fun getPresetByName(name: String): Preset? = presetDao.getByName(name)

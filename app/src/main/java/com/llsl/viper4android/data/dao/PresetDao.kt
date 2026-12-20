@@ -23,6 +23,18 @@ interface PresetDao {
     @Query("SELECT * FROM presets ORDER BY name COLLATE NOCASE ASC")
     fun getAll(): Flow<List<Preset>>
 
+    @Query("SELECT * FROM presets WHERE is_favorite = 1 ORDER BY name COLLATE NOCASE ASC")
+    fun getFavorites(): Flow<List<Preset>>
+
+    @Query("SELECT * FROM presets WHERE is_favorite = 1 ORDER BY name COLLATE NOCASE ASC")
+    suspend fun getFavoritesList(): List<Preset>
+
+    @Query("UPDATE presets SET is_favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(
+        id: Long,
+        favorite: Boolean,
+    )
+
     @Query("SELECT id, name, created_at FROM presets")
     suspend fun getAllMeta(): List<PresetMeta>
 
