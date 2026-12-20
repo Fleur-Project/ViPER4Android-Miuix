@@ -150,11 +150,8 @@ fun ViperHomeScreen(
     val pagerState = pagerCoordinator.pagerState
     val coroutineScope = rememberCoroutineScope()
     var tuneCategory by rememberSaveable { mutableStateOf(TuneCategory.All) }
-    var tuneActiveOnly by rememberSaveable { mutableStateOf(false) }
 
     var presetSearchExpanded by remember { mutableStateOf(false) }
-    var tuneSearchExpanded by remember { mutableStateOf(false) }
-    val anySearchExpanded = presetSearchExpanded || tuneSearchExpanded
     var showPresetsMoreMenu by remember { mutableStateOf(false) }
     val presetsMoreAnchor = rememberGlassPopupAnchor()
     var showTuneMoreMenu by remember { mutableStateOf(false) }
@@ -163,7 +160,7 @@ fun ViperHomeScreen(
     var mountResetAllConfirm by remember { mutableStateOf(false) }
     var showBackupRestoreSheet by remember { mutableStateOf(false) }
     var mountBackupRestoreSheet by remember { mutableStateOf(false) }
-    val searchBarAlpha = rememberGlassSearchBarAlpha(anySearchExpanded)
+    val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
@@ -177,7 +174,7 @@ fun ViperHomeScreen(
         state = navBackState,
         isBackEnabled =
             isTopRoute &&
-                !anySearchExpanded &&
+                !presetSearchExpanded &&
                 !showCustomizeQuickControls &&
                 !showResetAllConfirm &&
                 !showBackupRestoreSheet &&
@@ -194,7 +191,6 @@ fun ViperHomeScreen(
             showPresetsMoreMenu = false
         }
         if (pagerState.currentPage != TAB_TUNE) {
-            tuneSearchExpanded = false
             showTuneMoreMenu = false
         }
     }
@@ -398,7 +394,7 @@ fun ViperHomeScreen(
                             selectedIndex = pagerCoordinator.selectedPage,
                             onSelect = pagerCoordinator::select,
                             backdrop = contentBackdrop,
-                            visible = !anySearchExpanded,
+                            visible = !presetSearchExpanded,
                             modifier =
                                 Modifier
                                     .padding(horizontal = UiDimens.NavBarHorizontalPadding)
@@ -421,7 +417,7 @@ fun ViperHomeScreen(
                         modifier =
                             Modifier
                                 .graphicsLayer { alpha = searchBarAlpha.value }
-                                .then(if (anySearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                                .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
                     )
                 }
 
@@ -467,26 +463,6 @@ fun ViperHomeScreen(
                     entries = presetsMoreEntries,
                     backdrop = overlayBackdrop,
                     collapseOnSelection = true,
-                )
-
-                val tuneEffectState by viewModel.uiState.collectAsStateWithLifecycle()
-                TuneSearchOverlay(
-                    expanded = tuneSearchExpanded,
-                    state = tuneEffectState,
-                    onSelectSection = { key ->
-                        tuneCategory = TuneCategory.All
-                        tuneActiveOnly = false
-                        val targetIndex =
-                            tuneSectionListIndex(
-                                key = key,
-                                masterEnabled = tuneEffectState.masterEnable,
-                                isWideWindow = isWideWindow,
-                            )
-                        tuneScrollBehavior.state.heightOffset = 0f
-                        tuneScrollBehavior.state.contentOffset = 0f
-                        coroutineScope.launch { tuneListState.scrollToItem(targetIndex) }
-                    },
-                    onDismissRequest = { tuneSearchExpanded = false },
                 )
 
                 GlassIconDropdownMenu(
@@ -544,7 +520,7 @@ fun ViperHomeScreen(
 
                 val updateOverlayActive =
                     isTopRoute &&
-                        !anySearchExpanded &&
+                        !presetSearchExpanded &&
                         !showCustomizeQuickControls &&
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
@@ -573,7 +549,7 @@ fun ViperHomeScreen(
                     currentAppVersion = appVersionName,
                     active =
                         isTopRoute &&
-                            !anySearchExpanded &&
+                            !presetSearchExpanded &&
                             !showCustomizeQuickControls &&
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
@@ -617,13 +593,13 @@ fun ViperHomeScreen(
                         .pagerGestureOverride(
                             pagerState = pagerState,
                             flingBehavior = pagerFlingBehavior,
-                            enabled = !anySearchExpanded,
+                            enabled = !presetSearchExpanded,
                             onTriggered = {
                                 showPresetsMoreMenu = false
                                 showTuneMoreMenu = false
                                 pagerCoordinator.cancelAndSync()
                             },
-                        ).then(if (anySearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                        ).then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
             ) { page ->
                 val pageListState = listStates[page]
                 val pageScrollBehavior = scrollBehaviors[page]
@@ -651,7 +627,7 @@ fun ViperHomeScreen(
                     isWideWindow = isWideWindow,
                     railState = railState,
                     searchBarAlpha = { searchBarAlpha.value },
-                    presetSearchExpanded = anySearchExpanded,
+                    presetSearchExpanded = presetSearchExpanded,
                     actions = {
                         when (page) {
                             TAB_HOME -> {
@@ -670,10 +646,6 @@ fun ViperHomeScreen(
                                     viewModel = viewModel,
                                     isPageScrolled = isPageScrolled,
                                     tuneMoreAnchor = tuneMoreAnchor,
-                                    onOpenSearch = {
-                                        showTuneMoreMenu = false
-                                        tuneSearchExpanded = true
-                                    },
                                     onToggleMoreMenu = { showTuneMoreMenu = !showTuneMoreMenu },
                                 )
                             }
@@ -760,8 +732,6 @@ fun ViperHomeScreen(
                             TuneTabSlot(
                                 viewModel = viewModel,
                                 category = tuneCategory,
-                                activeOnly = tuneActiveOnly,
-                                onToggleActiveOnly = { tuneActiveOnly = it },
                                 listState = pageListState,
                                 contentPadding = tuneContentPadding,
                                 onOpenHome = { pagerCoordinator.select(TAB_HOME) },
@@ -877,7 +847,6 @@ private fun TuneTopActions(
     viewModel: MainViewModel,
     isPageScrolled: Boolean,
     tuneMoreAnchor: GlassPopupAnchor,
-    onOpenSearch: () -> Unit,
     onToggleMoreMenu: () -> Unit,
 ) {
     val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
@@ -914,11 +883,6 @@ private fun TuneTopActions(
                 )
                 viewModel.setMasterEnabled(next)
             },
-        )
-        ViperTopBarIconButton(
-            symbol = MiuixIcons.Symbol.Search,
-            contentDescription = stringResource(R.string.tune_search),
-            onClick = onOpenSearch,
         )
         GlassIconButton(
             onClick = onToggleMoreMenu,
@@ -1161,8 +1125,6 @@ private fun HomeTabSlot(
 private fun TuneTabSlot(
     viewModel: MainViewModel,
     category: TuneCategory,
-    activeOnly: Boolean,
-    onToggleActiveOnly: (Boolean) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
     onOpenHome: () -> Unit,
@@ -1180,8 +1142,6 @@ private fun TuneTabSlot(
         kernelFiles = kernelFiles,
         actions = effectActions,
         category = category,
-        activeOnly = activeOnly,
-        onToggleActiveOnly = onToggleActiveOnly,
         listState = listState,
         contentPadding = contentPadding,
         onOpenHome = onOpenHome,
