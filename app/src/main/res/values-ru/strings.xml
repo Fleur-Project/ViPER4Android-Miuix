@@ -708,4 +708,21 @@
     <string name="device_save_as_preset_desc">Create a reusable preset from this profile</string>
     <string name="device_saved_as_preset">Saved as preset</string>
     <string name="device_save_as_preset_failed">Failed to save preset</string>
+    <string name="preset_compare">Compare with current</string>
+    <string name="preset_compare_title">Compare preset</string>
+    <string name="preset_compare_current">Current</string>
+    <string name="preset_compare_filter_all">All</string>
+    <string name="preset_compare_filter_changed">Changed only</string>
+    <string name="preset_compare_summary">Summary</string>
+    <string name="preset_compare_counts">%1$d added · %2$d removed · %3$d modified</string>
+    <string name="preset_compare_no_changes">Matches current settings</string>
+    <string name="preset_compare_added">Added</string>
+    <string name="preset_compare_removed">Removed</string>
+    <string name="preset_compare_modified">Modified</string>
+    <string name="preset_compare_unchanged">Unchanged</string>
+    <string name="preset_compare_eq_delta">EQ comparison</string>
+    <string name="preset_compare_eq_legend_current">Current (dashed)</string>
+    <string name="preset_compare_eq_legend_target">Preset (solid)</string>
+    <string name="preset_compare_eq_band_mismatch">Band count changes from %1$d to %2$d</string>
+    <string name="preset_compare_off">Off</string>
 </resources>

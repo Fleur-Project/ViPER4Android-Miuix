@@ -393,6 +393,7 @@ fun PresetDetailScreen(
     onExport: (Long, Uri, (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(false) },
     onShare: (Long, (Uri?, String?) -> Unit) -> Unit = { _, cb -> cb(null, null) },
     onDuplicate: (Long, String, () -> Unit) -> Unit = { _, _, cb -> cb() },
+    onCompare: (Long) -> Unit = {},
     vdcFiles: List<String> = emptyList(),
     kernelFiles: List<String> = emptyList(),
     isActive: Boolean = false,
@@ -428,6 +429,7 @@ fun PresetDetailScreen(
     val shareFailedStr = stringResource(R.string.preset_share_failed)
     val duplicateLabel = stringResource(R.string.preset_duplicate)
     val duplicatedStr = stringResource(R.string.preset_duplicated)
+    val compareLabel = stringResource(R.string.preset_compare)
     val copySuffixStr = stringResource(R.string.preset_copy_suffix)
 
     val exportLauncher =
@@ -443,12 +445,19 @@ fun PresetDetailScreen(
         }
 
     val moreEntries =
-        remember(displayPreset?.id, displayPreset?.name, exportLabel, shareLabel, duplicateLabel, shareFailedStr) {
+        remember(displayPreset?.id, displayPreset?.name, exportLabel, shareLabel, duplicateLabel, compareLabel, shareFailedStr) {
             val active = displayPreset ?: return@remember emptyList()
             listOf(
                 DropdownEntry(
                     items =
                         listOf(
+                            DropdownItem(
+                                text = compareLabel,
+                                onClick = {
+                                    showMoreMenu = false
+                                    onCompare(active.id)
+                                },
+                            ),
                             DropdownItem(
                                 text = exportLabel,
                                 onClick = {

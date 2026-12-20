@@ -266,7 +266,7 @@ internal fun PresetInfoNoteCard(
 }
 
 @Composable
-private fun formatPresetEffectSummary(
+internal fun formatPresetEffectSummary(
     effectKey: String,
     state: EffectState,
 ): String =

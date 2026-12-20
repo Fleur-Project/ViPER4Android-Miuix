@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -151,6 +152,7 @@ fun EqCurveGraph(
     bandCount: Int = 10,
     clickable: Boolean = true,
     onBandChange: ((Int, Float) -> Unit)? = null,
+    secondaryBandsProvider: (() -> List<Float>)? = null,
 ) {
     val freqLabels = BuiltinPresets.eqGraphLabelsForCount(bandCount)
     val primary = MiuixTheme.colorScheme.primary
@@ -316,6 +318,12 @@ fun EqCurveGraph(
                                 endY = paddingTop + graphHeight,
                             )
                         val curveStroke = Stroke(width = UiDimens.Tiny.toPx())
+                        val secondaryCurveStroke =
+                            Stroke(
+                                width = UiDimens.Tiny.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
+                            )
+                        val secondaryCurveColor = onSurfaceVariant.copy(alpha = 0.7f)
                         val dotRadius = (if (bandCount > 15) UiDimens.Mini else UiDimens.XSmall).toPx()
                         val activeHaloRadius = dotRadius * 2.2f
                         val dbGridYs =
@@ -335,6 +343,8 @@ fun EqCurveGraph(
                         val points = ArrayList<Offset>(bandCount)
                         val curvePath = Path()
                         val fillPath = Path()
+                        val secondaryPoints = ArrayList<Offset>(bandCount)
+                        val secondaryCurvePath = Path()
 
                         onDrawBehind {
                             for (idx in DB_GRID_LINES.indices) {
@@ -364,6 +374,31 @@ fun EqCurveGraph(
                             }
 
                             val bands = bandsProvider()
+                            val secondaryBands = secondaryBandsProvider?.invoke().orEmpty()
+                            if (bands.isEmpty() && secondaryBands.isEmpty()) return@onDrawBehind
+
+                            if (secondaryBands.isNotEmpty()) {
+                                secondaryPoints.clear()
+                                val secondaryStepX =
+                                    if (secondaryBands.size > 1) {
+                                        bounds.width / (secondaryBands.size - 1)
+                                    } else {
+                                        stepX
+                                    }
+                                for (i in secondaryBands.indices) {
+                                    val x = paddingLeft + i * secondaryStepX
+                                    val db = secondaryBands[i].coerceIn(DB_MIN, DB_MAX)
+                                    val y = paddingTop + graphHeight * (1f - (db - DB_MIN) / (DB_MAX - DB_MIN))
+                                    secondaryPoints.add(Offset(x, y))
+                                }
+                                buildSmoothCurvePath(secondaryPoints, secondaryCurvePath)
+                                drawPath(
+                                    path = secondaryCurvePath,
+                                    color = secondaryCurveColor,
+                                    style = secondaryCurveStroke,
+                                )
+                            }
+
                             if (bands.isEmpty()) return@onDrawBehind
 
                             points.clear()

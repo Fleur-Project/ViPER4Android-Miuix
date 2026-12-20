@@ -1,0 +1,379 @@
+package com.llsl.viper4android.ui.screens.preset
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.llsl.viper4android.R
+import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.effect.EffectState
+import com.llsl.viper4android.ui.components.DialogCard
+import com.llsl.viper4android.ui.components.DialogSectionLabel
+import com.llsl.viper4android.ui.components.EqCurveGraph
+import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.MiuixBackButton
+import com.llsl.viper4android.ui.components.RowDivider
+import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.components.ViperFilterChip
+import com.llsl.viper4android.ui.components.ViperFilterRow
+import com.llsl.viper4android.ui.components.ViperGlassScaffold
+import com.llsl.viper4android.ui.components.centeredEmptyItem
+import com.llsl.viper4android.ui.screens.main.signalStages
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun PresetCompareScreen(
+    preset: Preset?,
+    currentState: EffectState,
+    onBack: () -> Unit,
+) {
+    val listState = rememberLazyListState()
+    var changedOnly by rememberSaveable { mutableStateOf(true) }
+
+    val targetInspection =
+        remember(preset?.id, preset?.updatedAt, preset?.settingsJson) {
+            preset?.let { inspectSettingsJson(it.settingsJson, emptyList(), emptyList()) }
+        }
+    val diff =
+        remember(currentState, targetInspection) {
+            if (targetInspection != null && !targetInspection.parseFailed) {
+                diffEffectStates(base = currentState, target = targetInspection.state)
+            } else {
+                null
+            }
+        }
+    val subtitleText =
+        if (preset != null) {
+            "${stringResource(R.string.preset_compare_current)} → ${preset.name}"
+        } else {
+            ""
+        }
+
+    ViperGlassScaffold(
+        title = stringResource(R.string.preset_compare_title),
+        subtitle = subtitleText,
+        isContentScrolled = listState.canScrollBackward,
+        navigationIcon = { MiuixBackButton(onClick = onBack) },
+    ) { paddingValues, scrollModifier ->
+        val layoutDirection = LocalLayoutDirection.current
+        val contentPadding =
+            PaddingValues(
+                start = paddingValues.calculateStartPadding(layoutDirection) + UiDimens.Standard,
+                end = paddingValues.calculateEndPadding(layoutDirection) + UiDimens.Standard,
+                top = paddingValues.calculateTopPadding() + UiDimens.Large,
+                bottom = paddingValues.calculateBottomPadding() + UiDimens.Standard,
+            )
+
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            overscrollEffect = null,
+            modifier = scrollModifier,
+        ) {
+            when {
+                preset == null -> {
+                    centeredEmptyItem(R.string.preset_empty)
+                }
+
+                targetInspection == null || targetInspection.parseFailed || diff == null -> {
+                    item(key = "compare_parse_failed", contentType = "info_note") {
+                        PresetInfoNoteCard(
+                            message = stringResource(R.string.preset_detail_parse_failed),
+                            isError = true,
+                        )
+                    }
+                }
+
+                else -> {
+                    item(key = "compare_filter", contentType = "filter") {
+                        ViperFilterRow(
+                            modifier = Modifier.padding(bottom = UiDimens.Medium),
+                        ) {
+                            ViperFilterChip(
+                                label = stringResource(R.string.preset_compare_filter_changed),
+                                isSelected = changedOnly,
+                                onClick = { changedOnly = true },
+                            )
+                            ViperFilterChip(
+                                label = stringResource(R.string.preset_compare_filter_all),
+                                isSelected = !changedOnly,
+                                onClick = { changedOnly = false },
+                            )
+                        }
+                    }
+
+                    item(key = "compare_summary", contentType = "summary") {
+                        DialogSectionLabel(label = stringResource(R.string.preset_compare_summary))
+                        DialogCard {
+                            InfoRow(
+                                label =
+                                    if (diff.changedCount == 0) {
+                                        stringResource(R.string.preset_compare_no_changes)
+                                    } else {
+                                        stringResource(
+                                            R.string.preset_compare_counts,
+                                            diff.addedCount,
+                                            diff.removedCount,
+                                            diff.modifiedCount,
+                                        )
+                                    },
+                                value = if (diff.changedCount == 0) "0" else diff.changedCount.toString(),
+                            )
+                        }
+                    }
+
+                    if (diff.eqChanged || !changedOnly) {
+                        val targetState = targetInspection.state
+                        item(key = "compare_eq", contentType = "eq_delta") {
+                            EqCompareCard(
+                                baseBandCount = currentState.eq.bandCount,
+                                targetBandCount = targetState.eq.bandCount,
+                                baseBands = diff.baseEqBands,
+                                targetBands = diff.targetEqBands,
+                            )
+                        }
+                    }
+
+                    val targetState = targetInspection.state
+                    val visibleGroups =
+                        signalStages.mapNotNull { stage ->
+                            val entries =
+                                diff.entries.filter { entry ->
+                                    entry.category == stage && (!changedOnly || entry.kind != DiffKind.Unchanged)
+                                }
+                            if (entries.isEmpty()) null else stage to entries
+                        }
+
+                    if (visibleGroups.isEmpty() && changedOnly) {
+                        item(key = "compare_empty", contentType = "info_note") {
+                            Spacer(modifier = Modifier.height(UiDimens.Large))
+                            PresetInfoNoteCard(
+                                message = stringResource(R.string.preset_compare_no_changes),
+                            )
+                        }
+                    } else {
+                        visibleGroups.forEach { (stage, entries) ->
+                            item(key = "compare_stage_${stage.name}", contentType = "stage_card") {
+                                CompareStageCard(
+                                    titleRes = stage.labelRes,
+                                    entries = entries,
+                                    baseState = currentState,
+                                    targetState = targetState,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EqCompareCard(
+    baseBandCount: Int,
+    targetBandCount: Int,
+    baseBands: List<Float>,
+    targetBands: List<Float>,
+) {
+    val primaryColor = MiuixTheme.colorScheme.primary
+    val secondaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f)
+    val graphBandCount = targetBandCount.coerceAtLeast(2)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        DialogSectionLabel(label = stringResource(R.string.preset_compare_eq_delta))
+        DialogCard {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(UiDimens.Standard),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(bottom = UiDimens.Medium),
+                ) {
+                    EqLegendItem(
+                        label = stringResource(R.string.preset_compare_eq_legend_current),
+                        color = secondaryColor,
+                        dashed = true,
+                    )
+                    EqLegendItem(
+                        label = stringResource(R.string.preset_compare_eq_legend_target),
+                        color = primaryColor,
+                        dashed = false,
+                    )
+                }
+                EqCurveGraph(
+                    bandsProvider = { targetBands },
+                    secondaryBandsProvider = { baseBands },
+                    onClick = {},
+                    clickable = false,
+                    bandCount = graphBandCount,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(UiDimens.EqGraphHeight),
+                )
+                if (baseBandCount != targetBandCount) {
+                    Spacer(modifier = Modifier.height(UiDimens.Medium))
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.preset_compare_eq_band_mismatch,
+                                baseBandCount,
+                                targetBandCount,
+                            ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EqLegendItem(
+    label: String,
+    color: androidx.compose.ui.graphics.Color,
+    dashed: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(
+            modifier =
+                Modifier
+                    .width(20.dp)
+                    .height(UiDimens.Tiny),
+        ) {
+            val y = size.height / 2f
+            drawLine(
+                color = color,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = size.height,
+                pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) else null,
+            )
+        }
+        Spacer(modifier = Modifier.width(UiDimens.Compact))
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+@Composable
+private fun CompareStageCard(
+    titleRes: Int,
+    entries: List<EffectDiffEntry>,
+    baseState: EffectState,
+    targetState: EffectState,
+) {
+    val semanticColors = ViperThemeTokens.semanticColors
+    val offLabel = stringResource(R.string.preset_compare_off)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        DialogSectionLabel(label = stringResource(titleRes))
+        DialogCard {
+            entries.forEachIndexed { index, entry ->
+                val baseText =
+                    if (entry.baseEnabled) {
+                        formatPresetEffectSummary(entry.key, baseState)
+                    } else {
+                        offLabel
+                    }
+                val targetText =
+                    if (entry.targetEnabled) {
+                        formatPresetEffectSummary(entry.key, targetState)
+                    } else {
+                        offLabel
+                    }
+                val summary =
+                    if (entry.kind == DiffKind.Unchanged) {
+                        targetText
+                    } else {
+                        "$baseText → $targetText"
+                    }
+                val (badgeLabel, badgeContainer, badgeContent) =
+                    when (entry.kind) {
+                        DiffKind.Added -> {
+                            Triple(
+                                stringResource(R.string.preset_compare_added),
+                                semanticColors.statusActiveGreen.copy(alpha = 0.14f),
+                                semanticColors.statusActiveGreen,
+                            )
+                        }
+
+                        DiffKind.Removed -> {
+                            Triple(
+                                stringResource(R.string.preset_compare_removed),
+                                MiuixTheme.colorScheme.error.copy(alpha = 0.14f),
+                                MiuixTheme.colorScheme.error,
+                            )
+                        }
+
+                        DiffKind.Modified -> {
+                            Triple(
+                                stringResource(R.string.preset_compare_modified),
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                MiuixTheme.colorScheme.primary,
+                            )
+                        }
+
+                        DiffKind.Unchanged -> {
+                            Triple(
+                                stringResource(R.string.preset_compare_unchanged),
+                                MiuixTheme.colorScheme.surfaceContainerHighest,
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+
+                BasicComponent(
+                    title = stringResource(entry.titleRes),
+                    summary = summary,
+                    endActions = {
+                        ViperCompactTag(
+                            text = badgeLabel,
+                            containerColor = badgeContainer,
+                            contentColor = badgeContent,
+                        )
+                    },
+                )
+                if (index != entries.lastIndex) {
+                    RowDivider()
+                }
+            }
+        }
+    }
+}

@@ -23,6 +23,7 @@ import com.llsl.viper4android.ui.screens.main.MainViewModel
 import com.llsl.viper4android.ui.screens.main.ViperHomeScreen
 import com.llsl.viper4android.ui.screens.main.rememberHomePagerCoordinator
 import com.llsl.viper4android.ui.screens.preset.CloudPresetsScreen
+import com.llsl.viper4android.ui.screens.preset.PresetCompareScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import com.llsl.viper4android.ui.screens.setup.SetupScreen
@@ -48,6 +49,11 @@ sealed interface ViperRoute : NavKey {
 
     @Serializable
     data class PresetDetail(
+        val presetId: Long,
+    ) : ViperRoute
+
+    @Serializable
+    data class PresetCompare(
         val presetId: Long,
     ) : ViperRoute
 
@@ -217,9 +223,27 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onDuplicate = { id, newName, onDone ->
                     viewModel.duplicatePreset(id, newName) { onDone() }
                 },
+                onCompare = { id -> pushRoute(ViperRoute.PresetCompare(id)) },
                 vdcFiles = vdcFiles,
                 kernelFiles = kernelFiles,
                 isActive = preset != null && preset.name == lastLoadedName,
+            )
+        }
+
+        entry<ViperRoute.PresetCompare>(
+            transition = NavTransitions.Modal,
+            swipeDismiss = swipeDismissDirection,
+        ) { route ->
+            val presets by viewModel.presetList.collectAsStateWithLifecycle()
+            val currentState by viewModel.uiState.collectAsStateWithLifecycle()
+            val preset =
+                remember(presets, route.presetId) {
+                    presets?.find { it.id == route.presetId }
+                }
+            PresetCompareScreen(
+                preset = preset,
+                currentState = currentState,
+                onBack = ::popRoute,
             )
         }
 
