@@ -692,4 +692,8 @@
     <string name="tune_active_only">Active only</string>
     <string name="tune_active_only_count">Active only (%1$d)</string>
     <string name="tune_active_empty">No active effects in this stage</string>
+    <string name="tune_reset_all">Reset all effects</string>
+    <string name="tune_reset_all_title">Reset all effects?</string>
+    <string name="tune_reset_all_body">This resets all effect toggles and parameters to defaults. Saved presets, device profiles, and master enable stay unchanged.</string>
+    <string name="tune_reset_all_done">All effects reset</string>
 </resources>

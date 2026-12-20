@@ -660,6 +660,25 @@ class MainViewModel
             service.dispatchFullState(uiState.value)
         }
 
+        fun resetAllEffects() {
+            viewModelScope.launch {
+                val current = uiState.value
+                val defaults = EffectState()
+                val resetState =
+                    defaults.copy(
+                        masterEnable = current.masterEnable,
+                        eq = defaults.eq.copy(presets = current.eq.presets),
+                        dynamicSystem = defaults.dynamicSystem.copy(presets = current.dynamicSystem.presets),
+                        activeDeviceName = current.activeDeviceName,
+                        activeDeviceId = current.activeDeviceId,
+                    )
+                uiState.value = resetState
+                saveEffectPrefs(repository, resetState)
+                lastLoadedName.value = null
+                viperService?.resetAllEffects(resetState)
+            }
+        }
+
         fun setMasterEnabled(enabled: Boolean) {
             FileLogger.i("ViewModel", "Master: ${if (enabled) "ON" else "OFF"}")
             applyPref(Effects.masterEnable, enabled)

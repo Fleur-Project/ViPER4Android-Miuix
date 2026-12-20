@@ -441,6 +441,12 @@ class ViperService : LifecycleService() {
         applyState(state, masterEnabled)
     }
 
+    fun resetAllEffects(state: EffectState) {
+        lastUiState = state
+        transport.set(ViperParams.PARAM_RESET_ALL_EFFECTS, ParamValue.IntV(1))
+        applyState(state, masterEnabled)
+    }
+
     fun parseVdc(file: File): Pair<List<FloatArray>, List<FloatArray>>? {
         try {
             var coeffs44100: FloatArray? = null

@@ -55,6 +55,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.ui.components.ConfirmDialog
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.LocalViperContentBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
@@ -154,6 +155,10 @@ fun ViperHomeScreen(
     val anySearchExpanded = presetSearchExpanded || tuneSearchExpanded
     var showPresetsMoreMenu by remember { mutableStateOf(false) }
     val presetsMoreAnchor = rememberGlassPopupAnchor()
+    var showTuneMoreMenu by remember { mutableStateOf(false) }
+    val tuneMoreAnchor = rememberGlassPopupAnchor()
+    var showResetAllConfirm by remember { mutableStateOf(false) }
+    var mountResetAllConfirm by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(anySearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -170,6 +175,7 @@ fun ViperHomeScreen(
             isTopRoute &&
                 !anySearchExpanded &&
                 !showCustomizeQuickControls &&
+                !showResetAllConfirm &&
                 updateState.release == null &&
                 !driverDownloadState.dialogOpen &&
                 pagerCoordinator.selectedPage != TAB_HOME,
@@ -184,6 +190,7 @@ fun ViperHomeScreen(
         }
         if (pagerState.currentPage != TAB_TUNE) {
             tuneSearchExpanded = false
+            showTuneMoreMenu = false
         }
     }
 
@@ -300,6 +307,35 @@ fun ViperHomeScreen(
     val cloudPresetsLabel = stringResource(R.string.cloud_presets_title)
     val savePresetLabel = stringResource(R.string.preset_save_current)
     val clearAllPresetsLabel = stringResource(R.string.preset_clear_all)
+    val driverStatusLabel = stringResource(R.string.menu_driver_status)
+    val resetAllEffectsLabel = stringResource(R.string.tune_reset_all)
+    val resetAllDoneLabel = stringResource(R.string.tune_reset_all_done)
+    val tuneMoreEntries =
+        remember(driverStatusLabel, resetAllEffectsLabel) {
+            listOf(
+                DropdownEntry(
+                    items =
+                        listOf(
+                            DropdownItem(
+                                text = driverStatusLabel,
+                                onClick = {
+                                    showTuneMoreMenu = false
+                                    mountDriverStatusDialog = true
+                                    showDriverStatusDialog = true
+                                },
+                            ),
+                            DropdownItem(
+                                text = resetAllEffectsLabel,
+                                onClick = {
+                                    showTuneMoreMenu = false
+                                    mountResetAllConfirm = true
+                                    showResetAllConfirm = true
+                                },
+                            ),
+                        ),
+                ),
+            )
+        }
     val presetsMoreEntries =
         remember(cloudPresetsLabel, savePresetLabel, clearAllPresetsLabel) {
             listOf(
@@ -448,6 +484,43 @@ fun ViperHomeScreen(
                     onDismissRequest = { tuneSearchExpanded = false },
                 )
 
+                GlassIconDropdownMenu(
+                    show = showTuneMoreMenu,
+                    onDismissRequest = { showTuneMoreMenu = false },
+                    anchor = tuneMoreAnchor,
+                    anchorContent = {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.More,
+                            contentDescription = null,
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(UiDimens.GlassTopBarIcon),
+                        )
+                    },
+                    entries = tuneMoreEntries,
+                    backdrop = overlayBackdrop,
+                    collapseOnSelection = true,
+                )
+
+                if (mountResetAllConfirm) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.tune_reset_all_title),
+                        body = stringResource(R.string.tune_reset_all_body),
+                        confirmLabel = stringResource(R.string.tune_reset_all),
+                        destructive = true,
+                        show = showResetAllConfirm,
+                        onConfirm = {
+                            showResetAllConfirm = false
+                            viewModel.resetAllEffects()
+                            coroutineScope.showViperSnackbar(snackbarHostState, resetAllDoneLabel)
+                        },
+                        onDismiss = { showResetAllConfirm = false },
+                        onDismissFinished = {
+                            if (!showResetAllConfirm) mountResetAllConfirm = false
+                        },
+                    )
+                }
+
                 val updateOverlayActive =
                     isTopRoute &&
                         !anySearchExpanded &&
@@ -455,10 +528,12 @@ fun ViperHomeScreen(
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
                         !showClearAllPresetsConfirm &&
+                        !showResetAllConfirm &&
                         !driverDownloadState.dialogOpen
                 LaunchedEffect(updateOverlayActive, updateState.release) {
                     if (updateOverlayActive && updateState.release != null) {
                         showPresetsMoreMenu = false
+                        showTuneMoreMenu = false
                     }
                 }
                 SettingsUpdateDialogs(
@@ -481,6 +556,7 @@ fun ViperHomeScreen(
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
+                            !showResetAllConfirm &&
                             (driverDownloadState.dialogOpen || updateState.release == null),
                 )
 
@@ -521,6 +597,7 @@ fun ViperHomeScreen(
                             enabled = !anySearchExpanded,
                             onTriggered = {
                                 showPresetsMoreMenu = false
+                                showTuneMoreMenu = false
                                 pagerCoordinator.cancelAndSync()
                             },
                         ).then(if (anySearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
@@ -568,11 +645,13 @@ fun ViperHomeScreen(
                             TAB_TUNE -> {
                                 TuneTopActions(
                                     viewModel = viewModel,
-                                    onOpenSearch = { tuneSearchExpanded = true },
-                                    onOpenDriverStatus = {
-                                        mountDriverStatusDialog = true
-                                        showDriverStatusDialog = true
+                                    isPageScrolled = isPageScrolled,
+                                    tuneMoreAnchor = tuneMoreAnchor,
+                                    onOpenSearch = {
+                                        showTuneMoreMenu = false
+                                        tuneSearchExpanded = true
                                     },
+                                    onToggleMoreMenu = { showTuneMoreMenu = !showTuneMoreMenu },
                                 )
                             }
 
@@ -768,8 +847,10 @@ private fun HomeTopActions(
 @Composable
 private fun TuneTopActions(
     viewModel: MainViewModel,
+    isPageScrolled: Boolean,
+    tuneMoreAnchor: GlassPopupAnchor,
     onOpenSearch: () -> Unit,
-    onOpenDriverStatus: () -> Unit,
+    onToggleMoreMenu: () -> Unit,
 ) {
     val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -811,11 +892,29 @@ private fun TuneTopActions(
             contentDescription = stringResource(R.string.tune_search),
             onClick = onOpenSearch,
         )
-        ViperTopBarIconButton(
-            symbol = MiuixIcons.Symbol.Info,
-            contentDescription = stringResource(R.string.menu_driver_status),
-            onClick = onOpenDriverStatus,
-        )
+        GlassIconButton(
+            onClick = onToggleMoreMenu,
+            inheritTopBarMaterial = true,
+            modifier =
+                Modifier
+                    .semantics { role = Role.Button }
+                    .glassPopupAnchor(
+                        anchor = tuneMoreAnchor,
+                        cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                        floating = isPageScrolled,
+                    ),
+        ) {
+            Symbol(
+                symbol = MiuixIcons.Symbol.More,
+                contentDescription = stringResource(R.string.cloud_more_actions),
+                weight = SymbolWeights.Medium,
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier =
+                    Modifier
+                        .size(UiDimens.GlassTopBarIcon)
+                        .glassPopupAnchorContent(tuneMoreAnchor),
+            )
+        }
     }
 }
 
