@@ -22,7 +22,6 @@ private data class TuneEffect(
 
 private val TUNE_EFFECTS =
     listOf(
-        TuneEffect(TuneCategory.Output) { true },
         TuneEffect(TuneCategory.Dynamics) { it.playbackGainControl.enable },
         TuneEffect(TuneCategory.Dynamics) { it.lufs.enable },
         TuneEffect(TuneCategory.Dynamics) { it.fetCompressor.enable },
