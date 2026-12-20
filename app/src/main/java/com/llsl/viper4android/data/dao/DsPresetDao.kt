@@ -33,6 +33,12 @@ interface DsPresetDao {
     @Query("SELECT COUNT(*) FROM ds_presets")
     suspend fun count(): Int
 
+    @Query("SELECT * FROM ds_presets ORDER BY id ASC")
+    suspend fun getAllList(): List<DsPreset>
+
+    @Query("DELETE FROM ds_presets WHERE name_key IS NULL")
+    suspend fun deleteAllCustom()
+
     @Query("SELECT COUNT(*) FROM ds_presets WHERE name_key IS NOT NULL")
     suspend fun countBuiltins(): Int
 }

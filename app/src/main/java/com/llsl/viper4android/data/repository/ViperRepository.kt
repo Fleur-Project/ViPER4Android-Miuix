@@ -67,9 +67,17 @@ class ViperRepository
 
         suspend fun saveEqPreset(preset: EqPreset): Long = eqPresetDao.insert(preset)
 
+        suspend fun getAllEqPresetsList(): List<EqPreset> = eqPresetDao.getAllList()
+
+        suspend fun deleteAllCustomEqPresets() = eqPresetDao.deleteAllCustom()
+
         suspend fun deleteEqPresetById(id: Long) = eqPresetDao.deleteById(id)
 
         fun getAllDsPresets(): Flow<List<DsPreset>> = dsPresetDao.getAll()
+
+        suspend fun getAllDsPresetsList(): List<DsPreset> = dsPresetDao.getAllList()
+
+        suspend fun deleteAllCustomDsPresets() = dsPresetDao.deleteAllCustom()
 
         suspend fun getDsPresetById(id: Long): DsPreset? = dsPresetDao.getById(id)
 
@@ -101,6 +109,8 @@ class ViperRepository
         ) = deviceSettingsDao.rename(deviceId, name)
 
         suspend fun deleteDeviceSettings(deviceId: String) = deviceSettingsDao.deleteByDeviceId(deviceId)
+
+        suspend fun deleteAllDeviceSettings() = deviceSettingsDao.deleteAll()
 
         suspend fun updateDeviceLastConnected(deviceId: String) =
             deviceSettingsDao.updateLastConnected(deviceId, System.currentTimeMillis())

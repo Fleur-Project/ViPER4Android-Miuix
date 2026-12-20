@@ -42,6 +42,9 @@ interface DeviceSettingsDao {
     @Query("DELETE FROM device_settings WHERE device_id = :deviceId")
     suspend fun deleteByDeviceId(deviceId: String)
 
+    @Query("DELETE FROM device_settings")
+    suspend fun deleteAll()
+
     @Query("UPDATE device_settings SET last_connected = :time WHERE device_id = :deviceId")
     suspend fun updateLastConnected(
         deviceId: String,
