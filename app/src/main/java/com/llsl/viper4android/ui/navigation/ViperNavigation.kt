@@ -229,6 +229,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                     viewModel.duplicatePreset(id, newName) { onDone() }
                 },
                 onCompare = { id -> pushRoute(ViperRoute.PresetCompare(id)) },
+                onToggleFavorite = viewModel::setPresetFavorite,
                 vdcFiles = vdcFiles,
                 kernelFiles = kernelFiles,
                 isActive = preset != null && preset.name == lastLoadedName,

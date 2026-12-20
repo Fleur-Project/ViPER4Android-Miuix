@@ -205,6 +205,9 @@ class MainViewModel
         val presetList: StateFlow<List<Preset>?> =
             repository.getAllPresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+        val favoritePresets: StateFlow<List<Preset>> =
+            repository.getFavoritePresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
         val deviceSettingsList: StateFlow<List<DeviceSettings>?> =
             repository.getAllDeviceSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -2143,6 +2146,15 @@ class MainViewModel
                 saveEffectPrefs(repository, uiState.value)
                 lastLoadedName.value = preset.name
                 dispatchFullState()
+            }
+        }
+
+        fun setPresetFavorite(
+            id: Long,
+            favorite: Boolean,
+        ) {
+            viewModelScope.launch {
+                repository.setPresetFavorite(id, favorite)
             }
         }
 

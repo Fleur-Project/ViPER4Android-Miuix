@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.LayoutDirection
 import com.llsl.viper4android.R
+import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
@@ -58,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
@@ -90,6 +92,8 @@ fun HomePage(
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
     onOpenDriverStatus: () -> Unit = {},
+    favoritePresets: List<Preset> = emptyList(),
+    onLoadPreset: (Long) -> Unit = {},
 ) {
     val quickControlItems =
         remember(quickControlKeys) {
@@ -168,6 +172,23 @@ fun HomePage(
                     label = stringResource(R.string.home_last_loaded),
                     value = lastLoaded ?: stringResource(R.string.home_none_loaded),
                 )
+                if (favoritePresets.isNotEmpty()) {
+                    favoritePresets.take(4).forEach { favorite ->
+                        RowDivider()
+                        NavRow(
+                            label = favorite.name,
+                            subtitle = stringResource(R.string.home_favorite_quick_switch),
+                            leadingSymbol = MiuixIcons.Symbol.FavoritesFill,
+                            statusColor =
+                                if (favorite.name == lastLoaded) {
+                                    MiuixTheme.colorScheme.primary
+                                } else {
+                                    null
+                                },
+                            onClick = { onLoadPreset(favorite.id) },
+                        )
+                    }
+                }
                 RowDivider()
                 NavRow(
                     label = stringResource(R.string.home_save_current),

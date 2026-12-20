@@ -80,6 +80,8 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Save
@@ -117,7 +119,16 @@ fun PresetsTabContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     onJumpScroll: ((isAtTop: Boolean) -> Unit)? = null,
+    onToggleFavorite: ((Long, Boolean) -> Unit)? = null,
 ) {
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
+    var pendingFavoritePreset by remember { mutableStateOf<Preset?>(null) }
+    var showFavoriteDialog by remember { mutableStateOf(false) }
+    var mountFavoriteDialog by remember { mutableStateOf(false) }
+    val addedStr = stringResource(R.string.preset_favorite_added)
+    val removedStr = stringResource(R.string.preset_favorite_removed)
+
     val layoutDirection = LocalLayoutDirection.current
     val comparator = rememberPresetComparator()
     val indexed =
@@ -191,6 +202,15 @@ fun PresetsTabContent(
                                 lastLoaded = pair[0].name == lastLoadedName,
                                 onClick = { onSelectPreset(pair[0].id) },
                                 pressFeedbackType = PressFeedbackType.None,
+                                holdDownState = showFavoriteDialog && pendingFavoritePreset?.id == pair[0].id,
+                                onLongPress =
+                                    onToggleFavorite?.let {
+                                        {
+                                            pendingFavoritePreset = pair[0]
+                                            mountFavoriteDialog = true
+                                            showFavoriteDialog = true
+                                        }
+                                    },
                                 modifier =
                                     Modifier
                                         .weight(1f)
@@ -207,6 +227,15 @@ fun PresetsTabContent(
                                     lastLoaded = pair[1].name == lastLoadedName,
                                     onClick = { onSelectPreset(pair[1].id) },
                                     pressFeedbackType = PressFeedbackType.None,
+                                    holdDownState = showFavoriteDialog && pendingFavoritePreset?.id == pair[1].id,
+                                    onLongPress =
+                                        onToggleFavorite?.let {
+                                            {
+                                                pendingFavoritePreset = pair[1]
+                                                mountFavoriteDialog = true
+                                                showFavoriteDialog = true
+                                            }
+                                        },
                                     modifier =
                                         Modifier
                                             .weight(1f)
@@ -230,6 +259,15 @@ fun PresetsTabContent(
                         lastLoadedName = lastLoadedName,
                         onSelectPreset = onSelectPreset,
                         useTransitionSource = true,
+                        heldPresetId = if (showFavoriteDialog) pendingFavoritePreset?.id else null,
+                        onLongPressPreset =
+                            onToggleFavorite?.let {
+                                { preset ->
+                                    pendingFavoritePreset = preset
+                                    mountFavoriteDialog = true
+                                    showFavoriteDialog = true
+                                }
+                            },
                     )
                 }
             }
@@ -244,6 +282,40 @@ fun PresetsTabContent(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
+        if (mountFavoriteDialog) {
+            val target = pendingFavoritePreset
+            if (target != null && onToggleFavorite != null) {
+                val nextFav = !target.isFavorite
+                ConfirmDialog(
+                    title =
+                        stringResource(
+                            if (nextFav) R.string.preset_favorite_add else R.string.preset_favorite_remove,
+                        ),
+                    body =
+                        stringResource(
+                            if (nextFav) R.string.preset_favorite_dialog_add else R.string.preset_favorite_dialog_remove,
+                            target.name,
+                        ),
+                    confirmLabel =
+                        stringResource(
+                            if (nextFav) R.string.preset_favorite_add else R.string.preset_favorite_remove,
+                        ),
+                    show = showFavoriteDialog,
+                    onConfirm = {
+                        showFavoriteDialog = false
+                        onToggleFavorite(target.id, nextFav)
+                        scope.showViperSnackbar(snackbarHostState, if (nextFav) addedStr else removedStr)
+                    },
+                    onDismiss = { showFavoriteDialog = false },
+                    onDismissFinished = {
+                        if (!showFavoriteDialog) {
+                            mountFavoriteDialog = false
+                            pendingFavoritePreset = null
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -252,6 +324,8 @@ private fun LazyListScope.presetListItems(
     lastLoadedName: String?,
     onSelectPreset: (Long) -> Unit,
     useTransitionSource: Boolean = false,
+    heldPresetId: Long? = null,
+    onLongPressPreset: ((Preset) -> Unit)? = null,
 ) {
     items(
         items = presets,
@@ -263,6 +337,8 @@ private fun LazyListScope.presetListItems(
             lastLoaded = preset.name == lastLoadedName,
             onClick = { onSelectPreset(preset.id) },
             pressFeedbackType = if (useTransitionSource) PressFeedbackType.None else PressFeedbackType.Sink,
+            holdDownState = heldPresetId == preset.id,
+            onLongPress = onLongPressPreset?.let { handler -> { handler(preset) } },
             modifier =
                 if (useTransitionSource) {
                     Modifier.navTransitionSource(
@@ -394,6 +470,7 @@ fun PresetDetailScreen(
     onShare: (Long, (Uri?, String?) -> Unit) -> Unit = { _, cb -> cb(null, null) },
     onDuplicate: (Long, String, () -> Unit) -> Unit = { _, _, cb -> cb() },
     onCompare: (Long) -> Unit = {},
+    onToggleFavorite: (Long, Boolean) -> Unit = { _, _ -> },
     vdcFiles: List<String> = emptyList(),
     kernelFiles: List<String> = emptyList(),
     isActive: Boolean = false,
@@ -737,6 +814,9 @@ fun PresetDetailScreen(
                                             mountUpdateConfirm = true
                                             showUpdateConfirm = true
                                         },
+                                        onToggleFavorite = {
+                                            onToggleFavorite(activePreset.id, !activePreset.isFavorite)
+                                        },
                                         onDelete = {
                                             mountDeleteConfirm = true
                                             showDeleteConfirm = true
@@ -793,6 +873,9 @@ fun PresetDetailScreen(
                                 onUpdate = {
                                     mountUpdateConfirm = true
                                     showUpdateConfirm = true
+                                },
+                                onToggleFavorite = {
+                                    onToggleFavorite(activePreset.id, !activePreset.isFavorite)
                                 },
                                 onDelete = {
                                     mountDeleteConfirm = true
@@ -853,6 +936,7 @@ private fun PresetDetailCard(
     isActive: Boolean,
     onLoad: () -> Unit,
     onUpdate: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -908,6 +992,16 @@ private fun PresetDetailCard(
                 symbol = MiuixIcons.Symbol.Save,
                 label = stringResource(R.string.action_update),
                 onClick = onUpdate,
+                modifier = Modifier.weight(1f),
+            )
+            IconActionItem(
+                symbol = if (preset.isFavorite) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
+                label =
+                    stringResource(
+                        if (preset.isFavorite) R.string.preset_favorite_remove else R.string.preset_favorite_add,
+                    ),
+                onClick = onToggleFavorite,
+                tint = if (preset.isFavorite) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             IconActionItem(

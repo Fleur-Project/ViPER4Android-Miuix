@@ -23,6 +23,7 @@ import org.json.JSONObject
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -36,6 +37,8 @@ fun PresetCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     pressFeedbackType: PressFeedbackType = PressFeedbackType.Sink,
+    holdDownState: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val bands = remember(preset.id, preset.updatedAt) { presetEqBands(preset) }
     val updated =
@@ -50,6 +53,8 @@ fun PresetCard(
 
     Card(
         onClick = onClick,
+        onLongPress = onLongPress,
+        holdDownState = holdDownState,
         pressFeedbackType = pressFeedbackType,
         showIndication = true,
         modifier =
@@ -80,6 +85,16 @@ fun PresetCard(
                     }
                 }
                 Spacer(modifier = Modifier.width(UiDimens.Medium))
+                if (preset.isFavorite) {
+                    Symbol(
+                        symbol = MiuixIcons.Symbol.FavoritesFill,
+                        contentDescription = stringResource(R.string.preset_favorited_desc),
+                        weight = SymbolWeights.Medium,
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(UiDimens.IconSmall),
+                    )
+                    Spacer(modifier = Modifier.width(UiDimens.Small))
+                }
                 Symbol(
                     symbol = MiuixIcons.Symbol.Playlist,
                     contentDescription = null,

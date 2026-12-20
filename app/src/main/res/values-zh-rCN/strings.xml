@@ -785,4 +785,12 @@
     <string name="eq_autoeq_apply">Apply</string>
     <string name="eq_autoeq_invalid">Could not parse any valid GraphicEQ frequency/gain pairs</string>
     <string name="eq_autoeq_imported">AutoEq curve applied</string>
+    <string name="preset_favorite_add">Favorite</string>
+    <string name="preset_favorite_remove">Unfavorite</string>
+    <string name="preset_favorited_desc">Favorited preset</string>
+    <string name="preset_favorite_dialog_add">Add \"%1$s\" to favorites?</string>
+    <string name="preset_favorite_dialog_remove">Remove \"%1$s\" from favorites?</string>
+    <string name="preset_favorite_added">Added to favorites</string>
+    <string name="preset_favorite_removed">Removed from favorites</string>
+    <string name="home_favorite_quick_switch">Tap to load favorite</string>
 </resources>

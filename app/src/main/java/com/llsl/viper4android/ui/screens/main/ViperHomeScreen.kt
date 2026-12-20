@@ -1083,6 +1083,7 @@ private fun HomeTabSlot(
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+    val favoritePresets by viewModel.favoritePresets.collectAsStateWithLifecycle()
     val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
 
     val setupBannerRes =
@@ -1117,6 +1118,8 @@ private fun HomeTabSlot(
         setupBannerRes = setupBannerRes,
         onOpenSetup = onOpenSetup,
         onOpenDriverStatus = onOpenDriverStatus,
+        favoritePresets = favoritePresets,
+        onLoadPreset = viewModel::loadPreset,
         modifier = modifier,
     )
 }
@@ -1189,6 +1192,7 @@ private fun PresetsTabSlot(
         listState = listState,
         contentPadding = contentPadding,
         onSelectPreset = onSelectPreset,
+        onToggleFavorite = viewModel::setPresetFavorite,
         onJumpScroll = { isAtTop ->
             val barState = scrollBehavior.state
             if (isAtTop) {
