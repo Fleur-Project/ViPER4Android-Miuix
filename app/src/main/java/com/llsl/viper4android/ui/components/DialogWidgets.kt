@@ -52,6 +52,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
@@ -81,11 +82,14 @@ fun MiuixBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentDescription: String = stringResource(R.string.action_back),
+    inheritTopBarMaterial: Boolean = true,
+    backdrop: Backdrop? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     GlassIconButton(
         onClick = onClick,
-        inheritTopBarMaterial = true,
+        inheritTopBarMaterial = inheritTopBarMaterial,
+        backdrop = backdrop,
         modifier = modifier.semantics { role = Role.Button },
     ) {
         Symbol(

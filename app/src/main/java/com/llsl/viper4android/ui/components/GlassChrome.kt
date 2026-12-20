@@ -266,7 +266,7 @@ fun ViperGlassBottomBar(
     content: @Composable () -> Unit,
 ) {
     val backdrop = LocalViperContentBackdrop.current
-    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     Box(
         modifier =
             modifier
@@ -303,6 +303,8 @@ fun ViperTopBarIconButton(
     enabled: Boolean = true,
     tint: Color? = null,
     semanticRole: Role = Role.Button,
+    inheritTopBarMaterial: Boolean = true,
+    backdrop: Backdrop? = null,
 ) {
     val activeTint = tint ?: MiuixTheme.colorScheme.onSurface
     val iconContent: @Composable () -> Unit = {
@@ -321,7 +323,8 @@ fun ViperTopBarIconButton(
     if (enabled) {
         GlassIconButton(
             onClick = onClick,
-            inheritTopBarMaterial = true,
+            inheritTopBarMaterial = inheritTopBarMaterial,
+            backdrop = backdrop,
             modifier = modifier.semantics { role = semanticRole },
             content = iconContent,
         )
