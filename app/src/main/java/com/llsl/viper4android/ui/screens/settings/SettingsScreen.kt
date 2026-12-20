@@ -29,6 +29,7 @@ import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
+import com.llsl.viper4android.ui.components.ViperGlassDropdownPreference
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperGlassStyle
@@ -36,7 +37,6 @@ import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.isDynamicColorSupported
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Info
@@ -237,7 +237,7 @@ fun SettingsTabContent(
         item(key = "appearance", contentType = "section_card") {
             DialogSectionLabel(label = stringResource(R.string.settings_appearance_section))
             DialogCard {
-                GlassDropdownPreference(
+                ViperGlassDropdownPreference(
                     items = themeModeLabels,
                     selectedIndex = themeModes.indexOf(themeMode).coerceAtLeast(0),
                     title = stringResource(R.string.settings_theme_mode),
@@ -262,7 +262,7 @@ fun SettingsTabContent(
                     onCheckedChange = onDynamicColorChanged,
                 )
                 RowDivider()
-                GlassDropdownPreference(
+                ViperGlassDropdownPreference(
                     items = glassStyleLabels,
                     selectedIndex =
                         glassStyles

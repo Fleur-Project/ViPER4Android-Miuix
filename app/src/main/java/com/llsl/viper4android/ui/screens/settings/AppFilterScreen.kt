@@ -48,6 +48,7 @@ import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassDropdownPreference
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
@@ -60,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -251,7 +251,7 @@ fun AppFilterScreen(
         ) {
             item(key = "mode_card", contentType = "mode_card") {
                 DialogCard {
-                    GlassDropdownPreference(
+                    ViperGlassDropdownPreference(
                         items = modeOptions,
                         selectedIndex = if (isIncludeMode) 1 else 0,
                         title = stringResource(R.string.label_mode),

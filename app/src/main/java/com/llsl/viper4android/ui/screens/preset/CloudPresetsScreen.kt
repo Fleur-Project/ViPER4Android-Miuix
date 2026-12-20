@@ -34,17 +34,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +63,7 @@ import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassIconDropdownMenu
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.ViperSearchOverlay
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
@@ -94,8 +95,6 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -152,8 +151,10 @@ fun CloudPresetsScreen(
     val searchBarAlpha = rememberGlassSearchBarAlpha(searchExpanded)
     var showMoreMenu by remember { mutableStateOf(false) }
     val moreAnchor = rememberGlassPopupAnchor()
+    var moreAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     var showFilterMenu by remember { mutableStateOf(false) }
     val filterAnchor = rememberGlassPopupAnchor()
+    var filterAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     var presetDeviceFilter by rememberSaveable { mutableStateOf(CloudPresetDeviceFilter.ALL) }
 
     LaunchedEffect(tabCoordinator.selectedTab) {
@@ -494,29 +495,24 @@ fun CloudPresetsScreen(
             if (readyCatalog != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
                     if (showFilterAction && (!isSelectionMode || batchProgress == null)) {
-                        GlassIconButton(
+                        ViperTopBarIconButton(
+                            symbol = MiuixIcons.Symbol.Filter,
+                            contentDescription = filterContentDesc,
+                            tint = filterIconTint,
                             onClick = {
                                 showMoreMenu = false
                                 showFilterMenu = !showFilterMenu
                             },
-                            inheritTopBarMaterial = true,
                             modifier =
                                 Modifier
-                                    .semantics { role = Role.Button }
+                                    .onGloballyPositioned { filterAnchorBounds = it.boundsInWindow() }
                                     .glassPopupAnchor(
                                         anchor = filterAnchor,
                                         cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
                                         floating = isContentScrolled,
                                     ),
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.Filter,
-                                contentDescription = filterContentDesc,
-                                weight = SymbolWeights.Medium,
-                                tint = filterIconTint,
-                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(filterAnchor),
-                            )
-                        }
+                            iconModifier = Modifier.glassPopupAnchorContent(filterAnchor),
+                        )
                     }
                     if (isSelectionMode) {
                         if (batchProgress == null && hasActiveItems) {
@@ -551,29 +547,23 @@ fun CloudPresetsScreen(
                                 },
                             )
                         }
-                        GlassIconButton(
+                        ViperTopBarIconButton(
+                            symbol = MiuixIcons.Symbol.More,
+                            contentDescription = stringResource(R.string.cloud_more_actions),
                             onClick = {
                                 showFilterMenu = false
                                 showMoreMenu = !showMoreMenu
                             },
-                            inheritTopBarMaterial = true,
                             modifier =
                                 Modifier
-                                    .semantics { role = Role.Button }
+                                    .onGloballyPositioned { moreAnchorBounds = it.boundsInWindow() }
                                     .glassPopupAnchor(
                                         anchor = moreAnchor,
                                         cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
                                         floating = isContentScrolled,
                                     ),
-                        ) {
-                            Symbol(
-                                symbol = MiuixIcons.Symbol.More,
-                                contentDescription = stringResource(R.string.cloud_more_actions),
-                                weight = SymbolWeights.Medium,
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(UiDimens.GlassTopBarIcon).glassPopupAnchorContent(moreAnchor),
-                            )
-                        }
+                            iconModifier = Modifier.glassPopupAnchorContent(moreAnchor),
+                        )
                     }
                 }
             }
@@ -747,10 +737,11 @@ fun CloudPresetsScreen(
             }
         },
         overlay = { overlayBackdrop ->
-            GlassIconDropdownMenu(
+            ViperGlassIconDropdownMenu(
                 show = showFilterMenu,
                 onDismissRequest = { showFilterMenu = false },
                 anchor = filterAnchor,
+                anchorBounds = filterAnchorBounds,
                 anchorContent = {
                     Symbol(
                         symbol = MiuixIcons.Symbol.Filter,
@@ -764,10 +755,11 @@ fun CloudPresetsScreen(
                 backdrop = overlayBackdrop,
                 collapseOnSelection = true,
             )
-            GlassIconDropdownMenu(
+            ViperGlassIconDropdownMenu(
                 show = showMoreMenu,
                 onDismissRequest = { showMoreMenu = false },
                 anchor = moreAnchor,
+                anchorBounds = moreAnchorBounds,
                 anchorContent = {
                     Symbol(
                         symbol = MiuixIcons.Symbol.More,

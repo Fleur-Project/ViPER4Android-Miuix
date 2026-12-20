@@ -135,10 +135,16 @@ fun CoroutineScope.showViperSnackbar(
     }
 }
 
-/** Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null when blur is disabled/unsupported. */
+/**
+ * Creates an API 33+ [LayerBackdrop] pre-filled with the theme canvas, or null when blur is
+ * disabled, unsupported, or superseded by active Liquid Glass on API 33+.
+ */
 @Composable
-fun rememberViperBackdrop(blurEnabled: Boolean = LocalViperBlurEnabled.current): LayerBackdrop? =
-    if (blurEnabled && isRuntimeShaderSupported()) {
+fun rememberViperBackdrop(
+    blurEnabled: Boolean = LocalViperBlurEnabled.current,
+    glassStyle: ViperGlassStyle = LocalViperGlassStyle.current,
+): LayerBackdrop? =
+    if (blurEnabled && glassStyle != ViperGlassStyle.Liquid && isRuntimeShaderSupported()) {
         rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     } else {
         null
@@ -483,23 +489,7 @@ fun ViperSearchOverlay(
     val searchIcon = remember { MiuixIcons.Symbol.Search.toImageVector(weight = SymbolWeights.Medium) }
     val closeIcon = remember { MiuixIcons.Symbol.Close1.toImageVector(weight = SymbolWeights.Medium) }
 
-    GlassSearchOverlay(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + UiDimens.Medium,
-        label = label,
-        scrollOffset = {
-            when {
-                searchListState.layoutInfo.totalItemsCount == 0 -> 0f
-                searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
-                else -> searchListState.firstVisibleItemScrollOffset.toFloat()
-            }
-        },
-        topInsets = topBarInsets,
-        horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
-        searchIcon = searchIcon,
-        closeIcon = closeIcon,
-    ) { query ->
+    val bodyContent: @Composable (String) -> Unit = { query ->
         val trimmedQuery = query.trim()
         LaunchedEffect(trimmedQuery) {
             if (searchListState.firstVisibleItemIndex != 0 || searchListState.firstVisibleItemScrollOffset != 0) {
@@ -519,6 +509,39 @@ fun ViperSearchOverlay(
                 .windowInsetsPadding(horizontalInsets)
                 .overScrollVertical()
         content(contentPadding, listModifier, searchListState, trimmedQuery)
+    }
+    val liquidBackdrop = LocalViperLiquidOverlayBackdrop.current
+    if (liquidBackdrop != null) {
+        LiquidGlassSearchOverlay(
+            expanded = expanded,
+            label = label,
+            liquidBackdrop = liquidBackdrop,
+            topInsets = topBarInsets,
+            horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
+            searchIcon = searchIcon,
+            closeIcon = closeIcon,
+            onDismissRequest = onDismissRequest,
+            content = bodyContent,
+        )
+    } else {
+        GlassSearchOverlay(
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + UiDimens.Medium,
+            label = label,
+            scrollOffset = {
+                when {
+                    searchListState.layoutInfo.totalItemsCount == 0 -> 0f
+                    searchListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                    else -> searchListState.firstVisibleItemScrollOffset.toFloat()
+                }
+            },
+            topInsets = topBarInsets,
+            horizontalInsetsModifier = Modifier.windowInsetsPadding(horizontalInsets),
+            searchIcon = searchIcon,
+            closeIcon = closeIcon,
+            content = { query -> bodyContent(query) },
+        )
     }
 }
 

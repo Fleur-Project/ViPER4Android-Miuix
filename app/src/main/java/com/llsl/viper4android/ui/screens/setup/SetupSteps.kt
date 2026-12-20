@@ -37,13 +37,13 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperCompactTag
+import com.llsl.viper4android.ui.components.ViperGlassDropdownPreference
 import com.llsl.viper4android.ui.theme.ViperGlassStyle
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BatteryPowerSavingMode
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
@@ -292,7 +292,7 @@ internal fun AppearanceStepContent(
                 onCheckedChange = onDynamicColorChanged,
             )
             RowDivider()
-            GlassDropdownPreference(
+            ViperGlassDropdownPreference(
                 items = glassStyleLabels,
                 selectedIndex =
                     glassStyles

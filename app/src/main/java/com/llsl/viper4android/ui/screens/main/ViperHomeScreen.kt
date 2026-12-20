@@ -35,8 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,6 +69,7 @@ import com.llsl.viper4android.ui.components.LocalViperGlassStyle
 import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.ViperGlassIconDropdownMenu
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
@@ -93,8 +97,6 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
@@ -161,6 +163,7 @@ fun ViperHomeScreen(
     var presetSearchExpanded by remember { mutableStateOf(false) }
     var showPresetsMoreMenu by remember { mutableStateOf(false) }
     val presetsMoreAnchor = rememberGlassPopupAnchor()
+    var presetsMoreAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -457,10 +460,11 @@ fun ViperHomeScreen(
                     onDismissSearch = { presetSearchExpanded = false },
                 )
 
-                GlassIconDropdownMenu(
+                ViperGlassIconDropdownMenu(
                     show = showPresetsMoreMenu,
                     onDismissRequest = { showPresetsMoreMenu = false },
                     anchor = presetsMoreAnchor,
+                    anchorBounds = presetsMoreAnchorBounds,
                     anchorContent = {
                         Symbol(
                             symbol = MiuixIcons.Symbol.More,
@@ -606,6 +610,7 @@ fun ViperHomeScreen(
                                     viewModel = viewModel,
                                     isPageScrolled = isPageScrolled,
                                     presetsMoreAnchor = presetsMoreAnchor,
+                                    onMoreAnchorBoundsChanged = { presetsMoreAnchorBounds = it },
                                     cloudPresetsLabel = cloudPresetsLabel,
                                     savePresetLabel = savePresetLabel,
                                     onOpenCloudPresets = onOpenCloudPresets,
@@ -801,6 +806,7 @@ private fun PresetsTopActions(
     viewModel: MainViewModel,
     isPageScrolled: Boolean,
     presetsMoreAnchor: GlassPopupAnchor,
+    onMoreAnchorBoundsChanged: (Rect) -> Unit,
     cloudPresetsLabel: String,
     savePresetLabel: String,
     onOpenCloudPresets: () -> Unit,
@@ -827,29 +833,20 @@ private fun PresetsTopActions(
                 contentDescription = stringResource(R.string.preset_search),
                 onClick = onOpenSearch,
             )
-            GlassIconButton(
+            ViperTopBarIconButton(
+                symbol = MiuixIcons.Symbol.More,
+                contentDescription = stringResource(R.string.cloud_more_actions),
                 onClick = onToggleMoreMenu,
-                inheritTopBarMaterial = true,
                 modifier =
                     Modifier
-                        .semantics { role = Role.Button }
+                        .onGloballyPositioned { onMoreAnchorBoundsChanged(it.boundsInWindow()) }
                         .glassPopupAnchor(
                             anchor = presetsMoreAnchor,
                             cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
                             floating = isPageScrolled,
                         ),
-            ) {
-                Symbol(
-                    symbol = MiuixIcons.Symbol.More,
-                    contentDescription = stringResource(R.string.cloud_more_actions),
-                    weight = SymbolWeights.Medium,
-                    tint = MiuixTheme.colorScheme.onSurface,
-                    modifier =
-                        Modifier
-                            .size(UiDimens.GlassTopBarIcon)
-                            .glassPopupAnchorContent(presetsMoreAnchor),
-                )
-            }
+                iconModifier = Modifier.glassPopupAnchorContent(presetsMoreAnchor),
+            )
         }
     }
 }

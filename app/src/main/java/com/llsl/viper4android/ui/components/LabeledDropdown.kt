@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.ViperGlassBottomSheet
 import com.llsl.viper4android.ui.components.ViperGlassCard
+import com.llsl.viper4android.ui.components.ViperGlassDropdownPreference
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
@@ -39,7 +40,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -66,7 +66,7 @@ fun LabeledDropdown(
     val backdrop = LocalViperBackdrop.current
 
     if (onDeleteOption == null && options.isNotEmpty()) {
-        GlassDropdownPreference(
+        ViperGlassDropdownPreference(
             items = options,
             selectedIndex = selectedIndex,
             title = label,
