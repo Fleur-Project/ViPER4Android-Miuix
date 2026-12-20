@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
 
 @Composable
 fun InputDialog(
@@ -68,7 +67,7 @@ fun InputDialog(
         onDismissFinished = onDismissFinished,
     ) {
         Column {
-            GlassTextField(
+            ViperGlassTextField(
                 state = state,
                 label = placeholder,
                 useLabelAsPlaceholder = true,

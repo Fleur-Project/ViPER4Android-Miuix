@@ -42,7 +42,6 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddSetCircleBottom
 import top.yukonga.miuix.kmp.icon.symbol.SubtractSetCircleBottom
@@ -276,7 +275,7 @@ fun NumberInputDialog(
                     enabled = canDecrement,
                     onClick = { stepBy(-stepSize) },
                 )
-                GlassTextField(
+                ViperGlassTextField(
                     state = state,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     label = edit.unit,

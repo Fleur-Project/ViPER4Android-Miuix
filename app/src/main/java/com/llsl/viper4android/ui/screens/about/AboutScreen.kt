@@ -45,7 +45,9 @@ import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LiquidGlassTopAppBar
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.LocalViperLiquidBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.NavRow
@@ -212,18 +214,32 @@ fun AboutScreen(
     ViperLayeredScaffold(
         topBar = { contentBackdrop ->
             val blurEnabled = LocalViperBlurEnabled.current
-            GlassTopAppBar(
-                title = stringResource(R.string.settings_about_section),
-                isContentScrolled = isContentScrolled,
-                expandable = false,
-                progressiveBlur = contentBackdrop != null,
-                backdrop = contentBackdrop,
-                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
-                scrollBehavior = scrollBehavior,
-                titleAlpha = { topBarTitleAlpha },
-                backgroundAlpha = { ((computeHeroScrollProgress(listState) - 0.35f) / 0.25f).coerceIn(0f, 1f) },
-                navigationIcon = { MiuixBackButton(onClick = onBack) },
-            )
+            val liquidBackdrop = LocalViperLiquidBackdrop.current
+            if (liquidBackdrop != null) {
+                LiquidGlassTopAppBar(
+                    title = stringResource(R.string.settings_about_section),
+                    liquidBackdrop = liquidBackdrop,
+                    isContentScrolled = isContentScrolled,
+                    expandable = false,
+                    scrollBehavior = scrollBehavior,
+                    titleAlpha = { topBarTitleAlpha },
+                    backgroundAlpha = { ((computeHeroScrollProgress(listState) - 0.35f) / 0.25f).coerceIn(0f, 1f) },
+                    navigationIcon = { MiuixBackButton(onClick = onBack) },
+                )
+            } else {
+                GlassTopAppBar(
+                    title = stringResource(R.string.settings_about_section),
+                    isContentScrolled = isContentScrolled,
+                    expandable = false,
+                    progressiveBlur = contentBackdrop != null,
+                    backdrop = contentBackdrop,
+                    titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
+                    scrollBehavior = scrollBehavior,
+                    titleAlpha = { topBarTitleAlpha },
+                    backgroundAlpha = { ((computeHeroScrollProgress(listState) - 0.35f) / 0.25f).coerceIn(0f, 1f) },
+                    navigationIcon = { MiuixBackButton(onClick = onBack) },
+                )
+            }
         },
         overlay = {
             SettingsUpdateDialogs(

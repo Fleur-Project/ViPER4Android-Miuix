@@ -83,11 +83,8 @@ fun MiuixBackButton(
     contentDescription: String = stringResource(R.string.action_back),
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    GlassIconButton(
-        onClick = onClick,
-        inheritTopBarMaterial = true,
-        modifier = modifier.semantics { role = Role.Button },
-    ) {
+    val liquidTopBarBackdrop = LocalViperTopBarLiquidBackdrop.current
+    val backIcon: @Composable () -> Unit = {
         Symbol(
             symbol = MiuixIcons.Symbol.Back,
             contentDescription = contentDescription,
@@ -99,6 +96,22 @@ fun MiuixBackButton(
                     .graphicsLayer {
                         if (isRtl) scaleX = -1f
                     },
+        )
+    }
+    if (liquidTopBarBackdrop != null) {
+        LiquidGlassTopBarButton(
+            onClick = onClick,
+            backdrop = liquidTopBarBackdrop,
+            modifier = modifier,
+            semanticRole = Role.Button,
+            content = backIcon,
+        )
+    } else {
+        GlassIconButton(
+            onClick = onClick,
+            inheritTopBarMaterial = true,
+            modifier = modifier.semantics { role = Role.Button },
+            content = backIcon,
         )
     }
 }

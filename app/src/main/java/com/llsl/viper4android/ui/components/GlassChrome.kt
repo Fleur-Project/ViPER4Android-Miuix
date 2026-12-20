@@ -285,21 +285,38 @@ fun ViperGlassScaffold(
     ViperLayeredScaffold(
         modifier = modifier,
         topBar = { contentBackdrop ->
-            GlassTopAppBar(
-                title = title,
-                isContentScrolled = contentScrolled,
-                contentModifier = topBarContentModifier,
-                backgroundAlpha = topBarBackgroundAlpha,
-                subtitle = subtitle,
-                expandable = expandable,
-                progressiveBlur = contentBackdrop != null,
-                backdrop = contentBackdrop,
-                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                bottomContent = { topBarBottomContent(contentBackdrop) },
-            )
+            val liquidBackdrop = LocalViperLiquidBackdrop.current
+            if (liquidBackdrop != null) {
+                LiquidGlassTopAppBar(
+                    title = title,
+                    liquidBackdrop = liquidBackdrop,
+                    isContentScrolled = contentScrolled,
+                    contentModifier = topBarContentModifier,
+                    backgroundAlpha = topBarBackgroundAlpha,
+                    subtitle = subtitle,
+                    expandable = expandable,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    bottomContent = { topBarBottomContent(contentBackdrop) },
+                )
+            } else {
+                GlassTopAppBar(
+                    title = title,
+                    isContentScrolled = contentScrolled,
+                    contentModifier = topBarContentModifier,
+                    backgroundAlpha = topBarBackgroundAlpha,
+                    subtitle = subtitle,
+                    expandable = expandable,
+                    progressiveBlur = contentBackdrop != null,
+                    backdrop = contentBackdrop,
+                    titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = navigationIcon,
+                    actions = actions,
+                    bottomContent = { topBarBottomContent(contentBackdrop) },
+                )
+            }
         },
         bottomBar = { bottomBar() },
         floatingActionButton = { floatingActionButton() },
@@ -393,12 +410,23 @@ fun ViperTopBarIconButton(
         )
     }
     if (enabled) {
-        GlassIconButton(
-            onClick = onClick,
-            inheritTopBarMaterial = true,
-            modifier = modifier.semantics { role = semanticRole },
-            content = iconContent,
-        )
+        val liquidTopBarBackdrop = LocalViperTopBarLiquidBackdrop.current
+        if (liquidTopBarBackdrop != null) {
+            LiquidGlassTopBarButton(
+                onClick = onClick,
+                backdrop = liquidTopBarBackdrop,
+                modifier = modifier,
+                semanticRole = semanticRole,
+                content = iconContent,
+            )
+        } else {
+            GlassIconButton(
+                onClick = onClick,
+                inheritTopBarMaterial = true,
+                modifier = modifier.semantics { role = semanticRole },
+                content = iconContent,
+            )
+        }
     } else {
         IconButton(
             onClick = {},

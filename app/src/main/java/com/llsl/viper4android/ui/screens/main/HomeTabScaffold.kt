@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.llsl.viper4android.ui.components.LiquidGlassTopAppBar
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.rememberViperBackdrop
@@ -74,23 +75,41 @@ internal fun HomeTabScaffold(
                         Dp.Unspecified
                     }
                 }
-            GlassTopAppBar(
-                title = title,
-                isContentScrolled = isContentScrolled,
-                contentModifier =
-                    Modifier
-                        .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
-                        .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
-                backgroundAlpha = searchBarAlpha,
-                expandable = expandable,
-                progressiveBlur = pageBackdrop != null,
-                backdrop = pageBackdrop,
-                titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
-                scrollBehavior = scrollBehavior,
-                centerObstructionStart = centerObstructionStart,
-                actions = actions,
-                bottomContent = { bottomContent(pageBackdrop, liquidPageBackdrop) },
-            )
+            if (liquidPageBackdrop != null) {
+                LiquidGlassTopAppBar(
+                    title = title,
+                    liquidBackdrop = liquidPageBackdrop,
+                    isContentScrolled = isContentScrolled,
+                    contentModifier =
+                        Modifier
+                            .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                    backgroundAlpha = searchBarAlpha,
+                    expandable = expandable,
+                    scrollBehavior = scrollBehavior,
+                    centerObstructionStart = centerObstructionStart,
+                    actions = actions,
+                    bottomContent = { bottomContent(pageBackdrop, liquidPageBackdrop) },
+                )
+            } else {
+                GlassTopAppBar(
+                    title = title,
+                    isContentScrolled = isContentScrolled,
+                    contentModifier =
+                        Modifier
+                            .glassSearchBarTransition(presetSearchExpanded) { searchBarAlpha() }
+                            .then(if (presetSearchExpanded) Modifier.clearAndSetSemantics { } else Modifier),
+                    backgroundAlpha = searchBarAlpha,
+                    expandable = expandable,
+                    progressiveBlur = pageBackdrop != null,
+                    backdrop = pageBackdrop,
+                    titleBlurRadius = if (blurEnabled) GlassTopAppBarDefaults.TitleBlurRadius else UiDimens.None,
+                    scrollBehavior = scrollBehavior,
+                    centerObstructionStart = centerObstructionStart,
+                    actions = actions,
+                    bottomContent = { bottomContent(pageBackdrop, liquidPageBackdrop) },
+                )
+            }
         },
     ) { innerPadding ->
         Box(
