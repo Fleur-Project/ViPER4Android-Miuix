@@ -2,6 +2,8 @@ package com.llsl.viper4android.ui.screens.setup
 
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,23 +93,23 @@ private val SetupHeroBottomSpacing = 28.dp
 
 @Composable
 internal fun SetupStepList(
-    listState: LazyListState,
+    scrollState: ScrollState,
     contentPadding: PaddingValues,
     wideTwoColumn: Boolean = false,
+    onOverscrollOffsetChanged: ((Float) -> Unit)? = null,
     content: @Composable (isWideTwoColumn: Boolean) -> Unit,
 ) {
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        overscrollEffect = null,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .scrollEndHaptic()
-                .overScrollVertical(),
-    ) {
-        item(key = "step_content", contentType = "step_content") {
+    CompositionLocalProvider(LocalOverscrollFactory provides null) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .scrollEndHaptic()
+                    .overScrollVertical(onOffsetChanged = onOverscrollOffsetChanged)
+                    .verticalScroll(scrollState)
+                    .padding(contentPadding),
+        ) {
             Box(
                 modifier =
                     Modifier
@@ -129,7 +131,7 @@ internal fun SetupHeroHeader(
     @StringRes subtitleRes: Int,
     centered: Boolean = false,
     tint: Color = MiuixTheme.colorScheme.primary,
-    containerColor: Color = MiuixTheme.colorScheme.primary.copy(alpha = 0.12f),
+    containerColor: Color = MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
 ) {
     val alignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     val textAlign = if (centered) TextAlign.Center else TextAlign.Start
@@ -442,7 +444,7 @@ internal fun ProcessingModeStepContent(
             titleRes = R.string.setup_mode_hero_title,
             subtitleRes = R.string.setup_mode_hero_desc,
         )
-        DialogCard(modifier = Modifier.selectableGroup()) {
+        DialogCard {
             BasicComponent(
                 title = stringResource(R.string.setup_privileged_access),
                 summary = accessSummary,
@@ -466,7 +468,9 @@ internal fun ProcessingModeStepContent(
                     }
                 },
             )
-            RowDivider()
+        }
+        Spacer(modifier = Modifier.height(UiDimens.Large))
+        DialogCard(modifier = Modifier.selectableGroup()) {
             RadioButtonPreference(
                 title = stringResource(R.string.setup_mode_per_app),
                 summary =
@@ -489,7 +493,9 @@ internal fun ProcessingModeStepContent(
                 radioButtonLocation = RadioButtonLocation.End,
                 onClick = { onGlobalModeChanged(true) },
             )
-            RowDivider()
+        }
+        Spacer(modifier = Modifier.height(UiDimens.Large))
+        DialogCard {
             NavRow(
                 label = stringResource(R.string.settings_per_app_filter),
                 subtitle = filterSummary,

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,15 +37,16 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -288,7 +290,8 @@ fun SetupScreenContent(
     val safeStepIndex = currentStepIndex.coerceIn(0, steps.lastIndex)
     val currentStep = steps[safeStepIndex]
     val pagerState = rememberPagerState(initialPage = safeStepIndex) { steps.size }
-    val stepListStates = steps.map { step -> key(step) { rememberLazyListState() } }
+    val stepScrollStates = steps.map { step -> key(step) { rememberScrollState() } }
+    val stepOverscrollOffsets = steps.map { step -> key(step) { remember { mutableFloatStateOf(0f) } } }
 
     LaunchedEffect(safeStepIndex) {
         if (pagerState.currentPage != safeStepIndex) {
@@ -324,7 +327,8 @@ fun SetupScreenContent(
                     stepIndex = safeStepIndex,
                     stepCount = steps.size,
                     showBack = safeStepIndex > 0 || !isFirstRun,
-                    listState = stepListStates[safeStepIndex],
+                    scrollState = stepScrollStates[safeStepIndex],
+                    overscrollState = stepOverscrollOffsets[safeStepIndex],
                     contentBackdrop = contentBackdrop,
                     onBack = {
                         if (safeStepIndex > 0) {
@@ -382,11 +386,17 @@ fun SetupScreenContent(
                 modifier = Modifier.fillMaxSize(),
             ) { pageIndex ->
                 val pageStep = steps[pageIndex]
-                val pageListState = stepListStates[pageIndex]
+                val pageScrollState = stepScrollStates[pageIndex]
+                val pageOverscrollState = stepOverscrollOffsets[pageIndex]
+                val onOverscrollOffsetChanged =
+                    remember(pageOverscrollState) {
+                        { offset: Float -> pageOverscrollState.floatValue = offset }
+                    }
                 SetupStepList(
-                    listState = pageListState,
+                    scrollState = pageScrollState,
                     contentPadding = stepContentPadding,
                     wideTwoColumn = isWideWindow && pageStep == SetupStep.System,
+                    onOverscrollOffsetChanged = onOverscrollOffsetChanged,
                 ) { wideTwoCol ->
                     when (pageStep) {
                         SetupStep.Welcome -> {
@@ -456,7 +466,8 @@ private fun SetupTopStrip(
     stepIndex: Int,
     stepCount: Int,
     showBack: Boolean,
-    listState: LazyListState,
+    scrollState: ScrollState,
+    overscrollState: MutableFloatState,
     contentBackdrop: Backdrop?,
     onBack: () -> Unit,
     onRecheck: () -> Unit,
@@ -464,7 +475,9 @@ private fun SetupTopStrip(
     val blurEnabled = LocalViperBlurEnabled.current
     val effectiveBackdrop = if (blurEnabled) contentBackdrop else null
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
-    val isScrolled by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val isScrolled by remember(scrollState, overscrollState) {
+        derivedStateOf { scrollState.canScrollBackward || overscrollState.floatValue < -1f }
+    }
     val blurAlpha by animateFloatAsState(
         targetValue = if (isScrolled) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
