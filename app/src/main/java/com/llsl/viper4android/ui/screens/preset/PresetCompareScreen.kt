@@ -34,6 +34,7 @@ import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.EqCurveGraph
 import com.llsl.viper4android.ui.components.InfoRow
+import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
@@ -46,6 +47,8 @@ import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -76,11 +79,37 @@ fun PresetCompareScreen(
             ""
         }
 
+    val filterLabels =
+        listOf(
+            stringResource(R.string.preset_compare_filter_changed),
+            stringResource(R.string.preset_compare_filter_all),
+        )
+
+    val blurEnabled = LocalViperBlurEnabled.current
+    val shaderSupported = remember { isRuntimeShaderSupported() }
+    val showSegmentedHeader = blurEnabled && shaderSupported
+
     ViperGlassScaffold(
         title = stringResource(R.string.preset_compare_title),
         subtitle = subtitleText,
         isContentScrolled = listState.canScrollBackward,
         navigationIcon = { MiuixBackButton(onClick = onBack) },
+        topBarBottomContent = { contentBackdrop ->
+            if (showSegmentedHeader && contentBackdrop != null) {
+                GlassSegmentedTabRow(
+                    tabs = filterLabels,
+                    selectedIndex = if (changedOnly) 0 else 1,
+                    onSelect = { index -> changedOnly = index == 0 },
+                    backdrop = contentBackdrop,
+                    surfaceAlpha = if (listState.canScrollBackward) 1f else 0f,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = UiDimens.Large)
+                            .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
+                )
+            }
+        },
     ) { paddingValues, scrollModifier ->
         val layoutDirection = LocalLayoutDirection.current
         val contentPadding =
@@ -112,20 +141,22 @@ fun PresetCompareScreen(
                 }
 
                 else -> {
-                    item(key = "compare_filter", contentType = "filter") {
-                        ViperFilterRow(
-                            modifier = Modifier.padding(bottom = UiDimens.Medium),
-                        ) {
-                            ViperFilterChip(
-                                label = stringResource(R.string.preset_compare_filter_changed),
-                                isSelected = changedOnly,
-                                onClick = { changedOnly = true },
-                            )
-                            ViperFilterChip(
-                                label = stringResource(R.string.preset_compare_filter_all),
-                                isSelected = !changedOnly,
-                                onClick = { changedOnly = false },
-                            )
+                    if (!showSegmentedHeader) {
+                        item(key = "compare_filter", contentType = "filter") {
+                            ViperFilterRow(
+                                modifier = Modifier.padding(bottom = UiDimens.Medium),
+                            ) {
+                                ViperFilterChip(
+                                    label = filterLabels[0],
+                                    isSelected = changedOnly,
+                                    onClick = { changedOnly = true },
+                                )
+                                ViperFilterChip(
+                                    label = filterLabels[1],
+                                    isSelected = !changedOnly,
+                                    onClick = { changedOnly = false },
+                                )
+                            }
                         }
                     }
 
