@@ -174,6 +174,7 @@ fun SettingsTabContent(
     onImportPreset: () -> Unit,
     onImportKernel: () -> Unit,
     onImportVdc: () -> Unit,
+    onOpenBackupRestore: () -> Unit = {},
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -294,6 +295,12 @@ fun SettingsTabContent(
                     subtitle = stringResource(R.string.settings_import_vdc_desc),
                     onClick = onImportVdc,
                     symbol = MiuixIcons.Symbol.Import,
+                )
+                RowDivider()
+                NavRow(
+                    label = stringResource(R.string.backup_sheet_title),
+                    subtitle = stringResource(R.string.backup_entry_desc),
+                    onClick = onOpenBackupRestore,
                 )
             }
         }

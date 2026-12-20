@@ -72,6 +72,7 @@ import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
 import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
+import com.llsl.viper4android.ui.screens.settings.BackupRestoreSheet
 import com.llsl.viper4android.ui.screens.settings.SettingsTabContent
 import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
@@ -159,6 +160,8 @@ fun ViperHomeScreen(
     val tuneMoreAnchor = rememberGlassPopupAnchor()
     var showResetAllConfirm by remember { mutableStateOf(false) }
     var mountResetAllConfirm by remember { mutableStateOf(false) }
+    var showBackupRestoreSheet by remember { mutableStateOf(false) }
+    var mountBackupRestoreSheet by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(anySearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -176,6 +179,7 @@ fun ViperHomeScreen(
                 !anySearchExpanded &&
                 !showCustomizeQuickControls &&
                 !showResetAllConfirm &&
+                !showBackupRestoreSheet &&
                 updateState.release == null &&
                 !driverDownloadState.dialogOpen &&
                 pagerCoordinator.selectedPage != TAB_HOME,
@@ -521,6 +525,22 @@ fun ViperHomeScreen(
                     )
                 }
 
+                if (mountBackupRestoreSheet) {
+                    BackupRestoreSheet(
+                        show = showBackupRestoreSheet,
+                        appVersion = appVersionName,
+                        onCreateBackup = viewModel::createBackupToUri,
+                        onInspectBackup = viewModel::inspectBackupUri,
+                        onRestoreBackup = viewModel::restorePendingBackup,
+                        onClearPendingBackup = viewModel::clearPendingRestoreBackup,
+                        onNotify = { msg -> coroutineScope.showViperSnackbar(snackbarHostState, msg) },
+                        onDismissRequest = { showBackupRestoreSheet = false },
+                        onDismissFinished = {
+                            if (!showBackupRestoreSheet) mountBackupRestoreSheet = false
+                        },
+                    )
+                }
+
                 val updateOverlayActive =
                     isTopRoute &&
                         !anySearchExpanded &&
@@ -529,6 +549,7 @@ fun ViperHomeScreen(
                         !showSavePresetInput &&
                         !showClearAllPresetsConfirm &&
                         !showResetAllConfirm &&
+                        !showBackupRestoreSheet &&
                         !driverDownloadState.dialogOpen
                 LaunchedEffect(updateOverlayActive, updateState.release) {
                     if (updateOverlayActive && updateState.release != null) {
@@ -557,6 +578,7 @@ fun ViperHomeScreen(
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
                             !showResetAllConfirm &&
+                            !showBackupRestoreSheet &&
                             (driverDownloadState.dialogOpen || updateState.release == null),
                 )
 
@@ -776,6 +798,10 @@ fun ViperHomeScreen(
                                 contentPadding = listContentPadding,
                                 onOpenAppFilter = onOpenAppFilter,
                                 onOpenSetup = onOpenSetup,
+                                onOpenBackupRestore = {
+                                    mountBackupRestoreSheet = true
+                                    showBackupRestoreSheet = true
+                                },
                                 onOpenAbout = onOpenAbout,
                                 modifier = pageScrollModifier,
                             )
@@ -1222,6 +1248,7 @@ private fun SettingsTabSlot(
     contentPadding: PaddingValues,
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1256,6 +1283,7 @@ private fun SettingsTabSlot(
         onImportVdcs = viewModel::importVdcs,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
+        onOpenBackupRestore = onOpenBackupRestore,
         onOpenAbout = onOpenAbout,
         modifier = modifier,
     )
@@ -1284,6 +1312,7 @@ private fun SettingsPage(
     onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenBackupRestore: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1361,6 +1390,7 @@ private fun SettingsPage(
             )
         },
         onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
+        onOpenBackupRestore = onOpenBackupRestore,
         onOpenAbout = onOpenAbout,
         listState = listState,
         modifier = modifier,

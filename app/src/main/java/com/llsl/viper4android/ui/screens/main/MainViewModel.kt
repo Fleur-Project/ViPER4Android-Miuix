@@ -18,6 +18,14 @@ import androidx.lifecycle.viewModelScope
 import com.llsl.viper4android.BULK_OP_CHANNEL_ID
 import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.audio.AudioOutputDetector
+import com.llsl.viper4android.data.backup.BackupArchive
+import com.llsl.viper4android.data.backup.BackupManifest
+import com.llsl.viper4android.data.backup.BackupPayload
+import com.llsl.viper4android.data.backup.BackupPreferencesSnapshot
+import com.llsl.viper4android.data.backup.BackupRestoreMode
+import com.llsl.viper4android.data.backup.BackupRestoreSummary
+import com.llsl.viper4android.data.backup.BackupSelection
+import com.llsl.viper4android.data.backup.ParsedBackupArchive
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
@@ -2235,6 +2243,267 @@ class MainViewModel
                     FileLogger.e("ViewModel", "preparePresetShareUri: failed for id=$id", e)
                     launch(Dispatchers.Main) { onResult(null, null) }
                 }
+            }
+        }
+
+        private var pendingRestoreArchive: ParsedBackupArchive? = null
+
+        fun createBackupToUri(
+            uri: Uri,
+            selection: BackupSelection,
+            appVersion: String,
+            onProgress: (Float) -> Unit,
+            onResult: (BackupManifest?) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val manifest =
+                    try {
+                        val prefs =
+                            if (selection.preferences) {
+                                BackupPreferencesSnapshot(
+                                    quickControls = quickControlKeys.value,
+                                    themeMode = themeMode.value.key,
+                                    dynamicColor = dynamicColorEnabled.value,
+                                    blurEnabled = blurEnabled.value,
+                                    autoStart = autoStartEnabled.value,
+                                    globalMode = globalModeEnabled.value,
+                                    appFilterMode = appFilterMode.value,
+                                    excludedApps = excludedApps.value,
+                                    includedApps = includedApps.value,
+                                    autoCheckUpdates = autoCheckUpdates.value,
+                                    includeRcUpdates = includeRcUpdates.value,
+                                )
+                            } else {
+                                null
+                            }
+                        val payload =
+                            BackupPayload(
+                                appVersion = appVersion,
+                                presets = if (selection.presets) repository.getAllPresets().first() else emptyList(),
+                                eqPresets = if (selection.eqPresets) repository.getAllEqPresetsList() else emptyList(),
+                                dsPresets = if (selection.dsPresets) repository.getAllDsPresetsList() else emptyList(),
+                                deviceProfiles = if (selection.deviceProfiles) repository.getAllDeviceSettings().first() else emptyList(),
+                                preferences = prefs,
+                                ddcFiles = if (selection.assets) BackupArchive.collectDirectoryBytes(getFilesDir("DDC")) else emptyMap(),
+                                kernelFiles =
+                                    if (selection.assets) BackupArchive.collectDirectoryBytes(getFilesDir("Kernel")) else emptyMap(),
+                            )
+                        val context = getApplication<Application>()
+                        var written: BackupManifest? = null
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            written =
+                                BackupArchive.writeArchive(out, payload, selection) { progress ->
+                                    launch(Dispatchers.Main) { onProgress(progress) }
+                                }
+                        }
+                        written
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "createBackupToUri failed", e)
+                        null
+                    }
+                launch(Dispatchers.Main) { onResult(manifest) }
+            }
+        }
+
+        fun inspectBackupUri(
+            uri: Uri,
+            onResult: (BackupManifest?) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val parsed =
+                    try {
+                        val context = getApplication<Application>()
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            BackupArchive.readArchive(input).getOrNull()
+                        }
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "inspectBackupUri failed", e)
+                        null
+                    }
+                pendingRestoreArchive = parsed
+                launch(Dispatchers.Main) { onResult(parsed?.manifest) }
+            }
+        }
+
+        fun clearPendingRestoreBackup() {
+            pendingRestoreArchive = null
+        }
+
+        fun restorePendingBackup(
+            selection: BackupSelection,
+            mode: BackupRestoreMode,
+            onProgress: (Float) -> Unit,
+            onResult: (BackupRestoreSummary?) -> Unit,
+        ) {
+            val archive = pendingRestoreArchive ?: return onResult(null)
+            viewModelScope.launch(Dispatchers.IO) {
+                val summary =
+                    try {
+                        val p = archive.payload
+                        val totalSteps = 6f
+                        var done = 0f
+
+                        fun step() {
+                            done += 1f
+                            val value = (done / totalSteps).coerceIn(0f, 1f)
+                            launch(Dispatchers.Main) { onProgress(value) }
+                        }
+
+                        var presetsCount = 0
+                        if (selection.presets && p.presets.isNotEmpty()) {
+                            if (mode == BackupRestoreMode.Replace) {
+                                repository.deleteAllPresets()
+                                p.presets.forEach { repository.savePreset(it.copy(id = 0)) }
+                                presetsCount = p.presets.size
+                            } else {
+                                val existingByName = repository.getPresetMetaMap()
+                                val toInsert = mutableListOf<Preset>()
+                                val toUpdate = mutableListOf<Preset>()
+                                p.presets.forEach { incoming ->
+                                    val match = existingByName[incoming.name]
+                                    if (match != null) {
+                                        toUpdate += incoming.copy(id = match.id)
+                                    } else {
+                                        toInsert += incoming.copy(id = 0)
+                                    }
+                                }
+                                repository.upsertPresetBatch(toInsert, toUpdate)
+                                presetsCount = toInsert.size + toUpdate.size
+                            }
+                        }
+                        step()
+
+                        var eqCount = 0
+                        if (selection.eqPresets && p.eqPresets.isNotEmpty()) {
+                            if (mode == BackupRestoreMode.Replace) {
+                                repository.deleteAllCustomEqPresets()
+                                p.eqPresets.forEach { repository.saveEqPreset(it.copy(id = 0, nameKey = null)) }
+                                eqCount = p.eqPresets.size
+                            } else {
+                                val existing =
+                                    repository
+                                        .getAllEqPresetsList()
+                                        .map { it.name.lowercase() to it.bandCount }
+                                        .toSet()
+                                p.eqPresets.forEach { incoming ->
+                                    if ((incoming.name.lowercase() to incoming.bandCount) !in existing) {
+                                        repository.saveEqPreset(incoming.copy(id = 0, nameKey = null))
+                                        eqCount++
+                                    }
+                                }
+                            }
+                        }
+                        step()
+
+                        var dsCount = 0
+                        if (selection.dsPresets && p.dsPresets.isNotEmpty()) {
+                            if (mode == BackupRestoreMode.Replace) {
+                                repository.deleteAllCustomDsPresets()
+                                p.dsPresets.forEach { repository.saveDsPreset(it.copy(id = 0, nameKey = null)) }
+                                dsCount = p.dsPresets.size
+                            } else {
+                                val existing =
+                                    repository
+                                        .getAllDsPresetsList()
+                                        .map { it.name.lowercase() }
+                                        .toSet()
+                                p.dsPresets.forEach { incoming ->
+                                    if (incoming.name.lowercase() !in existing) {
+                                        repository.saveDsPreset(incoming.copy(id = 0, nameKey = null))
+                                        dsCount++
+                                    }
+                                }
+                            }
+                        }
+                        step()
+
+                        var deviceCount = 0
+                        if (selection.deviceProfiles && p.deviceProfiles.isNotEmpty()) {
+                            if (mode == BackupRestoreMode.Replace) {
+                                repository.deleteAllDeviceSettings()
+                            }
+                            p.deviceProfiles.forEach { profile ->
+                                repository.saveDeviceSettings(profile)
+                                deviceCount++
+                            }
+                        }
+                        step()
+
+                        var prefsRestored = false
+                        val prefs = p.preferences
+                        if (selection.preferences && prefs != null) {
+                            prefs.quickControls?.let { keys ->
+                                saveQuickControls(keys)
+                            }
+                            prefs.themeMode?.let { modeStr ->
+                                setThemeMode(ViperThemeMode.fromKey(modeStr))
+                            }
+                            prefs.dynamicColor?.let { toggleDynamicColor(it) }
+                            prefs.blurEnabled?.let { toggleBlurEnabled(it) }
+                            prefs.autoStart?.let { toggleAutoStart(it) }
+                            prefs.globalMode?.let { toggleGlobalMode(it) }
+                            prefs.appFilterMode?.let { setAppFilterMode(it) }
+                            prefs.excludedApps?.let { restored ->
+                                val next =
+                                    if (mode == BackupRestoreMode.Replace) {
+                                        restored
+                                    } else {
+                                        excludedApps.value + restored
+                                    }
+                                repository.setStringSetPreference(ViperRepository.PREF_EXCLUDED_APPS, next)
+                            }
+                            prefs.includedApps?.let { restored ->
+                                val next =
+                                    if (mode == BackupRestoreMode.Replace) {
+                                        restored
+                                    } else {
+                                        includedApps.value + restored
+                                    }
+                                repository.setStringSetPreference(ViperRepository.PREF_INCLUDED_APPS, next)
+                            }
+                            prefs.autoCheckUpdates?.let { toggleAutoCheckUpdates(it) }
+                            prefs.includeRcUpdates?.let { toggleIncludeRcUpdates(it) }
+                            prefsRestored = true
+                        }
+                        step()
+
+                        var assetsCount = 0
+                        if (selection.assets) {
+                            val ddcDir = getFilesDir("DDC")
+                            p.ddcFiles.forEach { (name, bytes) ->
+                                val target = File(ddcDir, name)
+                                if (mode == BackupRestoreMode.Replace || !target.exists()) {
+                                    target.writeBytes(bytes)
+                                    assetsCount++
+                                }
+                            }
+                            val kernelDir = getFilesDir("Kernel")
+                            p.kernelFiles.forEach { (name, bytes) ->
+                                val target = File(kernelDir, name)
+                                if (mode == BackupRestoreMode.Replace || !target.exists()) {
+                                    target.writeBytes(bytes)
+                                    assetsCount++
+                                }
+                            }
+                            if (assetsCount > 0) {
+                                refreshFileLists()
+                            }
+                        }
+                        step()
+                        pendingRestoreArchive = null
+                        BackupRestoreSummary(
+                            presetsRestored = presetsCount,
+                            eqPresetsRestored = eqCount,
+                            dsPresetsRestored = dsCount,
+                            deviceProfilesRestored = deviceCount,
+                            preferencesRestored = prefsRestored,
+                            assetsRestored = assetsCount,
+                        )
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "restorePendingBackup failed", e)
+                        null
+                    }
+                launch(Dispatchers.Main) { onResult(summary) }
             }
         }
 
