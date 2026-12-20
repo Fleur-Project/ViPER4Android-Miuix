@@ -175,6 +175,7 @@ fun SettingsTabContent(
     onImportKernel: () -> Unit,
     onImportVdc: () -> Unit,
     onOpenBackupRestore: () -> Unit = {},
+    onOpenAudioAssets: () -> Unit = {},
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -301,6 +302,12 @@ fun SettingsTabContent(
                     label = stringResource(R.string.backup_sheet_title),
                     subtitle = stringResource(R.string.backup_entry_desc),
                     onClick = onOpenBackupRestore,
+                )
+                RowDivider()
+                NavRow(
+                    label = stringResource(R.string.assets_title),
+                    subtitle = stringResource(R.string.assets_entry_desc),
+                    onClick = onOpenAudioAssets,
                 )
             }
         }

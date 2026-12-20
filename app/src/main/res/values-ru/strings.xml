@@ -751,4 +751,19 @@
     <string name="backup_restore_invalid">Invalid or unsupported backup file</string>
     <string name="backup_restore_success">Restored %1$d items</string>
     <string name="backup_restore_failed">Failed to restore backup</string>
+    <string name="assets_title">Audio Assets</string>
+    <string name="assets_entry_desc">Manage local Convolver IRS and ViPER-DDC files</string>
+    <string name="assets_tab_kernels">Convolver IRS</string>
+    <string name="assets_tab_ddc">ViPER-DDC</string>
+    <string name="assets_search">Search assets</string>
+    <string name="assets_search_empty">No matching files</string>
+    <string name="assets_loading">Loading local files…</string>
+    <string name="assets_empty_kernels">No local Convolver IRS files</string>
+    <string name="assets_empty_ddc">No local ViPER-DDC files</string>
+    <string name="assets_wav_info">%1$d Hz · %2$d ch</string>
+    <string name="assets_used_by_count">Used by %1$d</string>
+    <string name="assets_delete_title">Delete files?</string>
+    <string name="assets_delete_confirm">Delete %1$d selected files from local storage?</string>
+    <string name="assets_delete_confirm_referenced">Delete %1$d selected files? They are referenced %2$d times across saved presets and device profiles.</string>
+    <string name="assets_deleted_count">Deleted %1$d files</string>
 </resources>

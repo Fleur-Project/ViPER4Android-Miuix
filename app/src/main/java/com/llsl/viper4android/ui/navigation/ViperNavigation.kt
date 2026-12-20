@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.llsl.viper4android.ui.screens.about.AboutScreen
+import com.llsl.viper4android.ui.screens.assets.AudioAssetsScreen
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
 import com.llsl.viper4android.ui.screens.device.DeviceDetailScreen
 import com.llsl.viper4android.ui.screens.eq.EqEditorScreen
@@ -59,6 +60,9 @@ sealed interface ViperRoute : NavKey {
 
     @Serializable
     data object CloudPresets : ViperRoute
+
+    @Serializable
+    data object AudioAssets : ViperRoute
 
     @Serializable
     data object AppFilter : ViperRoute
@@ -151,6 +155,7 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                 onOpenDeviceDetail = { deviceId -> pushRoute(ViperRoute.DeviceDetail(deviceId)) },
                 onOpenPresetDetail = { presetId -> pushRoute(ViperRoute.PresetDetail(presetId)) },
                 onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
+                onOpenAudioAssets = { pushRoute(ViperRoute.AudioAssets) },
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
                 onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
@@ -258,6 +263,16 @@ fun ViperNavigation(viewModel: MainViewModel = hiltViewModel()) {
                         pushRoute(ViperRoute.PresetDetail(matched.id))
                     }
                 },
+            )
+        }
+
+        entry<ViperRoute.AudioAssets>(swipeDismiss = swipeDismissDirection) {
+            AudioAssetsScreen(
+                onLoadAssets = viewModel::loadLocalAudioAssets,
+                onDeleteAssets = viewModel::deleteLocalAudioAssets,
+                onImportKernels = viewModel::importKernels,
+                onImportVdcs = viewModel::importVdcs,
+                onBack = ::popRoute,
             )
         }
 

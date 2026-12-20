@@ -136,6 +136,7 @@ fun ViperHomeScreen(
     onOpenDeviceDetail: (String) -> Unit,
     onOpenPresetDetail: (Long) -> Unit,
     onOpenCloudPresets: () -> Unit,
+    onOpenAudioAssets: () -> Unit = {},
     onOpenAppFilter: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDebugLog: () -> Unit,
@@ -802,6 +803,7 @@ fun ViperHomeScreen(
                                     mountBackupRestoreSheet = true
                                     showBackupRestoreSheet = true
                                 },
+                                onOpenAudioAssets = onOpenAudioAssets,
                                 onOpenAbout = onOpenAbout,
                                 modifier = pageScrollModifier,
                             )
@@ -1249,6 +1251,7 @@ private fun SettingsTabSlot(
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenBackupRestore: () -> Unit,
+    onOpenAudioAssets: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1284,6 +1287,7 @@ private fun SettingsTabSlot(
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
         onOpenBackupRestore = onOpenBackupRestore,
+        onOpenAudioAssets = onOpenAudioAssets,
         onOpenAbout = onOpenAbout,
         modifier = modifier,
     )
@@ -1313,6 +1317,7 @@ private fun SettingsPage(
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
     onOpenBackupRestore: () -> Unit,
+    onOpenAudioAssets: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1391,6 +1396,7 @@ private fun SettingsPage(
         },
         onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
         onOpenBackupRestore = onOpenBackupRestore,
+        onOpenAudioAssets = onOpenAudioAssets,
         onOpenAbout = onOpenAbout,
         listState = listState,
         modifier = modifier,

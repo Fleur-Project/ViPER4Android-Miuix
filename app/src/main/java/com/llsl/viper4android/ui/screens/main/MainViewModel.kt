@@ -68,6 +68,7 @@ import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ViperService
+import com.llsl.viper4android.ui.screens.assets.LocalAudioAsset
 import com.llsl.viper4android.ui.screens.home.QuickControlsCatalog
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
@@ -84,6 +85,7 @@ import com.llsl.viper4android.utils.ReleaseInfo
 import com.llsl.viper4android.utils.RootShell
 import com.llsl.viper4android.utils.UpdateChecker
 import com.llsl.viper4android.utils.UpdateResult
+import com.llsl.viper4android.utils.WavDecoder
 import com.llsl.viper4android.viper.ParamValue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -1697,6 +1699,90 @@ class MainViewModel
                 } else {
                     launch(Dispatchers.Main) { onResult(true) }
                 }
+            }
+        }
+
+        fun loadLocalAudioAssets(onLoaded: (kernels: List<LocalAudioAsset>, vdcs: List<LocalAudioAsset>) -> Unit) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val kernelRefs = mutableMapOf<String, Int>()
+                val ddcRefs = mutableMapOf<String, Int>()
+
+                fun tallyJson(jsonStr: String) {
+                    val obj = runCatching { JSONObject(jsonStr) }.getOrNull() ?: return
+                    val conv = obj.optJSONObject("convolver")?.optString("kernelFile", "").orEmpty()
+                    if (conv.isNotBlank()) {
+                        val key = conv.lowercase()
+                        kernelRefs[key] = (kernelRefs[key] ?: 0) + 1
+                    }
+                    val ddc = obj.optJSONObject("ddc")?.optString("device", "").orEmpty()
+                    if (ddc.isNotBlank()) {
+                        val key = ddc.lowercase()
+                        ddcRefs[key] = (ddcRefs[key] ?: 0) + 1
+                    }
+                }
+
+                repository.getAllPresets().first().forEach { tallyJson(it.settingsJson) }
+                repository.getAllDeviceSettings().first().forEach { tallyJson(it.settingsJson) }
+
+                val kernels =
+                    getFilesDir("Kernel")
+                        .listFiles { f -> f.isFile }
+                        ?.sortedBy { it.name.lowercase() }
+                        ?.map { file ->
+                            val decoded =
+                                runCatching {
+                                    WavDecoder.decode(file.readBytes())
+                                }.getOrNull()
+                            LocalAudioAsset(
+                                fileName = file.name,
+                                isKernel = true,
+                                sizeBytes = file.length(),
+                                sampleRate = decoded?.sampleRate,
+                                channels = decoded?.channels,
+                                referenceCount = kernelRefs[file.name.lowercase()] ?: 0,
+                            )
+                        }.orEmpty()
+
+                val vdcs =
+                    getFilesDir("DDC")
+                        .listFiles { f -> f.isFile }
+                        ?.sortedBy { it.name.lowercase() }
+                        ?.map { file ->
+                            LocalAudioAsset(
+                                fileName = file.name,
+                                isKernel = false,
+                                sizeBytes = file.length(),
+                                referenceCount = ddcRefs[file.name.lowercase()] ?: 0,
+                            )
+                        }.orEmpty()
+
+                launch(Dispatchers.Main) { onLoaded(kernels, vdcs) }
+            }
+        }
+
+        fun deleteLocalAudioAssets(
+            isKernel: Boolean,
+            fileNames: Set<String>,
+            onDone: (Int) -> Unit,
+        ) {
+            if (fileNames.isEmpty()) {
+                onDone(0)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val dir = getFilesDir(if (isKernel) "Kernel" else "DDC")
+                var deleted = 0
+                for (name in fileNames) {
+                    if (name.contains('/') || name.contains('\\') || name.contains("..")) continue
+                    val target = File(dir, name)
+                    if (target.exists() && target.isFile && target.delete()) {
+                        deleted++
+                    }
+                }
+                if (deleted > 0) {
+                    refreshFileLists()
+                }
+                launch(Dispatchers.Main) { onDone(deleted) }
             }
         }
 
