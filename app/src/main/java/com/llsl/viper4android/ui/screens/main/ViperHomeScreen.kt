@@ -168,6 +168,10 @@ fun ViperHomeScreen(
     var showCustomizeQuickControls by remember { mutableStateOf(false) }
     var mountCustomizeQuickControls by remember { mutableStateOf(false) }
     var customizeQuickControlsSession by remember { mutableIntStateOf(0) }
+    var showDriverStatusDialog by remember { mutableStateOf(false) }
+    var mountDriverStatusDialog by remember { mutableStateOf(false) }
+    var showSavePresetInput by remember { mutableStateOf(false) }
+    var showClearAllPresetsConfirm by remember { mutableStateOf(false) }
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -176,6 +180,9 @@ fun ViperHomeScreen(
             isTopRoute &&
                 !presetSearchExpanded &&
                 !showCustomizeQuickControls &&
+                !showDriverStatusDialog &&
+                !showSavePresetInput &&
+                !showClearAllPresetsConfirm &&
                 !showResetAllConfirm &&
                 !showBackupRestoreSheet &&
                 updateState.release == null &&
@@ -200,11 +207,6 @@ fun ViperHomeScreen(
             viewModel.queryDriverStatus()
         }
     }
-
-    var showDriverStatusDialog by remember { mutableStateOf(false) }
-    var mountDriverStatusDialog by remember { mutableStateOf(false) }
-    var showSavePresetInput by remember { mutableStateOf(false) }
-    var showClearAllPresetsConfirm by remember { mutableStateOf(false) }
 
     if (showDriverStatusDialog) {
         val lifecycleOwner = LocalLifecycleOwner.current
@@ -791,42 +793,8 @@ private fun HomeTopActions(
     onOpenDriverStatus: () -> Unit,
     onOpenDebugLog: () -> Unit,
 ) {
-    val masterEnable by viewModel.masterEnable.collectAsStateWithLifecycle()
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
-    val haptic = LocalHapticFeedback.current
-    val bypassStateDesc =
-        stringResource(
-            if (masterEnable) R.string.status_active else R.string.status_inactive,
-        )
     Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
-        ViperTopBarIconButton(
-            symbol = MiuixIcons.Symbol.Power,
-            contentDescription = stringResource(R.string.action_ab_bypass),
-            tint =
-                if (masterEnable) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                },
-            semanticRole = Role.Switch,
-            modifier =
-                Modifier.semantics {
-                    toggleableState =
-                        if (masterEnable) {
-                            ToggleableState.On
-                        } else {
-                            ToggleableState.Off
-                        }
-                    stateDescription = bypassStateDesc
-                },
-            onClick = {
-                val next = !masterEnable
-                haptic.performHapticFeedback(
-                    if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                )
-                viewModel.setMasterEnabled(next)
-            },
-        )
         ViperTopBarIconButton(
             symbol = MiuixIcons.Symbol.Info,
             contentDescription = stringResource(R.string.menu_driver_status),
@@ -1083,12 +1051,13 @@ private fun HomeTabSlot(
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
+    val lastLoadedPresetId by viewModel.lastLoadedPresetId.collectAsStateWithLifecycle()
     val favoritePresets by viewModel.favoritePresets.collectAsStateWithLifecycle()
     val setupState by viewModel.appSetupState.collectAsStateWithLifecycle()
 
     val setupBannerRes =
         when {
-            setupState.driverStatus.probed && !setupState.driverStatus.installed -> {
+            driverStatus.probed && !driverStatus.installed -> {
                 R.string.setup_banner_driver_missing
             }
 
@@ -1106,6 +1075,7 @@ private fun HomeTabSlot(
         driverStatus = driverStatus,
         activeDeviceName = activeDeviceName,
         lastLoaded = lastLoadedName,
+        lastLoadedPresetId = lastLoadedPresetId,
         quickControlKeys = quickControlKeys,
         listState = listState,
         contentPadding = contentPadding,
