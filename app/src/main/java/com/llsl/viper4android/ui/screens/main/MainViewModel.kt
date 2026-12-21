@@ -19,10 +19,15 @@ import com.llsl.viper4android.BULK_OP_CHANNEL_ID
 import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.audio.AudioOutputDetector
 import com.llsl.viper4android.data.backup.BackupArchive
+import com.llsl.viper4android.data.backup.BackupExistingPreset
 import com.llsl.viper4android.data.backup.BackupManifest
 import com.llsl.viper4android.data.backup.BackupPayload
 import com.llsl.viper4android.data.backup.BackupPreferencesSnapshot
+import com.llsl.viper4android.data.backup.BackupPresetSummary
+import com.llsl.viper4android.data.backup.BackupRestoreConflictPolicy
 import com.llsl.viper4android.data.backup.BackupRestoreMode
+import com.llsl.viper4android.data.backup.BackupRestorePlanner
+import com.llsl.viper4android.data.backup.BackupRestorePreview
 import com.llsl.viper4android.data.backup.BackupRestoreSummary
 import com.llsl.viper4android.data.backup.BackupSelection
 import com.llsl.viper4android.data.backup.ParsedBackupArchive
@@ -2690,21 +2695,39 @@ class MainViewModel
 
         fun inspectBackupUri(
             uri: Uri,
-            onResult: (BackupManifest?) -> Unit,
+            onResult: (BackupRestorePreview?) -> Unit,
         ) {
             viewModelScope.launch(Dispatchers.IO) {
-                val parsed =
+                val preview =
                     try {
                         val context = getApplication<Application>()
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            BackupArchive.readArchive(input).getOrNull()
+                        val parsed =
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                BackupArchive.readArchive(input).getOrNull()
+                            }
+                        pendingRestoreArchive = parsed
+                        if (parsed == null) {
+                            null
+                        } else {
+                            val existing =
+                                repository.getPresetMetaMap().mapValues { (_, meta) ->
+                                    BackupExistingPreset(meta.id, meta.isFavorite)
+                                }
+                            BackupRestorePreview(
+                                manifest = parsed.manifest,
+                                archiveVersion = parsed.manifest.version,
+                                presets =
+                                    parsed.payload.presets.map {
+                                        BackupPresetSummary(name = it.name, isFavorite = it.isFavorite)
+                                    },
+                                existingPresets = existing,
+                            )
                         }
                     } catch (e: Exception) {
                         FileLogger.e("ViewModel", "inspectBackupUri failed", e)
                         null
                     }
-                pendingRestoreArchive = parsed
-                launch(Dispatchers.Main) { onResult(parsed?.manifest) }
+                launch(Dispatchers.Main) { onResult(preview) }
             }
         }
 
@@ -2715,6 +2738,7 @@ class MainViewModel
         fun restorePendingBackup(
             selection: BackupSelection,
             mode: BackupRestoreMode,
+            conflictPolicy: BackupRestoreConflictPolicy,
             onProgress: (Float) -> Unit,
             onResult: (BackupRestoreSummary?) -> Unit,
         ) {
@@ -2734,27 +2758,25 @@ class MainViewModel
 
                         var presetsCount = 0
                         if (selection.presets && p.presets.isNotEmpty()) {
-                            if (mode == BackupRestoreMode.Replace) {
+                            val existing =
+                                repository.getPresetMetaMap().mapValues { (_, meta) ->
+                                    BackupExistingPreset(meta.id, meta.isFavorite)
+                                }
+                            val plan =
+                                BackupRestorePlanner.planPresets(
+                                    incoming = p.presets,
+                                    existing = existing,
+                                    mode = mode,
+                                    conflictPolicy = conflictPolicy,
+                                    archiveVersion = archive.manifest.version,
+                                )
+                            if (plan.deleteAll) {
                                 repository.deleteAllPresets()
                                 lastLoadedPresetId.value = null
                                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
-                                p.presets.forEach { repository.savePreset(it.copy(id = 0)) }
-                                presetsCount = p.presets.size
-                            } else {
-                                val existingByName = repository.getPresetMetaMap()
-                                val toInsert = mutableListOf<Preset>()
-                                val toUpdate = mutableListOf<Preset>()
-                                p.presets.forEach { incoming ->
-                                    val match = existingByName[incoming.name]
-                                    if (match != null) {
-                                        toUpdate += incoming.copy(id = match.id)
-                                    } else {
-                                        toInsert += incoming.copy(id = 0)
-                                    }
-                                }
-                                repository.upsertPresetBatch(toInsert, toUpdate)
-                                presetsCount = toInsert.size + toUpdate.size
                             }
+                            repository.upsertPresetBatch(plan.toInsert, plan.toUpdate)
+                            presetsCount = plan.restoredCount
                         }
                         step()
 

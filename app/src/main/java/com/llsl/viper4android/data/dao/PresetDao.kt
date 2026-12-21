@@ -16,6 +16,8 @@ data class PresetMeta(
     val name: String,
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
+    @ColumnInfo(name = "is_favorite")
+    val isFavorite: Boolean = false,
 )
 
 @Dao
@@ -35,7 +37,7 @@ interface PresetDao {
         favorite: Boolean,
     )
 
-    @Query("SELECT id, name, created_at FROM presets")
+    @Query("SELECT id, name, created_at, is_favorite FROM presets")
     suspend fun getAllMeta(): List<PresetMeta>
 
     @Query("SELECT * FROM presets WHERE id = :id")

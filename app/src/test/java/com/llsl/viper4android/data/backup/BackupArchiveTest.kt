@@ -23,7 +23,13 @@ class BackupArchiveTest {
                 createdAt = 123456789L,
                 presets =
                     listOf(
-                        Preset(name = "Daily", settingsJson = "{\"schemaVersion\":2.1}", createdAt = 1L, updatedAt = 2L),
+                        Preset(
+                            name = "Daily",
+                            settingsJson = "{\"schemaVersion\":2.1}",
+                            createdAt = 1L,
+                            updatedAt = 2L,
+                            isFavorite = true,
+                        ),
                     ),
                 eqPresets =
                     listOf(
@@ -90,6 +96,11 @@ class BackupArchiveTest {
 
         val parsed = BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).getOrThrow()
         assertEquals(BACKUP_ARCHIVE_VERSION, parsed.manifest.version)
+        assertTrue(
+            parsed.payload.presets
+                .single()
+                .isFavorite,
+        )
         assertEquals(
             "Daily",
             parsed.payload.presets
@@ -144,5 +155,35 @@ class BackupArchiveTest {
             zip.closeEntry()
         }
         assertTrue(BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).isFailure)
+    }
+
+    @Test
+    fun readsLegacyVersion1ArchiveWithoutFavoriteField() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(ENTRY_MANIFEST))
+            zip.write("""{"version":1,"presetCount":1}""".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(ENTRY_PRESETS))
+            zip.write(
+                """[{"name":"Legacy","settingsJson":"{\"schemaVersion\":2.1}","createdAt":1,"updatedAt":2}]"""
+                    .toByteArray(),
+            )
+            zip.closeEntry()
+        }
+
+        val parsed = BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).getOrThrow()
+        assertEquals(LEGACY_BACKUP_ARCHIVE_VERSION, parsed.manifest.version)
+        assertEquals(
+            "Legacy",
+            parsed.payload.presets
+                .single()
+                .name,
+        )
+        assertFalse(
+            parsed.payload.presets
+                .single()
+                .isFavorite,
+        )
     }
 }

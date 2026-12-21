@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,13 +23,20 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.backup.BackupManifest
+import com.llsl.viper4android.data.backup.BackupPresetAction
+import com.llsl.viper4android.data.backup.BackupPresetPreviewItem
+import com.llsl.viper4android.data.backup.BackupRestoreConflictPolicy
 import com.llsl.viper4android.data.backup.BackupRestoreMode
+import com.llsl.viper4android.data.backup.BackupRestorePlanner
+import com.llsl.viper4android.data.backup.BackupRestorePreview
 import com.llsl.viper4android.data.backup.BackupRestoreSummary
 import com.llsl.viper4android.data.backup.BackupSelection
 import com.llsl.viper4android.ui.components.DialogSectionLabel
@@ -45,6 +53,7 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
@@ -59,8 +68,14 @@ fun BackupRestoreSheet(
     show: Boolean,
     appVersion: String,
     onCreateBackup: (Uri, BackupSelection, String, (Float) -> Unit, (BackupManifest?) -> Unit) -> Unit,
-    onInspectBackup: (Uri, (BackupManifest?) -> Unit) -> Unit,
-    onRestoreBackup: (BackupSelection, BackupRestoreMode, (Float) -> Unit, (BackupRestoreSummary?) -> Unit) -> Unit,
+    onInspectBackup: (Uri, (BackupRestorePreview?) -> Unit) -> Unit,
+    onRestoreBackup: (
+        BackupSelection,
+        BackupRestoreMode,
+        BackupRestoreConflictPolicy,
+        (Float) -> Unit,
+        (BackupRestoreSummary?) -> Unit,
+    ) -> Unit,
     onClearPendingBackup: () -> Unit,
     onNotify: (String) -> Unit,
     onDismissRequest: () -> Unit,
@@ -69,7 +84,8 @@ fun BackupRestoreSheet(
     var backupSelection by remember { mutableStateOf(BackupSelection()) }
     var restoreSelection by remember { mutableStateOf(BackupSelection()) }
     var restoreMode by remember { mutableStateOf(BackupRestoreMode.Merge) }
-    var inspectedManifest by remember { mutableStateOf<BackupManifest?>(null) }
+    var conflictPolicy by remember { mutableStateOf(BackupRestoreConflictPolicy.KeepLocal) }
+    var inspectedPreview by remember { mutableStateOf<BackupRestorePreview?>(null) }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
 
@@ -77,10 +93,11 @@ fun BackupRestoreSheet(
         if (show) {
             busy = false
             progress = 0f
-            inspectedManifest = null
+            inspectedPreview = null
             backupSelection = BackupSelection()
             restoreSelection = BackupSelection()
             restoreMode = BackupRestoreMode.Merge
+            conflictPolicy = BackupRestoreConflictPolicy.KeepLocal
         } else {
             onClearPendingBackup()
         }
@@ -113,13 +130,14 @@ fun BackupRestoreSheet(
             if (uri == null) return@rememberLauncherForActivityResult
             busy = true
             progress = 0f
-            onInspectBackup(uri) { manifest ->
+            onInspectBackup(uri) { preview ->
                 busy = false
-                if (manifest == null) {
-                    inspectedManifest = null
+                if (preview == null) {
+                    inspectedPreview = null
                     onNotify(restoreInvalidStr)
                 } else {
-                    inspectedManifest = manifest
+                    val manifest = preview.manifest
+                    inspectedPreview = preview
                     restoreSelection =
                         BackupSelection(
                             presets = manifest.presetCount > 0,
@@ -182,7 +200,8 @@ fun BackupRestoreSheet(
                 Spacer(modifier = Modifier.height(UiDimens.Large))
             }
 
-            val manifest = inspectedManifest
+            val preview = inspectedPreview
+            val manifest = preview?.manifest
             if (manifest == null) {
                 DialogSectionLabel(label = stringResource(R.string.backup_create_section))
                 GlassCard {
@@ -327,6 +346,39 @@ fun BackupRestoreSheet(
                     )
                 }
 
+                if (restoreSelection.presets && preview.presets.isNotEmpty()) {
+                    val presetPreviewItems =
+                        remember(preview, restoreMode, conflictPolicy) {
+                            BackupRestorePlanner.previewPresets(preview, restoreMode, conflictPolicy)
+                        }
+                    Spacer(modifier = Modifier.height(UiDimens.Medium))
+                    DialogSectionLabel(label = stringResource(R.string.backup_restore_preview_label))
+                    if (restoreMode == BackupRestoreMode.Merge && preview.presetConflicts > 0) {
+                        GlassCard {
+                            RadioButtonPreference(
+                                title = stringResource(R.string.backup_conflict_keep_local),
+                                selected = conflictPolicy == BackupRestoreConflictPolicy.KeepLocal,
+                                enabled = !busy,
+                                onClick = { conflictPolicy = BackupRestoreConflictPolicy.KeepLocal },
+                            )
+                            RowDivider()
+                            RadioButtonPreference(
+                                title = stringResource(R.string.backup_conflict_use_backup),
+                                selected = conflictPolicy == BackupRestoreConflictPolicy.UseBackup,
+                                enabled = !busy,
+                                onClick = { conflictPolicy = BackupRestoreConflictPolicy.UseBackup },
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(UiDimens.Medium))
+                    }
+                    GlassCard {
+                        presetPreviewItems.forEachIndexed { index, item ->
+                            if (index > 0) RowDivider()
+                            PresetPreviewRow(item)
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(UiDimens.Large))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -334,7 +386,7 @@ fun BackupRestoreSheet(
                 ) {
                     Button(
                         onClick = {
-                            inspectedManifest = null
+                            inspectedPreview = null
                             onClearPendingBackup()
                         },
                         enabled = !busy,
@@ -349,7 +401,7 @@ fun BackupRestoreSheet(
                         onClick = {
                             busy = true
                             progress = 0f
-                            onRestoreBackup(restoreSelection, restoreMode, { p -> progress = p }) { summary ->
+                            onRestoreBackup(restoreSelection, restoreMode, conflictPolicy, { p -> progress = p }) { summary ->
                                 busy = false
                                 if (summary != null) {
                                     val totalItems =
@@ -377,5 +429,54 @@ fun BackupRestoreSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PresetPreviewRow(item: BackupPresetPreviewItem) {
+    val actionLabel =
+        stringResource(
+            when (item.action) {
+                BackupPresetAction.Add -> R.string.backup_preview_action_add
+                BackupPresetAction.Replace -> R.string.backup_preview_action_replace
+                BackupPresetAction.Skip -> R.string.backup_preview_action_skip
+            },
+        )
+    val actionColor =
+        when (item.action) {
+            BackupPresetAction.Add -> MiuixTheme.colorScheme.primary
+            BackupPresetAction.Replace -> MiuixTheme.colorScheme.error
+            BackupPresetAction.Skip -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
+    ) {
+        if (item.isFavorite) {
+            Symbol(
+                symbol = MiuixIcons.Symbol.FavoritesFill,
+                contentDescription = stringResource(R.string.preset_favorited_desc),
+                weight = SymbolWeights.Medium,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.size(UiDimens.IconSmall),
+            )
+            Spacer(modifier = Modifier.width(UiDimens.Small))
+        }
+        Text(
+            text = item.name,
+            style = MiuixTheme.textStyles.body1,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(modifier = Modifier.width(UiDimens.Small))
+        Text(
+            text = actionLabel,
+            style = MiuixTheme.textStyles.body2,
+            color = actionColor,
+        )
     }
 }

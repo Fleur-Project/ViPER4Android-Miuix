@@ -748,6 +748,12 @@
     <string name="backup_restore_invalid">Invalid or unsupported backup file</string>
     <string name="backup_restore_success">Restored %1$d items</string>
     <string name="backup_restore_failed">Failed to restore backup</string>
+    <string name="backup_restore_preview_label">Preset changes</string>
+    <string name="backup_conflict_keep_local">Keep existing presets</string>
+    <string name="backup_conflict_use_backup">Replace with backup versions</string>
+    <string name="backup_preview_action_add">Add</string>
+    <string name="backup_preview_action_replace">Replace</string>
+    <string name="backup_preview_action_skip">Skip</string>
     <string name="assets_title">Audio Assets</string>
     <string name="assets_entry_desc">Manage local Convolver IRS and ViPER-DDC files</string>
     <string name="assets_tab_kernels">Convolver IRS</string>

@@ -15,7 +15,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-const val BACKUP_ARCHIVE_VERSION = 1
+const val BACKUP_ARCHIVE_VERSION = 2
+const val LEGACY_BACKUP_ARCHIVE_VERSION = 1
 const val ENTRY_MANIFEST = "manifest.json"
 const val ENTRY_PRESETS = "presets.json"
 const val ENTRY_EQ_PRESETS = "eq_presets.json"
@@ -97,6 +98,7 @@ private data class BackupPresetDto(
     val settingsJson: String,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    val isFavorite: Boolean? = null,
 )
 
 @Serializable
@@ -213,7 +215,10 @@ object BackupArchive {
 
             writeTextEntry(ENTRY_MANIFEST, backupPrettyJson.encodeToString(manifest))
             if (selection.presets) {
-                val dtos = payload.presets.map { BackupPresetDto(it.name, it.settingsJson, it.createdAt, it.updatedAt) }
+                val dtos =
+                    payload.presets.map {
+                        BackupPresetDto(it.name, it.settingsJson, it.createdAt, it.updatedAt, it.isFavorite)
+                    }
                 writeTextEntry(ENTRY_PRESETS, backupJson.encodeToString(dtos))
             }
             if (selection.eqPresets) {
@@ -286,7 +291,7 @@ object BackupArchive {
                         name == ENTRY_MANIFEST -> {
                             val text = readEntryBytes(zip, MAX_JSON_ENTRY_BYTES).toString(Charsets.UTF_8)
                             val parsed = backupJson.decodeFromString<BackupManifest>(text)
-                            require(parsed.version == BACKUP_ARCHIVE_VERSION) {
+                            require(parsed.version in LEGACY_BACKUP_ARCHIVE_VERSION..BACKUP_ARCHIVE_VERSION) {
                                 "Unsupported backup version: ${parsed.version}"
                             }
                             manifest = parsed
@@ -304,6 +309,7 @@ object BackupArchive {
                                             settingsJson = it.settingsJson,
                                             createdAt = if (it.createdAt > 0L) it.createdAt else System.currentTimeMillis(),
                                             updatedAt = if (it.updatedAt > 0L) it.updatedAt else System.currentTimeMillis(),
+                                            isFavorite = it.isFavorite == true,
                                         )
                                     }
                         }
