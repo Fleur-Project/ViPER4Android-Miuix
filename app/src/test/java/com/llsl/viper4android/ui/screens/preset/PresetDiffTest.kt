@@ -82,4 +82,22 @@ class PresetDiffTest {
         assertEquals(DiffKind.Added, byKey[Effects.equalizer.effectKey]?.kind)
         assertEquals(DiffKind.Added, byKey[Effects.masterLimiter.effectKey]?.kind)
     }
+
+    @Test
+    fun detectsBandCountChangeBetweenTenAndThirtyOneBands() {
+        val base =
+            EffectState(
+                eq = EqState(enable = true, bandCount = 10, bands = List(10) { 0.0 }),
+            )
+        val target =
+            EffectState(
+                eq = EqState(enable = true, bandCount = 31, bands = List(31) { 1.5 }),
+            )
+
+        val diff = diffEffectStates(base, target)
+        assertTrue(diff.eqChanged)
+        assertEquals(31, diff.eqBandCount)
+        assertEquals(10, diff.baseEqBands.size)
+        assertEquals(31, diff.targetEqBands.size)
+    }
 }

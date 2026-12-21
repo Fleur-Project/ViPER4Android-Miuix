@@ -72,4 +72,48 @@ class PresetInspectionTest {
         assertEquals(1, inspection.activeEffectCount)
         assertEquals(listOf(Effects.clarity.effectKey), inspection.activeEntries.map { it.key })
     }
+
+    @Test
+    fun normalizesOptionalVdcSuffixWhenCheckingInstalledAssets() {
+        val state =
+            EffectState(
+                ddc = DdcState(enable = true, device = "Sony WH-1000XM4.vdc"),
+                convolver = ConvolverState(enable = true, kernelFile = "WarmTube.irs"),
+            )
+
+        val inspection =
+            buildPresetInspection(
+                state = state,
+                schemaLabel = "v2.1",
+                installedVdcFiles = listOf("sony wh-1000xm4"),
+                installedKernelFiles = listOf("warmtube.irs"),
+            )
+
+        assertTrue(inspection.requiredAssets.first { it.kind == PresetAssetKind.DDC }.installed)
+        assertTrue(inspection.requiredAssets.first { it.kind == PresetAssetKind.KERNEL }.installed)
+    }
+
+    @Test
+    fun partialStateWithMissingDdcMarksAssetUnavailable() {
+        val state =
+            EffectState(
+                bass = BassState(enable = true, mode = 1, frequency = 65, gain = 3.0f, antiPop = true),
+                ddc = DdcState(enable = true, device = "MissingHeadphone"),
+            )
+
+        val inspection =
+            buildPresetInspection(
+                state = state,
+                schemaLabel = "v2.1",
+                installedVdcFiles = emptyList(),
+                installedKernelFiles = emptyList(),
+            )
+
+        assertFalse(inspection.parseFailed)
+        assertEquals("v2.1", inspection.schemaLabel)
+        assertEquals(2, inspection.activeEffectCount)
+        val ddc = inspection.requiredAssets.single()
+        assertEquals(PresetAssetKind.DDC, ddc.kind)
+        assertFalse(ddc.installed)
+    }
 }

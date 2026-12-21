@@ -155,6 +155,15 @@ internal suspend fun importPresetBatch(
     baseState: EffectState,
     saveCandidate: suspend (PresetImportCandidate, Long) -> Unit,
     onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
+    parseFile: (RawPresetImportFile) -> PresetImportParseResult = { file ->
+        parsePresetImportJson(
+            rawJson = file.rawText.orEmpty(),
+            sourceFileName = file.fileName,
+            installedVdcFiles = installedVdcFiles,
+            installedKernelFiles = installedKernelFiles,
+            baseState = baseState,
+        )
+    },
     savePreset: suspend (Preset) -> Long,
 ): PresetBatchImportSummary {
     val total = files.size
@@ -172,16 +181,7 @@ internal suspend fun importPresetBatch(
             }
 
             else -> {
-                when (
-                    val parsed =
-                        parsePresetImportJson(
-                            rawJson = file.rawText,
-                            sourceFileName = file.fileName,
-                            installedVdcFiles = installedVdcFiles,
-                            installedKernelFiles = installedKernelFiles,
-                            baseState = baseState,
-                        )
-                ) {
+                when (val parsed = parseFile(file)) {
                     is PresetImportParseResult.Failure -> {
                         failures += parsed.failure
                     }
