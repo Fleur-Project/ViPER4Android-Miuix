@@ -444,7 +444,9 @@ private fun SetupRouteContent(
         onMasterEnabledChanged = viewModel::setMasterEnabled,
         onOpenAppFilter = onOpenAppFilter,
         onOpenCloudPresets = onOpenCloudPresets,
-        onImportPresets = viewModel::importPresetFiles,
+        onImportPresets = { uris, title, successStr, onResult ->
+            viewModel.importPresetFiles(uris, title, successStr, onResult = onResult)
+        },
         onOpenDriverDownload = viewModel::openDriverDownloadDialog,
         onSelectDriverAsset = viewModel::selectDriverAsset,
         onStartDriverDownload = viewModel::startDriverDownload,

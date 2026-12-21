@@ -1233,7 +1233,9 @@ private fun SettingsTabSlot(
         onThemeModeChanged = viewModel::setThemeMode,
         onDynamicColorChanged = viewModel::toggleDynamicColor,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
-        onImportPresets = viewModel::importPresetFiles,
+        onImportPresets = { uris, title, successStr, onResult ->
+            viewModel.importPresetFiles(uris, title, successStr, onResult = onResult)
+        },
         onImportKernels = viewModel::importKernels,
         onImportVdcs = viewModel::importVdcs,
         onOpenAppFilter = onOpenAppFilter,

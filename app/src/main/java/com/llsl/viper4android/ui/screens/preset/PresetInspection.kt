@@ -89,6 +89,8 @@ internal fun parseSchemaLabel(schemaVersion: Double): String? =
         else -> "v$schemaVersion"
     }
 
+internal fun normalizeVdcKey(name: String): String = name.trim().lowercase().removeSuffix(".vdc")
+
 internal fun buildPresetInspection(
     state: EffectState,
     schemaLabel: String?,
@@ -100,8 +102,8 @@ internal fun buildPresetInspection(
             .take(state.eq.bandCount.coerceAtLeast(0))
             .map { it.toFloat() }
 
-    val vdcSet = installedVdcFiles.mapTo(HashSet(installedVdcFiles.size)) { it.lowercase() }
-    val kernelSet = installedKernelFiles.mapTo(HashSet(installedKernelFiles.size)) { it.lowercase() }
+    val vdcSet = installedVdcFiles.mapTo(HashSet(installedVdcFiles.size)) { normalizeVdcKey(it) }
+    val kernelSet = installedKernelFiles.mapTo(HashSet(installedKernelFiles.size)) { it.trim().lowercase() }
     val requiredAssets =
         buildList {
             if (state.ddc.device.isNotBlank()) {
@@ -110,7 +112,7 @@ internal fun buildPresetInspection(
                         kind = PresetAssetKind.DDC,
                         name = state.ddc.device,
                         enabled = state.ddc.enable,
-                        installed = state.ddc.device.lowercase() in vdcSet,
+                        installed = normalizeVdcKey(state.ddc.device) in vdcSet,
                     ),
                 )
             }
@@ -120,7 +122,10 @@ internal fun buildPresetInspection(
                         kind = PresetAssetKind.KERNEL,
                         name = state.convolver.kernelFile,
                         enabled = state.convolver.enable,
-                        installed = state.convolver.kernelFile.lowercase() in kernelSet,
+                        installed =
+                            state.convolver.kernelFile
+                                .trim()
+                                .lowercase() in kernelSet,
                     ),
                 )
             }

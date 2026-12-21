@@ -71,6 +71,16 @@ import com.llsl.viper4android.service.ActiveSessionsSnapshot
 import com.llsl.viper4android.service.ViperService
 import com.llsl.viper4android.ui.screens.assets.LocalAudioAsset
 import com.llsl.viper4android.ui.screens.home.QuickControlsCatalog
+import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
+import com.llsl.viper4android.ui.screens.preset.PresetImportCandidate
+import com.llsl.viper4android.ui.screens.preset.PresetImportFailure
+import com.llsl.viper4android.ui.screens.preset.PresetImportFailureReason
+import com.llsl.viper4android.ui.screens.preset.PresetImportParseResult
+import com.llsl.viper4android.ui.screens.preset.PresetImportReviewState
+import com.llsl.viper4android.ui.screens.preset.RawPresetImportFile
+import com.llsl.viper4android.ui.screens.preset.importPresetBatch
+import com.llsl.viper4android.ui.screens.preset.parsePresetImportJson
+import com.llsl.viper4android.ui.screens.preset.saveReviewedPresetImport
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
@@ -259,6 +269,12 @@ class MainViewModel
 
         val lastLoadedPresetId: StateFlow<Long?>
             field: MutableStateFlow<Long?> = MutableStateFlow(null)
+
+        val presetImportReviewState: StateFlow<PresetImportReviewState>
+            field: MutableStateFlow<PresetImportReviewState> = MutableStateFlow(PresetImportReviewState())
+
+        val presetBatchImportSummary: StateFlow<PresetBatchImportSummary>
+            field: MutableStateFlow<PresetBatchImportSummary> = MutableStateFlow(PresetBatchImportSummary())
 
         val themeMode: StateFlow<ViperThemeMode>
             field: MutableStateFlow<ViperThemeMode> =
@@ -1938,11 +1954,12 @@ class MainViewModel
             uris: List<Uri>,
             notificationTitle: String,
             successStr: String,
-            onResult: (Boolean) -> Unit,
+            onSingleReviewReady: () -> Unit = {},
+            onResult: (Boolean) -> Unit = {},
         ) {
-            val uris = filterByExtension(uris, setOf("json"))
-            if (uris.isEmpty()) {
-                onResult(false)
+            if (uris.isEmpty()) return
+            if (uris.size == 1) {
+                stageSinglePresetImport(uris.first(), onSingleReviewReady)
                 return
             }
             viewModelScope.launch(Dispatchers.IO) {
@@ -1950,56 +1967,164 @@ class MainViewModel
                 val showProgress = total > 10
                 val destDir = getFilesDir("Preset")
                 val baseState = uiState.value
-                var count = 0
-                var lastParsed: EffectState? = null
-                for ((index, uri) in uris.withIndex()) {
-                    try {
-                        val tmpFile = copyUriToFile(uri, destDir, "import_$index.json")
-                        if (tmpFile != null) {
-                            val json = tmpFile.readText()
-                            val obj = JSONObject(json)
-                            val parsed = deserializeEffectPrefs(obj, baseState)
-                            val importedName =
-                                obj.optString("name", "").ifBlank {
-                                    tmpFile.nameWithoutExtension
-                                }
-                            val importedCreatedAt =
-                                obj.optLong("createdAt", System.currentTimeMillis())
-                            val effectOnlyJson = serializeEffectPrefs(parsed).toString()
-                            if (obj.optDouble("schemaVersion", 0.0) < PRESET_SCHEMA_VERSION) {
-                                tmpFile.writeText(effectOnlyJson)
+                val vdcFiles = vdcFileList.value
+                val kernelFiles = kernelFileList.value
+                val rawFiles =
+                    uris.mapIndexed { index, uri ->
+                        val fileName = queryDisplayName(uri) ?: "import_$index.json"
+                        val allowed = fileName.endsWith(".json", ignoreCase = true)
+                        val text = if (allowed) readUriText(uri) else null
+                        RawPresetImportFile(
+                            fileName = fileName,
+                            extensionAllowed = allowed,
+                            rawText = text,
+                        )
+                    }
+                val summary =
+                    importPresetBatch(
+                        files = rawFiles,
+                        installedVdcFiles = vdcFiles,
+                        installedKernelFiles = kernelFiles,
+                        baseState = baseState,
+                        savePreset = repository::savePreset,
+                        saveCandidate = { candidate, _ ->
+                            val safeName = File(candidate.sourceFileName).name.ifBlank { "${candidate.displayName}.json" }
+                            runCatching {
+                                File(destDir, safeName).writeText(candidate.settingsJson)
+                            }.onFailure { FileLogger.e("ViewModel", "Failed to write preset copy", it) }
+                        },
+                        onProgress = { completed, count ->
+                            if (showProgress) {
+                                updateBulkProgress(NOTIFY_ID_PRESET_IMPORT, notificationTitle, completed, count)
                             }
-                            repository.savePreset(
-                                Preset(
-                                    name = importedName,
-                                    settingsJson = effectOnlyJson,
-                                    createdAt = importedCreatedAt,
-                                ),
-                            )
-                            count++
-                            lastParsed = parsed
-                        }
-                    } catch (e: Exception) {
-                        FileLogger.e("ViewModel", "Failed to import preset from $uri", e)
-                    }
-                    if (showProgress) {
-                        updateBulkProgress(NOTIFY_ID_PRESET_IMPORT, notificationTitle, index + 1, total)
-                    }
-                }
+                        },
+                    )
                 if (showProgress) {
-                    completeBulkProgress(NOTIFY_ID_PRESET_IMPORT, notificationTitle, "$successStr: $count / $total")
+                    completeBulkProgress(
+                        NOTIFY_ID_PRESET_IMPORT,
+                        notificationTitle,
+                        "$successStr: ${summary.savedCount} / ${summary.totalCount}",
+                    )
                 }
-                if (total == 1 && count == 1 && lastParsed != null) {
-                    val applied = lastParsed
-                    launch(Dispatchers.Main) {
-                        uiState.update { applied }
-                        saveEffectPrefs(repository, applied)
-                        dispatchFullState()
-                    }
-                }
-                launch(Dispatchers.Main) { onResult(count > 0) }
+                presetBatchImportSummary.value = summary
+                launch(Dispatchers.Main) { onResult(summary.savedCount > 0) }
             }
         }
+
+        private fun stageSinglePresetImport(
+            uri: Uri,
+            onReviewReady: () -> Unit,
+        ) {
+            presetImportReviewState.value = PresetImportReviewState(loading = true)
+            viewModelScope.launch(Dispatchers.IO) {
+                val fileName = queryDisplayName(uri) ?: "import.json"
+                val reviewState =
+                    when {
+                        !fileName.endsWith(".json", ignoreCase = true) -> {
+                            PresetImportReviewState(
+                                failure = PresetImportFailure(fileName, PresetImportFailureReason.UNSUPPORTED_EXTENSION),
+                            )
+                        }
+
+                        else -> {
+                            val rawText = readUriText(uri)
+                            if (rawText == null) {
+                                PresetImportReviewState(
+                                    failure = PresetImportFailure(fileName, PresetImportFailureReason.READ_FAILED),
+                                )
+                            } else {
+                                when (
+                                    val parsed =
+                                        parsePresetImportJson(
+                                            rawJson = rawText,
+                                            sourceFileName = fileName,
+                                            installedVdcFiles = vdcFileList.value,
+                                            installedKernelFiles = kernelFileList.value,
+                                            baseState = uiState.value,
+                                        )
+                                ) {
+                                    is PresetImportParseResult.Success -> {
+                                        PresetImportReviewState(candidate = parsed.candidate)
+                                    }
+
+                                    is PresetImportParseResult.Failure -> {
+                                        PresetImportReviewState(failure = parsed.failure)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                presetImportReviewState.value = reviewState
+                launch(Dispatchers.Main) { onReviewReady() }
+            }
+        }
+
+        fun saveReviewedImport(
+            candidate: PresetImportCandidate,
+            applyAfterSave: Boolean,
+            onComplete: (Boolean) -> Unit,
+        ) {
+            if (presetImportReviewState.value.saving) return
+            presetImportReviewState.update { it.copy(saving = true) }
+            viewModelScope.launch(Dispatchers.IO) {
+                val saved =
+                    try {
+                        saveReviewedPresetImport(
+                            candidate = candidate,
+                            applyAfterSave = applyAfterSave,
+                            savePreset = repository::savePreset,
+                            onApply = { savedId, reviewed ->
+                                val applied = reviewed.parsedState
+                                launch(Dispatchers.Main) {
+                                    uiState.update { applied }
+                                    saveEffectPrefs(repository, applied)
+                                    lastLoadedName.value = reviewed.displayName
+                                    lastLoadedPresetId.value = savedId
+                                    repository.setStringPreference(
+                                        ViperRepository.PREF_LAST_PRESET_NAME,
+                                        reviewed.displayName,
+                                    )
+                                    repository.setStringPreference(
+                                        ViperRepository.PREF_LAST_PRESET_ID,
+                                        savedId.toString(),
+                                    )
+                                    dispatchFullState()
+                                }.join()
+                            },
+                        )
+                        val safeName = File(candidate.sourceFileName).name.ifBlank { "${candidate.displayName}.json" }
+                        runCatching {
+                            File(getFilesDir("Preset"), safeName).writeText(candidate.settingsJson)
+                        }.onFailure { FileLogger.e("ViewModel", "Failed to write reviewed preset copy", it) }
+                        true
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "Failed to save reviewed preset import", e)
+                        false
+                    }
+                presetImportReviewState.value = PresetImportReviewState()
+                launch(Dispatchers.Main) { onComplete(saved) }
+            }
+        }
+
+        fun dismissPresetImportReview() {
+            presetImportReviewState.value = PresetImportReviewState()
+        }
+
+        fun dismissBatchImportSummary() {
+            presetBatchImportSummary.update { it.copy(show = false) }
+        }
+
+        private fun readUriText(uri: Uri): String? =
+            try {
+                getApplication<Application>()
+                    .contentResolver
+                    .openInputStream(uri)
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+            } catch (e: Exception) {
+                FileLogger.e("ViewModel", "Failed to read import URI $uri", e)
+                null
+            }
 
         fun importKernels(
             uris: List<Uri>,
