@@ -1,7 +1,8 @@
 package com.llsl.viper4android.ui.screens.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +21,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,8 @@ import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
@@ -67,9 +73,13 @@ import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private val MaxReorderViewportHeight = 420.dp
 private val MinReorderViewportHeight = 200.dp
+private val DragAutoScrollEdgeThreshold = 56.dp
+private val DragAutoScrollStep = 12.dp
 
 @Composable
 fun QuickControlsCustomizeSheet(
@@ -80,12 +90,14 @@ fun QuickControlsCustomizeSheet(
     onDismissFinished: () -> Unit,
 ) {
     val backdrop = LocalViperBackdrop.current
+    val density = LocalDensity.current
     val listState = rememberLazyListState()
     var draftSelectedKeys by remember {
         mutableStateOf(QuickControlsCatalog.sanitizeKeys(initialSelectedKeys))
     }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val currentDraftKeys by rememberUpdatedState(draftSelectedKeys)
 
     LaunchedEffect(show) {
         if (show) {
@@ -93,6 +105,45 @@ fun QuickControlsCustomizeSheet(
             draggingKey = null
             dragOffsetY = 0f
             listState.scrollToItem(0)
+        }
+    }
+
+    LaunchedEffect(draggingKey, density) {
+        val activeKey = draggingKey ?: return@LaunchedEffect
+        val edgeThresholdPx = with(density) { DragAutoScrollEdgeThreshold.toPx() }
+        val maxScrollStepPx = with(density) { DragAutoScrollStep.toPx() }
+        while (isActive && draggingKey == activeKey) {
+            val info = listState.layoutInfo
+            val currentInfo = info.visibleItemsInfo.firstOrNull { it.key == "selected:$activeKey" }
+            if (currentInfo != null) {
+                val itemTop = currentInfo.offset + dragOffsetY
+                val itemBottom = itemTop + currentInfo.size
+                val viewportStart = info.viewportStartOffset.toFloat()
+                val viewportEnd = info.viewportEndOffset.toFloat()
+                val delta =
+                    when {
+                        itemTop < viewportStart + edgeThresholdPx && listState.canScrollBackward -> -maxScrollStepPx
+                        itemBottom > viewportEnd - edgeThresholdPx && listState.canScrollForward -> maxScrollStepPx
+                        else -> 0f
+                    }
+                if (delta != 0f) {
+                    val consumed = listState.scrollBy(delta)
+                    if (consumed != 0f) {
+                        dragOffsetY += consumed
+                        handleQuickControlDragSwap(
+                            listState = listState,
+                            activeKey = activeKey,
+                            currentKeys = currentDraftKeys,
+                            dragOffsetY = dragOffsetY,
+                            onSwap = { nextKeys, adjustedOffsetY ->
+                                draftSelectedKeys = nextKeys
+                                dragOffsetY = adjustedOffsetY
+                            },
+                        )
+                    }
+                }
+            }
+            delay(16L)
         }
     }
 
@@ -158,7 +209,7 @@ fun QuickControlsCustomizeSheet(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall),
+                        .padding(horizontal = UiDimens.Standard),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -215,90 +266,94 @@ fun QuickControlsCustomizeSheet(
         val bottomPadding = maxOf(sheetPadding.calculateBottomPadding(), navBottomInset) + UiDimens.Standard
         val canUncheck = draftSelectedKeys.size > 1
 
-        LazyColumn(
-            state = listState,
-            overscrollEffect = null,
-            contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = maxListHeight),
-        ) {
-            item(key = "selected_header", contentType = "section_header") {
-                DialogSectionLabel(label = stringResource(R.string.home_quick_controls_selected))
-            }
-
-            itemsIndexed(
-                items = selectedItems,
-                key = { _, item -> "selected:${item.key}" },
-                contentType = { _, _ -> "selected_control" },
-            ) { index, item ->
-                val isDragged = draggingKey == item.key
-                SelectedQuickControlRow(
-                    item = item,
-                    canUncheck = canUncheck,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < selectedItems.lastIndex,
-                    isDragged = isDragged,
-                    dragOffsetY = if (isDragged) dragOffsetY else 0f,
-                    onToggle = {
-                        if (canUncheck) {
-                            draftSelectedKeys = draftSelectedKeys.filterNot { it == item.key }
-                        }
-                    },
-                    onMoveUp = { swapItems(index, index - 1) },
-                    onMoveDown = { swapItems(index, index + 1) },
-                    onDragStart = {
-                        draggingKey = item.key
-                        dragOffsetY = 0f
-                    },
-                    onDragDelta = { deltaY, triggerSwapHaptic ->
-                        dragOffsetY += deltaY
-                        handleQuickControlDragSwap(
-                            listState = listState,
-                            activeKey = item.key,
-                            currentKeys = draftSelectedKeys,
-                            dragOffsetY = dragOffsetY,
-                            onSwap = { nextKeys, adjustedOffsetY ->
-                                draftSelectedKeys = nextKeys
-                                dragOffsetY = adjustedOffsetY
-                                triggerSwapHaptic()
-                            },
-                        )
-                    },
-                    onDragEnd = {
-                        draggingKey = null
-                        dragOffsetY = 0f
-                    },
-                    modifier =
-                        if (isDragged) {
-                            Modifier.padding(bottom = UiDimens.Medium)
-                        } else {
-                            Modifier
-                                .animateItem()
-                                .padding(bottom = UiDimens.Medium)
-                        },
-                )
-            }
-
-            if (availableItems.isNotEmpty()) {
-                item(key = "available_header", contentType = "section_header") {
-                    DialogSectionLabel(label = stringResource(R.string.home_quick_controls_available))
+        CompositionLocalProvider(LocalOverscrollFactory provides null) {
+            LazyColumn(
+                state = listState,
+                overscrollEffect = null,
+                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxListHeight)
+                        .scrollEndHaptic()
+                        .overScrollVertical(),
+            ) {
+                item(key = "selected_header", contentType = "section_header") {
+                    DialogSectionLabel(label = stringResource(R.string.home_quick_controls_selected))
                 }
-                item(key = "available_card", contentType = "available_card") {
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            availableItems.forEachIndexed { idx, item ->
-                                AvailableQuickControlRow(
-                                    item = item,
-                                    onAdd = {
-                                        if (item.key !in draftSelectedKeys) {
-                                            draftSelectedKeys = draftSelectedKeys + item.key
-                                        }
-                                    },
-                                )
-                                if (idx != availableItems.lastIndex) {
-                                    RowDivider()
+
+                itemsIndexed(
+                    items = selectedItems,
+                    key = { _, item -> "selected:${item.key}" },
+                    contentType = { _, _ -> "selected_control" },
+                ) { index, item ->
+                    val isDragged = draggingKey == item.key
+                    SelectedQuickControlRow(
+                        item = item,
+                        canUncheck = canUncheck,
+                        canMoveUp = index > 0,
+                        canMoveDown = index < selectedItems.lastIndex,
+                        isDragged = isDragged,
+                        dragOffsetY = if (isDragged) dragOffsetY else 0f,
+                        onToggle = {
+                            if (canUncheck) {
+                                draftSelectedKeys = draftSelectedKeys.filterNot { it == item.key }
+                            }
+                        },
+                        onMoveUp = { swapItems(index, index - 1) },
+                        onMoveDown = { swapItems(index, index + 1) },
+                        onDragStart = {
+                            draggingKey = item.key
+                            dragOffsetY = 0f
+                        },
+                        onDragDelta = { deltaY, triggerSwapHaptic ->
+                            dragOffsetY += deltaY
+                            handleQuickControlDragSwap(
+                                listState = listState,
+                                activeKey = item.key,
+                                currentKeys = draftSelectedKeys,
+                                dragOffsetY = dragOffsetY,
+                                onSwap = { nextKeys, adjustedOffsetY ->
+                                    draftSelectedKeys = nextKeys
+                                    dragOffsetY = adjustedOffsetY
+                                    triggerSwapHaptic()
+                                },
+                            )
+                        },
+                        onDragEnd = {
+                            draggingKey = null
+                            dragOffsetY = 0f
+                        },
+                        modifier =
+                            if (isDragged) {
+                                Modifier.padding(bottom = UiDimens.Medium)
+                            } else {
+                                Modifier
+                                    .animateItem()
+                                    .padding(bottom = UiDimens.Medium)
+                            },
+                    )
+                }
+
+                if (availableItems.isNotEmpty()) {
+                    item(key = "available_header", contentType = "section_header") {
+                        DialogSectionLabel(label = stringResource(R.string.home_quick_controls_available))
+                    }
+                    item(key = "available_card", contentType = "available_card") {
+                        GlassCard(modifier = Modifier.fillMaxWidth()) {
+                            Column {
+                                availableItems.forEachIndexed { idx, item ->
+                                    AvailableQuickControlRow(
+                                        item = item,
+                                        onAdd = {
+                                            if (item.key !in draftSelectedKeys) {
+                                                draftSelectedKeys = draftSelectedKeys + item.key
+                                            }
+                                        },
+                                    )
+                                    if (idx != availableItems.lastIndex) {
+                                        RowDivider()
+                                    }
                                 }
                             }
                         }
@@ -369,6 +424,7 @@ private fun SelectedQuickControlRow(
     val dragHandleDesc = stringResource(R.string.home_quick_controls_drag_handle, label)
 
     GlassCard(
+        holdDownState = isDragged,
         modifier =
             modifier
                 .fillMaxWidth()
@@ -402,13 +458,17 @@ private fun SelectedQuickControlRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = canUncheck, role = Role.Checkbox, onClick = onToggle)
-                    .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
+                    .toggleable(
+                        value = true,
+                        enabled = canUncheck,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggle() },
+                    ).padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
                 state = ToggleableState.On,
-                onClick = if (canUncheck) onToggle else null,
+                onClick = null,
                 enabled = canUncheck,
             )
             Spacer(modifier = Modifier.width(UiDimens.Large))
@@ -487,13 +547,16 @@ private fun AvailableQuickControlRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Checkbox, onClick = onAdd)
-                .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
+                .toggleable(
+                    value = false,
+                    role = Role.Checkbox,
+                    onValueChange = { onAdd() },
+                ).padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(
             state = ToggleableState.Off,
-            onClick = onAdd,
+            onClick = null,
         )
         Spacer(modifier = Modifier.width(UiDimens.Large))
         Symbol(
