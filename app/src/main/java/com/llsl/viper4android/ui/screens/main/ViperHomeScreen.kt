@@ -3,6 +3,11 @@ package com.llsl.viper4android.ui.screens.main
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,6 +92,8 @@ import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
+import top.yukonga.miuix.kmp.glass.GlassFloatingActionButtonDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
@@ -340,18 +347,11 @@ fun ViperHomeScreen(
             )
         }
     val presetsMoreEntries =
-        remember(cloudPresetsLabel, savePresetLabel, clearAllPresetsLabel) {
+        remember(savePresetLabel, clearAllPresetsLabel) {
             listOf(
                 DropdownEntry(
                     items =
                         listOf(
-                            DropdownItem(
-                                text = cloudPresetsLabel,
-                                onClick = {
-                                    showPresetsMoreMenu = false
-                                    onOpenCloudPresets()
-                                },
-                            ),
                             DropdownItem(
                                 text = savePresetLabel,
                                 onClick = {
@@ -385,6 +385,26 @@ fun ViperHomeScreen(
         val railClearanceModifier = Modifier.railStartClearance(railState = railState, enabled = isWideWindow)
 
         ViperLayeredScaffold(
+            floatingActionButton = { contentBackdrop ->
+                AnimatedVisibility(
+                    visible = pagerCoordinator.selectedPage == TAB_PRESETS && !presetSearchExpanded,
+                    enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                ) {
+                    GlassFloatingActionButton(
+                        onClick = onOpenCloudPresets,
+                        backdrop = contentBackdrop,
+                    ) {
+                        Symbol(
+                            symbol = MiuixIcons.Symbol.CloudFill,
+                            contentDescription = cloudPresetsLabel,
+                            weight = SymbolWeights.Medium,
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(UiDimens.IconLarge),
+                        )
+                    }
+                }
+            },
             bottomBar = { contentBackdrop ->
                 if (!isWideWindow) {
                     Box(
@@ -657,9 +677,7 @@ fun ViperHomeScreen(
                                     viewModel = viewModel,
                                     isPageScrolled = isPageScrolled,
                                     presetsMoreAnchor = presetsMoreAnchor,
-                                    cloudPresetsLabel = cloudPresetsLabel,
                                     savePresetLabel = savePresetLabel,
-                                    onOpenCloudPresets = onOpenCloudPresets,
                                     onShowSavePreset = { showSavePresetInput = true },
                                     onOpenSearch = {
                                         showPresetsMoreMenu = false
@@ -701,6 +719,13 @@ fun ViperHomeScreen(
                             end = horizontalInsetEnd + UiDimens.Standard,
                             top = topContentPadding + UiDimens.Medium,
                             bottom = bottomInset,
+                        )
+                    val presetsContentPadding =
+                        PaddingValues(
+                            start = horizontalInsetStart + UiDimens.Standard,
+                            end = horizontalInsetEnd + UiDimens.Standard,
+                            top = topContentPadding + UiDimens.Large,
+                            bottom = bottomInset + GlassFloatingActionButtonDefaults.Size + UiDimens.Standard,
                         )
 
                     when (page) {
@@ -756,7 +781,7 @@ fun ViperHomeScreen(
                             PresetsTabSlot(
                                 viewModel = viewModel,
                                 listState = pageListState,
-                                contentPadding = listContentPadding,
+                                contentPadding = presetsContentPadding,
                                 scrollBehavior = presetsScrollBehavior,
                                 onSelectPreset = onOpenPresetDetail,
                                 modifier = pageScrollModifier,
@@ -883,9 +908,7 @@ private fun PresetsTopActions(
     viewModel: MainViewModel,
     isPageScrolled: Boolean,
     presetsMoreAnchor: GlassPopupAnchor,
-    cloudPresetsLabel: String,
     savePresetLabel: String,
-    onOpenCloudPresets: () -> Unit,
     onShowSavePreset: () -> Unit,
     onOpenSearch: () -> Unit,
     onToggleMoreMenu: () -> Unit,
@@ -893,11 +916,6 @@ private fun PresetsTopActions(
     val presets by viewModel.presetList.collectAsStateWithLifecycle()
     Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
         if (presets.isNullOrEmpty()) {
-            ViperTopBarIconButton(
-                symbol = MiuixIcons.Symbol.CloudFill,
-                contentDescription = cloudPresetsLabel,
-                onClick = onOpenCloudPresets,
-            )
             ViperTopBarIconButton(
                 symbol = MiuixIcons.Symbol.Add,
                 contentDescription = savePresetLabel,
