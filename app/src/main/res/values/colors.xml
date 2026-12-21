@@ -4,4 +4,5 @@
     <color name="window_background">#FFF7F7F7</color>
     <color name="launcher_icon_background">#FFDCE5F5</color>
     <color name="launcher_icon_foreground">#FF277AF7</color>
+    <color name="about_hero_icon_foreground">#FF277AF7</color>
 </resources>

@@ -42,7 +42,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
@@ -67,6 +66,7 @@ import com.llsl.viper4android.utils.ReleaseInfo
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -361,12 +361,14 @@ fun AboutScreen(
                                         ) {
                                             AboutVersionBannerCard(
                                                 onClick = onCheckUpdate,
+                                                heroBackdrop = heroBackdrop,
                                                 modifier = constrainedCardModifier.padding(bottom = UiDimens.Large),
                                             )
 
                                             AudioSpecGrid(
                                                 driverStatus = driverStatus,
                                                 aidlModeActive = aidlModeActive,
+                                                heroBackdrop = heroBackdrop,
                                                 onDriverVersionClick = {
                                                     if (debugModeEnabled) {
                                                         coroutineScope.showViperSnackbar(
@@ -425,40 +427,49 @@ fun AboutScreen(
                                                         stringResource(R.string.about_driver_module_check)
                                                     }
                                                 }
-                                            DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
-                                                NavRow(
-                                                    label = stringResource(R.string.about_driver_module),
-                                                    subtitle = driverRowSubtitle,
-                                                    statusColor =
-                                                        when {
-                                                            driverStatus.probed && !driverStatus.installed -> {
-                                                                MiuixTheme.colorScheme.error
-                                                            }
+                                            GlassCard(
+                                                colors = aboutCardColors(heroBackdrop),
+                                                insideMargin = PaddingValues(UiDimens.None),
+                                                modifier =
+                                                    constrainedCardModifier
+                                                        .fillMaxWidth()
+                                                        .padding(bottom = UiDimens.Large),
+                                            ) {
+                                                Column {
+                                                    NavRow(
+                                                        label = stringResource(R.string.about_driver_module),
+                                                        subtitle = driverRowSubtitle,
+                                                        statusColor =
+                                                            when {
+                                                                driverStatus.probed && !driverStatus.installed -> {
+                                                                    MiuixTheme.colorScheme.error
+                                                                }
 
-                                                            driverUpdateTag != null -> {
-                                                                MiuixTheme.colorScheme.primary
-                                                            }
+                                                                driverUpdateTag != null -> {
+                                                                    MiuixTheme.colorScheme.primary
+                                                                }
 
-                                                            else -> {
-                                                                null
-                                                            }
-                                                        },
-                                                    onClick = onOpenDriverDownload,
-                                                )
-                                                RowDivider()
-                                                ToggleRow(
-                                                    label = stringResource(R.string.settings_auto_check_updates),
-                                                    subtitle = stringResource(R.string.settings_auto_check_updates_desc),
-                                                    checked = autoCheckUpdates,
-                                                    onCheckedChange = onAutoCheckUpdatesChanged,
-                                                )
-                                                RowDivider()
-                                                ToggleRow(
-                                                    label = stringResource(R.string.settings_include_rc_updates),
-                                                    subtitle = stringResource(R.string.settings_include_rc_updates_desc),
-                                                    checked = includeRcUpdates,
-                                                    onCheckedChange = onIncludeRcUpdatesChanged,
-                                                )
+                                                                else -> {
+                                                                    null
+                                                                }
+                                                            },
+                                                        onClick = onOpenDriverDownload,
+                                                    )
+                                                    RowDivider()
+                                                    ToggleRow(
+                                                        label = stringResource(R.string.settings_auto_check_updates),
+                                                        subtitle = stringResource(R.string.settings_auto_check_updates_desc),
+                                                        checked = autoCheckUpdates,
+                                                        onCheckedChange = onAutoCheckUpdatesChanged,
+                                                    )
+                                                    RowDivider()
+                                                    ToggleRow(
+                                                        label = stringResource(R.string.settings_include_rc_updates),
+                                                        subtitle = stringResource(R.string.settings_include_rc_updates_desc),
+                                                        checked = includeRcUpdates,
+                                                        onCheckedChange = onIncludeRcUpdatesChanged,
+                                                    )
+                                                }
                                             }
 
                                             val openExternalLink: (String, String) -> Unit = { url, label ->
@@ -475,35 +486,44 @@ fun AboutScreen(
                                                 modifier = constrainedCardModifier.fillMaxWidth(),
                                             )
 
-                                            DialogCard(modifier = constrainedCardModifier.padding(bottom = UiDimens.Large)) {
-                                                NavRow(
-                                                    label = sourceLabel,
-                                                    subtitle = GITHUB_REPO_DISPLAY,
-                                                    onClick = { openExternalLink(GITHUB_SOURCE_URL, sourceLabel) },
-                                                )
-                                                RowDivider()
-                                                NavRow(
-                                                    label = releasesLabel,
-                                                    subtitle = stringResource(R.string.update_view_on_github),
-                                                    onClick = { openExternalLink(GITHUB_RELEASES_URL, releasesLabel) },
-                                                )
-                                                RowDivider()
-                                                NavRow(
-                                                    label = telegramChannelLabel,
-                                                    subtitle =
-                                                        stringResource(
-                                                            R.string.about_telegram_channel_desc,
-                                                            TELEGRAM_CHANNEL_DISPLAY,
-                                                        ),
-                                                    onClick = {
-                                                        openExternalLink(TELEGRAM_CHANNEL_URL, telegramChannelLabel)
-                                                    },
-                                                )
-                                                RowDivider()
-                                                InfoRow(
-                                                    label = stringResource(R.string.about_license),
-                                                    value = stringResource(R.string.about_license_value),
-                                                )
+                                            GlassCard(
+                                                colors = aboutCardColors(heroBackdrop),
+                                                insideMargin = PaddingValues(UiDimens.None),
+                                                modifier =
+                                                    constrainedCardModifier
+                                                        .fillMaxWidth()
+                                                        .padding(bottom = UiDimens.Large),
+                                            ) {
+                                                Column {
+                                                    NavRow(
+                                                        label = sourceLabel,
+                                                        subtitle = GITHUB_REPO_DISPLAY,
+                                                        onClick = { openExternalLink(GITHUB_SOURCE_URL, sourceLabel) },
+                                                    )
+                                                    RowDivider()
+                                                    NavRow(
+                                                        label = releasesLabel,
+                                                        subtitle = stringResource(R.string.update_view_on_github),
+                                                        onClick = { openExternalLink(GITHUB_RELEASES_URL, releasesLabel) },
+                                                    )
+                                                    RowDivider()
+                                                    NavRow(
+                                                        label = telegramChannelLabel,
+                                                        subtitle =
+                                                            stringResource(
+                                                                R.string.about_telegram_channel_desc,
+                                                                TELEGRAM_CHANNEL_DISPLAY,
+                                                            ),
+                                                        onClick = {
+                                                            openExternalLink(TELEGRAM_CHANNEL_URL, telegramChannelLabel)
+                                                        },
+                                                    )
+                                                    RowDivider()
+                                                    InfoRow(
+                                                        label = stringResource(R.string.about_license),
+                                                        value = stringResource(R.string.about_license_value),
+                                                    )
+                                                }
                                             }
 
                                             DialogSectionLabel(
@@ -513,6 +533,7 @@ fun AboutScreen(
 
                                             CreditsSectionCard(
                                                 links = UPSTREAM_CREDITS,
+                                                heroBackdrop = heroBackdrop,
                                                 onOpenLink = openExternalLink,
                                                 modifier = constrainedCardModifier.padding(bottom = UiDimens.Large),
                                             )
@@ -524,6 +545,7 @@ fun AboutScreen(
 
                                             CreditsSectionCard(
                                                 links = TRANSLATOR_CREDITS,
+                                                heroBackdrop = heroBackdrop,
                                                 onOpenLink = openExternalLink,
                                                 modifier = constrainedCardModifier,
                                             )

@@ -28,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +44,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
-import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
@@ -50,14 +51,17 @@ import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
-import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -71,6 +75,14 @@ private val HeroTitleFontSize = 35.sp
 private val SpecGridThreshold = 320.dp
 private val StatusDotSize = 8.dp
 private const val HERO_FOREGROUND_SCALE = 1.35f
+
+@Composable
+internal fun aboutCardColors(heroBackdrop: Backdrop?): CardColors =
+    if (heroBackdrop != null) {
+        GlassCardDefaults.colors()
+    } else {
+        CardDefaults.defaultColors()
+    }
 
 @Composable
 internal fun AboutHeroHeader(
@@ -104,19 +116,14 @@ internal fun AboutHeroHeader(
                         val scale = 1f - (iconFade * 0.06f)
                         scaleX = scale
                         scaleY = scale
-                    }.squircleClip(iconCorner),
+                    }.squircleSurface(color = Color.White, cornerRadius = iconCorner),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_background),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
             Image(
                 painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(colorResource(R.color.about_hero_icon_foreground)),
                 modifier =
                     Modifier
                         .fillMaxSize()
@@ -189,13 +196,15 @@ internal fun AboutHeroHeader(
 internal fun AboutVersionBannerCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    heroBackdrop: Backdrop? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Card(
+    GlassCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Sink,
         showIndication = true,
         insideMargin = PaddingValues(UiDimens.Standard),
+        colors = aboutCardColors(heroBackdrop),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -246,6 +255,7 @@ internal fun AudioSpecGrid(
     onDriverVersionClick: () -> Unit,
     onDriverStatusClick: () -> Unit,
     modifier: Modifier = Modifier,
+    heroBackdrop: Backdrop? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val semanticColors = ViperThemeTokens.semanticColors
@@ -289,23 +299,27 @@ internal fun AudioSpecGrid(
                 SpecTile(
                     label = stringResource(R.string.settings_driver_version),
                     value = driverVersionValue,
+                    heroBackdrop = heroBackdrop,
                     onQuietTap = onDriverVersionClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SpecTile(
                     label = stringResource(R.string.settings_driver_arch),
                     value = driverArchValue,
+                    heroBackdrop = heroBackdrop,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SpecTile(
                     label = stringResource(R.string.about_spec_backend),
                     value = backendValue,
+                    heroBackdrop = heroBackdrop,
                     indicatorColor = backendIndicator,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SpecTile(
                     label = stringResource(R.string.menu_driver_status),
                     value = statusValue,
+                    heroBackdrop = heroBackdrop,
                     secondary = statusDetail,
                     indicatorColor = statusIndicator,
                     onClick = onDriverStatusClick,
@@ -321,12 +335,14 @@ internal fun AudioSpecGrid(
                     SpecTile(
                         label = stringResource(R.string.settings_driver_version),
                         value = driverVersionValue,
+                        heroBackdrop = heroBackdrop,
                         onQuietTap = onDriverVersionClick,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     SpecTile(
                         label = stringResource(R.string.settings_driver_arch),
                         value = driverArchValue,
+                        heroBackdrop = heroBackdrop,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
@@ -337,12 +353,14 @@ internal fun AudioSpecGrid(
                     SpecTile(
                         label = stringResource(R.string.about_spec_backend),
                         value = backendValue,
+                        heroBackdrop = heroBackdrop,
                         indicatorColor = backendIndicator,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     SpecTile(
                         label = stringResource(R.string.menu_driver_status),
                         value = statusValue,
+                        heroBackdrop = heroBackdrop,
                         secondary = statusDetail,
                         indicatorColor = statusIndicator,
                         onClick = onDriverStatusClick,
@@ -359,6 +377,7 @@ private fun SpecTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    heroBackdrop: Backdrop? = null,
     secondary: String? = null,
     indicatorColor: Color? = null,
     onClick: (() -> Unit)? = null,
@@ -437,18 +456,20 @@ private fun SpecTile(
     }
 
     if (onClick != null) {
-        Card(
+        GlassCard(
             onClick = onClick,
             pressFeedbackType = PressFeedbackType.Sink,
             showIndication = true,
             insideMargin = PaddingValues(UiDimens.Standard),
+            colors = aboutCardColors(heroBackdrop),
             modifier = modifier,
         ) {
             content()
         }
     } else {
-        Card(
+        GlassCard(
             insideMargin = PaddingValues(UiDimens.Standard),
+            colors = aboutCardColors(heroBackdrop),
             modifier = modifier,
         ) {
             content()
@@ -468,24 +489,31 @@ internal fun CreditsSectionCard(
     links: List<CreditLink>,
     onOpenLink: (url: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
+    heroBackdrop: Backdrop? = null,
 ) {
-    DialogCard(modifier = modifier) {
-        links.forEachIndexed { index, entry ->
-            if (index > 0) {
-                RowDivider()
-            }
-            val url = entry.url
-            if (url != null) {
-                NavRow(
-                    label = entry.title,
-                    subtitle = stringResource(entry.subtitleRes),
-                    onClick = { onOpenLink(url, entry.title) },
-                )
-            } else {
-                BasicComponent(
-                    title = entry.title,
-                    summary = stringResource(entry.subtitleRes),
-                )
+    GlassCard(
+        colors = aboutCardColors(heroBackdrop),
+        insideMargin = PaddingValues(UiDimens.None),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column {
+            links.forEachIndexed { index, entry ->
+                if (index > 0) {
+                    RowDivider()
+                }
+                val url = entry.url
+                if (url != null) {
+                    NavRow(
+                        label = entry.title,
+                        subtitle = stringResource(entry.subtitleRes),
+                        onClick = { onOpenLink(url, entry.title) },
+                    )
+                } else {
+                    BasicComponent(
+                        title = entry.title,
+                        summary = stringResource(entry.subtitleRes),
+                    )
+                }
             }
         }
     }
