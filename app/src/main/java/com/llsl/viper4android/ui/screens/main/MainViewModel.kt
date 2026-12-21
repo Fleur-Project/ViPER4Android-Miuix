@@ -83,7 +83,15 @@ import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ActiveSessionsSnapshot
 import com.llsl.viper4android.service.ViperService
 import com.llsl.viper4android.ui.screens.assets.LocalAudioAsset
+import com.llsl.viper4android.ui.screens.assets.MissingAssetOwner
+import com.llsl.viper4android.ui.screens.assets.MissingAudioFile
+import com.llsl.viper4android.ui.screens.assets.activeKernelToReload
+import com.llsl.viper4android.ui.screens.assets.findMissingAudioFiles
+import com.llsl.viper4android.ui.screens.assets.normalizeMissingAssetKey
+import com.llsl.viper4android.ui.screens.assets.planMissingAssetRepair
+import com.llsl.viper4android.ui.screens.assets.replacementAssetReference
 import com.llsl.viper4android.ui.screens.home.QuickControlsCatalog
+import com.llsl.viper4android.ui.screens.preset.PresetAssetKind
 import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
 import com.llsl.viper4android.ui.screens.preset.PresetImportCandidate
 import com.llsl.viper4android.ui.screens.preset.PresetImportFailure
@@ -1828,18 +1836,197 @@ class MainViewModel
             }
             viewModelScope.launch(Dispatchers.IO) {
                 val dir = getFilesDir(if (isKernel) "Kernel" else "DDC")
-                var deleted = 0
+                val deletedNames = mutableListOf<String>()
                 for (name in fileNames) {
                     if (name.contains('/') || name.contains('\\') || name.contains("..")) continue
                     val target = File(dir, name)
                     if (target.exists() && target.isFile && target.delete()) {
-                        deleted++
+                        deletedNames += name
                     }
                 }
-                if (deleted > 0) {
+                if (deletedNames.isNotEmpty()) {
+                    if (isKernel) {
+                        deletedNames.forEach { viperService?.invalidateKernelCache(it) }
+                    }
                     refreshFileLists()
                 }
-                launch(Dispatchers.Main) { onDone(deleted) }
+                launch(Dispatchers.Main) { onDone(deletedNames.size) }
+            }
+        }
+
+        fun loadMissingAudioFiles(onLoaded: (List<MissingAudioFile>) -> Unit) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val missing =
+                    findMissingAudioFiles(
+                        presets = repository.getAllPresets().first(),
+                        deviceProfiles = repository.getAllDeviceSettings().first(),
+                        installedDdcFiles = localDdcFileNames(),
+                        installedKernelFiles = localFileNames("Kernel"),
+                    )
+                launch(Dispatchers.Main) { onLoaded(missing) }
+            }
+        }
+
+        fun relinkMissingAsset(
+            kind: PresetAssetKind,
+            missingKey: String,
+            selectedOwners: Set<MissingAssetOwner>,
+            replacementFileName: String?,
+            sourceUri: Uri?,
+            onDone: (Int) -> Unit,
+        ) {
+            if (selectedOwners.isEmpty() || (replacementFileName.isNullOrBlank() && sourceUri == null)) {
+                onDone(0)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val destDir = getFilesDir(if (kind == PresetAssetKind.DDC) "DDC" else "Kernel")
+                val imported =
+                    if (sourceUri != null) {
+                        val allowedExtensions =
+                            if (kind == PresetAssetKind.DDC) setOf("vdc") else setOf("wav", "irs")
+                        if (filterByExtension(listOf(sourceUri), allowedExtensions).isEmpty()) {
+                            launch(Dispatchers.Main) { onDone(0) }
+                            return@launch
+                        }
+                        val fallbackName = if (kind == PresetAssetKind.DDC) "relink.vdc" else "relink.irs"
+                        copyUriToFile(sourceUri, destDir, fallbackName)
+                            ?: run {
+                                launch(Dispatchers.Main) { onDone(0) }
+                                return@launch
+                            }
+                    } else {
+                        val fileName = replacementFileName?.trim().orEmpty()
+                        val candidate = File(destDir, fileName)
+                        if (fileName.isEmpty() || !candidate.isFile) {
+                            launch(Dispatchers.Main) { onDone(0) }
+                            return@launch
+                        }
+                        null
+                    }
+                val replacementName = imported?.name ?: replacementFileName!!.trim()
+                if (kind == PresetAssetKind.KERNEL && imported != null) {
+                    viperService?.invalidateKernelCache(imported.name)
+                }
+                val plan =
+                    planMissingAssetRepair(
+                        presets = repository.getAllPresets().first(),
+                        deviceProfiles = repository.getAllDeviceSettings().first(),
+                        kind = kind,
+                        missingKey = missingKey,
+                        selectedOwners = selectedOwners,
+                        replacementFileName = replacementName,
+                    )
+                val replacementReference = replacementAssetReference(kind, replacementName)
+                plan.updatedPresets.forEach { preset ->
+                    repository.updatePreset(preset)
+                    writePresetMirrorFile(preset)
+                }
+                var activeDeviceProfileUpdated = false
+                plan.updatedDeviceProfiles.forEach { profile ->
+                    repository.saveDeviceSettings(profile)
+                    if (profile.deviceId == uiState.value.activeDeviceId) {
+                        activeDeviceProfileUpdated = true
+                    }
+                }
+                val activeUpdated =
+                    activeDeviceProfileUpdated &&
+                        updateActiveDeviceAssetReference(kind, missingKey, replacementReference)
+                if (imported != null) {
+                    refreshFileLists()
+                }
+                if (activeUpdated) {
+                    saveEffectPrefs(repository, uiState.value)
+                    when (kind) {
+                        PresetAssetKind.DDC -> applyDdcDevice(replacementReference)
+                        PresetAssetKind.KERNEL -> applyConvolverKernel(replacementReference)
+                    }
+                } else if (imported != null) {
+                    when (kind) {
+                        PresetAssetKind.DDC -> onDdcFilesReplaced(listOf(imported.name))
+                        PresetAssetKind.KERNEL -> onKernelFilesReplaced(listOf(imported.name))
+                    }
+                }
+                launch(Dispatchers.Main) { onDone(plan.changedCount) }
+            }
+        }
+
+        private fun localFileNames(dirName: String): List<String> =
+            getFilesDir(dirName)
+                .listFiles { file -> file.isFile }
+                ?.map { it.name }
+                .orEmpty()
+
+        private fun localDdcFileNames(): List<String> =
+            getFilesDir("DDC")
+                .listFiles { file -> file.isFile && file.extension.equals("vdc", ignoreCase = true) }
+                ?.map { it.name }
+                .orEmpty()
+
+        private fun updateActiveDeviceAssetReference(
+            kind: PresetAssetKind,
+            missingKey: String,
+            replacementReference: String,
+        ): Boolean =
+            when (kind) {
+                PresetAssetKind.DDC -> {
+                    val current =
+                        uiState.value.ddc.device
+                            .trim()
+                    if (normalizeMissingAssetKey(kind, current) != missingKey) {
+                        false
+                    } else {
+                        uiState.update { it.copy(ddc = it.ddc.copy(device = replacementReference)) }
+                        true
+                    }
+                }
+
+                PresetAssetKind.KERNEL -> {
+                    val current =
+                        uiState.value.convolver.kernelFile
+                            .trim()
+                    if (normalizeMissingAssetKey(kind, current) != missingKey) {
+                        false
+                    } else {
+                        uiState.update { it.copy(convolver = it.convolver.copy(kernelFile = replacementReference)) }
+                        true
+                    }
+                }
+            }
+
+        private fun onKernelFilesReplaced(fileNames: Collection<String>) {
+            if (fileNames.isEmpty()) return
+            val names = fileNames.toSet()
+            names.forEach { viperService?.invalidateKernelCache(it) }
+            val active = activeKernelToReload(uiState.value.convolver.kernelFile, names) ?: return
+            if (uiState.value.convolver.enable) {
+                applyConvolverKernel(active)
+            }
+        }
+
+        private fun onDdcFilesReplaced(fileNames: Collection<String>) {
+            if (fileNames.isEmpty()) return
+            val active =
+                uiState.value.ddc.device
+                    .trim()
+            if (active.isEmpty()) return
+            val activeKey = normalizeMissingAssetKey(PresetAssetKind.DDC, active)
+            if (fileNames.none { normalizeMissingAssetKey(PresetAssetKind.DDC, it) == activeKey }) return
+            if (uiState.value.ddc.enable) {
+                applyDdcDevice(active)
+            }
+        }
+
+        private fun writePresetMirrorFile(preset: Preset) {
+            try {
+                val file = File(getFilesDir("Preset"), "${preset.name}.json")
+                val json = formatPresetExportJson(preset)
+                FileOutputStream(file).use { fos ->
+                    fos.write(json.toByteArray(Charsets.UTF_8))
+                    fos.fd.sync()
+                }
+            } catch (e: Exception) {
+                FileLogger.e("ViewModel", "writePresetMirrorFile failed for ${preset.name}", e)
             }
         }
 
@@ -2287,10 +2474,11 @@ class MainViewModel
                 val total = uris.size
                 val showProgress = total > 50
                 val destDir = getFilesDir("Kernel")
-                var count = 0
+                val importedNames = mutableListOf<String>()
                 for ((index, uri) in uris.withIndex()) {
                     try {
-                        if (copyUriToFile(uri, destDir, "kernel_$count.wav") != null) count++
+                        val imported = copyUriToFile(uri, destDir, "kernel_${importedNames.size}.wav")
+                        if (imported != null) importedNames += imported.name
                     } catch (e: Exception) {
                         FileLogger.e("ViewModel", "Failed to import kernel from $uri", e)
                     }
@@ -2299,10 +2487,17 @@ class MainViewModel
                     }
                 }
                 if (showProgress) {
-                    completeBulkProgress(NOTIFY_ID_KERNEL_IMPORT, notificationTitle, "$successStr: $count / $total")
+                    completeBulkProgress(
+                        NOTIFY_ID_KERNEL_IMPORT,
+                        notificationTitle,
+                        "$successStr: ${importedNames.size} / $total",
+                    )
                 }
-                if (count > 0) refreshFileLists()
-                launch(Dispatchers.Main) { onResult(count > 0) }
+                if (importedNames.isNotEmpty()) {
+                    onKernelFilesReplaced(importedNames)
+                    refreshFileLists()
+                }
+                launch(Dispatchers.Main) { onResult(importedNames.isNotEmpty()) }
             }
         }
 
@@ -2321,10 +2516,11 @@ class MainViewModel
                 val total = uris.size
                 val showProgress = total > 50
                 val destDir = getFilesDir("DDC")
-                var count = 0
+                val importedNames = mutableListOf<String>()
                 for ((index, uri) in uris.withIndex()) {
                     try {
-                        if (copyUriToFile(uri, destDir, "imported_$count.vdc") != null) count++
+                        val imported = copyUriToFile(uri, destDir, "imported_${importedNames.size}.vdc")
+                        if (imported != null) importedNames += imported.name
                     } catch (e: Exception) {
                         FileLogger.e("ViewModel", "Failed to import VDC from $uri", e)
                     }
@@ -2333,10 +2529,17 @@ class MainViewModel
                     }
                 }
                 if (showProgress) {
-                    completeBulkProgress(NOTIFY_ID_VDC_IMPORT, notificationTitle, "$successStr: $count / $total")
+                    completeBulkProgress(
+                        NOTIFY_ID_VDC_IMPORT,
+                        notificationTitle,
+                        "$successStr: ${importedNames.size} / $total",
+                    )
                 }
-                if (count > 0) refreshFileLists()
-                launch(Dispatchers.Main) { onResult(count > 0) }
+                if (importedNames.isNotEmpty()) {
+                    onDdcFilesReplaced(importedNames)
+                    refreshFileLists()
+                }
+                launch(Dispatchers.Main) { onResult(importedNames.isNotEmpty()) }
             }
         }
 
@@ -2379,6 +2582,7 @@ class MainViewModel
                 val file = File(getFilesDir("Kernel"), fileName)
                 if (!file.exists()) return false
                 file.delete()
+                viperService?.invalidateKernelCache(fileName)
                 if (uiState.value.convolver.kernelFile == fileName) {
                     applyPref(Effects.convolver.kernelFile, "")
                     if (uiState.value.convolver.enable) {
@@ -2885,12 +3089,17 @@ class MainViewModel
                                 }
                             }
                             val kernelDir = getFilesDir("Kernel")
+                            val restoredKernelNames = mutableListOf<String>()
                             p.kernelFiles.forEach { (name, bytes) ->
                                 val target = File(kernelDir, name)
                                 if (mode == BackupRestoreMode.Replace || !target.exists()) {
                                     target.writeBytes(bytes)
+                                    restoredKernelNames += name
                                     assetsCount++
                                 }
+                            }
+                            if (restoredKernelNames.isNotEmpty()) {
+                                onKernelFilesReplaced(restoredKernelNames)
                             }
                             if (assetsCount > 0) {
                                 refreshFileLists()
