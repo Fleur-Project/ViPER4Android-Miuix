@@ -58,6 +58,7 @@ import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.showViperSnackbar
+import com.llsl.viper4android.ui.screens.preset.PresetAssetKind
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -89,9 +90,18 @@ data class LocalAudioAsset(
 @Composable
 fun AudioAssetsScreen(
     onLoadAssets: ((kernels: List<LocalAudioAsset>, vdcs: List<LocalAudioAsset>) -> Unit) -> Unit,
+    onLoadMissingFiles: ((List<MissingAudioFile>) -> Unit) -> Unit,
     onDeleteAssets: (isKernel: Boolean, fileNames: Set<String>, onDone: (Int) -> Unit) -> Unit,
     onImportKernels: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
     onImportVdcs: (List<Uri>, String, String, (Boolean) -> Unit) -> Unit,
+    onRelinkMissingAsset: (
+        kind: PresetAssetKind,
+        missingKey: String,
+        selectedOwners: Set<MissingAssetOwner>,
+        replacementFileName: String?,
+        sourceUri: Uri?,
+        onDone: (Int) -> Unit,
+    ) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -101,20 +111,37 @@ fun AudioAssetsScreen(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
+    var missingLoading by remember { mutableStateOf(true) }
     var kernels by remember { mutableStateOf<List<LocalAudioAsset>>(emptyList()) }
     var vdcs by remember { mutableStateOf<List<LocalAudioAsset>>(emptyList()) }
+    var missingFiles by remember { mutableStateOf<List<MissingAudioFile>>(emptyList()) }
     var selectedNames by remember { mutableStateOf<Set<String>>(emptySet()) }
     var searchExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var mountDeleteConfirm by remember { mutableStateOf(false) }
+    var lastRelinkTarget by remember { mutableStateOf<MissingAudioFile?>(null) }
+    var showRelinkSheet by remember { mutableStateOf(false) }
+    var mountRelinkSheet by remember { mutableStateOf(false) }
 
     fun reload() {
         loading = true
+        missingLoading = true
         onLoadAssets { loadedKernels, loadedVdcs ->
             kernels = loadedKernels
             vdcs = loadedVdcs
             loading = false
         }
+        onLoadMissingFiles { loaded ->
+            missingFiles = loaded
+            missingLoading = false
+        }
+    }
+
+    fun openRelink(file: MissingAudioFile) {
+        searchExpanded = false
+        lastRelinkTarget = file
+        mountRelinkSheet = true
+        showRelinkSheet = true
     }
 
     LaunchedEffect(Unit) { reload() }
@@ -125,6 +152,8 @@ fun AudioAssetsScreen(
     val importSuccessStr = stringResource(R.string.import_success)
     val importFailedStr = stringResource(R.string.import_failed)
     val deletedFmt = stringResource(R.string.assets_deleted_count)
+    val relinkSuccessFmt = stringResource(R.string.assets_relink_success)
+    val relinkFailedStr = stringResource(R.string.assets_relink_failed)
 
     val importKernelLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -149,9 +178,16 @@ fun AudioAssetsScreen(
         listOf(
             stringResource(R.string.assets_tab_kernels),
             stringResource(R.string.assets_tab_ddc),
+            stringResource(R.string.assets_tab_missing),
         )
     val isKernelTab = selectedTab == 0
-    val activeItems = if (isKernelTab) kernels else vdcs
+    val isMissingTab = selectedTab == 2
+    val activeItems =
+        when {
+            isKernelTab -> kernels
+            isMissingTab -> emptyList()
+            else -> vdcs
+        }
     val selectedAssets = remember(activeItems, selectedNames) { activeItems.filter { it.fileName in selectedNames } }
     val selectedRefTotal = remember(selectedAssets) { selectedAssets.sumOf { it.referenceCount } }
 
@@ -166,17 +202,19 @@ fun AudioAssetsScreen(
                     contentDescription = stringResource(R.string.assets_search),
                     onClick = { searchExpanded = true },
                 )
-                ViperTopBarIconButton(
-                    symbol = MiuixIcons.Symbol.Import,
-                    contentDescription = if (isKernelTab) importKernelLabel else importVdcLabel,
-                    onClick = {
-                        if (isKernelTab) {
-                            importKernelLauncher.launch(arrayOf("audio/*", "application/octet-stream", "*/*"))
-                        } else {
-                            importVdcLauncher.launch(arrayOf("*/*"))
-                        }
-                    },
-                )
+                if (!isMissingTab) {
+                    ViperTopBarIconButton(
+                        symbol = MiuixIcons.Symbol.Import,
+                        contentDescription = if (isKernelTab) importKernelLabel else importVdcLabel,
+                        onClick = {
+                            if (isKernelTab) {
+                                importKernelLauncher.launch(arrayOf("audio/*", "application/octet-stream", "*/*"))
+                            } else {
+                                importVdcLauncher.launch(arrayOf("*/*"))
+                            }
+                        },
+                    )
+                }
             }
         },
         topBarBottomContent = { contentBackdrop ->
@@ -196,7 +234,7 @@ fun AudioAssetsScreen(
         },
         bottomBar = {
             AnimatedVisibility(
-                visible = !searchExpanded && selectedNames.isNotEmpty(),
+                visible = !searchExpanded && !isMissingTab && selectedNames.isNotEmpty(),
                 enter = fadeIn() + slideInVertically { it },
                 exit = fadeOut() + slideOutVertically { it },
             ) {
@@ -259,42 +297,83 @@ fun AudioAssetsScreen(
                 label = stringResource(R.string.assets_search),
                 onDismissRequest = { searchExpanded = false },
             ) { contentPadding, listModifier, searchListState, query ->
-                val filtered =
-                    remember(activeItems, query) {
-                        if (query.isEmpty()) {
-                            activeItems
+                if (isMissingTab) {
+                    val filteredMissing =
+                        remember(missingFiles, query) {
+                            if (query.isEmpty()) {
+                                missingFiles
+                            } else {
+                                missingFiles.filter { file ->
+                                    file.displayName.contains(query, ignoreCase = true) ||
+                                        file.owners.any { it.name.contains(query, ignoreCase = true) }
+                                }
+                            }
+                        }
+                    LazyColumn(
+                        state = searchListState,
+                        contentPadding = contentPadding,
+                        overscrollEffect = null,
+                        modifier = listModifier,
+                    ) {
+                        if (filteredMissing.isEmpty()) {
+                            centeredEmptyItem(R.string.assets_search_empty)
                         } else {
-                            activeItems.filter { it.fileName.contains(query, ignoreCase = true) }
+                            itemsIndexed(
+                                items = filteredMissing,
+                                key = { _, item -> "missing_${item.kind.ordinal}_${item.key}" },
+                                contentType = { _, _ -> "missing_row" },
+                            ) { index, file ->
+                                GroupedCardRow(
+                                    isFirst = index == 0,
+                                    isLast = index == filteredMissing.lastIndex,
+                                ) {
+                                    MissingFileRow(
+                                        file = file,
+                                        onRelink = { openRelink(file) },
+                                    )
+                                    if (index != filteredMissing.lastIndex) RowDivider()
+                                }
+                            }
                         }
                     }
-                LazyColumn(
-                    state = searchListState,
-                    contentPadding = contentPadding,
-                    overscrollEffect = null,
-                    modifier = listModifier,
-                ) {
-                    if (filtered.isEmpty()) {
-                        centeredEmptyItem(R.string.assets_search_empty)
-                    } else {
-                        itemsIndexed(
-                            items = filtered,
-                            key = { _, item -> item.fileName },
-                            contentType = { _, _ -> "asset_row" },
-                        ) { index, asset ->
-                            val isSelected = asset.fileName in selectedNames
-                            GroupedCardRow(
-                                isFirst = index == 0,
-                                isLast = index == filtered.lastIndex,
-                            ) {
-                                AssetRowContent(
-                                    asset = asset,
-                                    isSelected = isSelected,
-                                    onToggleSelect = {
-                                        selectedNames =
-                                            if (isSelected) selectedNames - asset.fileName else selectedNames + asset.fileName
-                                    },
-                                )
-                                if (index != filtered.lastIndex) RowDivider()
+                } else {
+                    val filtered =
+                        remember(activeItems, query) {
+                            if (query.isEmpty()) {
+                                activeItems
+                            } else {
+                                activeItems.filter { it.fileName.contains(query, ignoreCase = true) }
+                            }
+                        }
+                    LazyColumn(
+                        state = searchListState,
+                        contentPadding = contentPadding,
+                        overscrollEffect = null,
+                        modifier = listModifier,
+                    ) {
+                        if (filtered.isEmpty()) {
+                            centeredEmptyItem(R.string.assets_search_empty)
+                        } else {
+                            itemsIndexed(
+                                items = filtered,
+                                key = { _, item -> item.fileName },
+                                contentType = { _, _ -> "asset_row" },
+                            ) { index, asset ->
+                                val isSelected = asset.fileName in selectedNames
+                                GroupedCardRow(
+                                    isFirst = index == 0,
+                                    isLast = index == filtered.lastIndex,
+                                ) {
+                                    AssetRowContent(
+                                        asset = asset,
+                                        isSelected = isSelected,
+                                        onToggleSelect = {
+                                            selectedNames =
+                                                if (isSelected) selectedNames - asset.fileName else selectedNames + asset.fileName
+                                        },
+                                    )
+                                    if (index != filtered.lastIndex) RowDivider()
+                                }
                             }
                         }
                     }
@@ -330,6 +409,38 @@ fun AudioAssetsScreen(
                     },
                 )
             }
+            if (mountRelinkSheet) {
+                val candidates =
+                    remember(lastRelinkTarget, kernels, vdcs) {
+                        when (lastRelinkTarget?.kind) {
+                            PresetAssetKind.KERNEL -> kernels.map { it.fileName }
+                            PresetAssetKind.DDC -> vdcs.map { it.fileName }
+                            null -> emptyList()
+                        }
+                    }
+                MissingAssetRelinkSheet(
+                    show = showRelinkSheet,
+                    missingFile = lastRelinkTarget,
+                    installedFiles = candidates,
+                    onRelink = onRelinkMissingAsset,
+                    onResult = { changed ->
+                        if (changed > 0) {
+                            showRelinkSheet = false
+                            scope.showViperSnackbar(snackbarHostState, relinkSuccessFmt.format(changed))
+                            reload()
+                        } else {
+                            scope.showViperSnackbar(snackbarHostState, relinkFailedStr)
+                        }
+                    },
+                    onDismissRequest = { showRelinkSheet = false },
+                    onDismissFinished = {
+                        if (!showRelinkSheet) {
+                            mountRelinkSheet = false
+                            lastRelinkTarget = null
+                        }
+                    },
+                )
+            }
         },
     ) { paddingValues, scrollModifier ->
         val layoutDirection = LocalLayoutDirection.current
@@ -349,6 +460,37 @@ fun AudioAssetsScreen(
                 modifier = scrollModifier,
             ) {
                 when {
+                    isMissingTab -> {
+                        when {
+                            missingLoading -> {
+                                centeredLoadingItem(R.string.assets_loading)
+                            }
+
+                            missingFiles.isEmpty() -> {
+                                centeredEmptyItem(R.string.assets_missing_empty)
+                            }
+
+                            else -> {
+                                itemsIndexed(
+                                    items = missingFiles,
+                                    key = { _, item -> "missing_${item.kind.ordinal}_${item.key}" },
+                                    contentType = { _, _ -> "missing_row" },
+                                ) { index, file ->
+                                    GroupedCardRow(
+                                        isFirst = index == 0,
+                                        isLast = index == missingFiles.lastIndex,
+                                    ) {
+                                        MissingFileRow(
+                                            file = file,
+                                            onRelink = { openRelink(file) },
+                                        )
+                                        if (index != missingFiles.lastIndex) RowDivider()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     loading -> {
                         centeredLoadingItem(R.string.assets_loading)
                     }
@@ -392,6 +534,49 @@ fun AudioAssetsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun MissingFileRow(
+    file: MissingAudioFile,
+    onRelink: () -> Unit,
+) {
+    val kindLabel =
+        stringResource(
+            if (file.kind == PresetAssetKind.KERNEL) {
+                R.string.assets_tab_kernels
+            } else {
+                R.string.assets_tab_ddc
+            },
+        )
+    val summary =
+        buildString {
+            append(kindLabel)
+            append(" · ")
+            append(stringResource(R.string.assets_missing_referenced_by, file.owners.size))
+            file.owners.forEach { owner ->
+                append('\n')
+                val ownerKindLabel =
+                    stringResource(
+                        when (owner.kind) {
+                            MissingAssetOwnerKind.PRESET -> R.string.assets_missing_owner_preset
+                            MissingAssetOwnerKind.DEVICE_PROFILE -> R.string.assets_missing_owner_device
+                        },
+                    )
+                append(stringResource(R.string.assets_missing_owner_line, ownerKindLabel, owner.name))
+            }
+        }
+    BasicComponent(
+        title = file.displayName,
+        summary = summary,
+        endActions = {
+            TextButton(
+                text = stringResource(R.string.assets_relink_apply),
+                onClick = onRelink,
+            )
+        },
+        onClick = onRelink,
+    )
 }
 
 @Composable

@@ -703,7 +703,8 @@ class ViperService : LifecycleService() {
             sendFloats(ViperParams.PARAM_DDC_COEFFICIENTS, FloatArray(0))
             return
         }
-        val file = File(File(getExternalFilesDir(null), "DDC"), "$name.vdc")
+        val fileName = if (name.endsWith(".vdc", ignoreCase = true)) name else "$name.vdc"
+        val file = File(File(getExternalFilesDir(null), "DDC"), fileName)
         if (!file.exists()) {
             FileLogger.w("Service", "DDC file missing: $name")
             return

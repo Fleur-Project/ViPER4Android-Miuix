@@ -390,9 +390,11 @@ fun ViperNavigation(
         entry<ViperRoute.AudioAssets>(swipeDismiss = swipeDismissDirection) {
             AudioAssetsScreen(
                 onLoadAssets = viewModel::loadLocalAudioAssets,
+                onLoadMissingFiles = viewModel::loadMissingAudioFiles,
                 onDeleteAssets = viewModel::deleteLocalAudioAssets,
                 onImportKernels = viewModel::importKernels,
                 onImportVdcs = viewModel::importVdcs,
+                onRelinkMissingAsset = viewModel::relinkMissingAsset,
                 onBack = ::popRoute,
             )
         }
