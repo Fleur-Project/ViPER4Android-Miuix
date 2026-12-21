@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,26 +27,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
+import com.llsl.viper4android.effect.blockedGroupKeysForAssets
+import com.llsl.viper4android.effect.defaultSelectedGroupKeys
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.EqCurveGraph
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
 import com.llsl.viper4android.ui.components.MiuixBackButton
-import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
-import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.components.ViperFilterChip
 import com.llsl.viper4android.ui.components.ViperFilterRow
+import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.centeredEmptyItem
 import com.llsl.viper4android.ui.screens.main.signalStages
-import com.llsl.viper4android.ui.theme.ViperThemeTokens
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -56,13 +59,28 @@ fun PresetCompareScreen(
     preset: Preset?,
     currentState: EffectState,
     onBack: () -> Unit,
+    installedVdcFiles: List<String> = emptyList(),
+    installedKernelFiles: List<String> = emptyList(),
+    onApplySelected: (target: EffectState, selectedKeys: Set<String>, blockedKeys: Set<String>) -> Unit = { _, _, _ -> },
 ) {
     val listState = rememberLazyListState()
     var changedOnly by rememberSaveable { mutableStateOf(true) }
 
     val targetInspection =
-        remember(preset?.id, preset?.updatedAt, preset?.settingsJson) {
-            preset?.let { inspectSettingsJson(it.settingsJson, emptyList(), emptyList()) }
+        remember(
+            preset?.id,
+            preset?.updatedAt,
+            preset?.settingsJson,
+            installedVdcFiles,
+            installedKernelFiles,
+        ) {
+            preset?.let {
+                inspectSettingsJson(
+                    settingsJson = it.settingsJson,
+                    installedVdcFiles = installedVdcFiles,
+                    installedKernelFiles = installedKernelFiles,
+                )
+            }
         }
     val diff =
         remember(currentState, targetInspection) {
@@ -72,6 +90,23 @@ fun PresetCompareScreen(
                 null
             }
         }
+    val blockedKeys =
+        remember(targetInspection) {
+            if (targetInspection != null && !targetInspection.parseFailed) {
+                blockedGroupKeysForAssets(targetInspection.requiredAssets)
+            } else {
+                emptySet()
+            }
+        }
+    val defaultSelection =
+        remember(diff, blockedKeys) {
+            if (diff != null) defaultSelectedGroupKeys(diff, blockedKeys) else emptySet()
+        }
+    var selectedKeys by remember(preset?.id, preset?.settingsJson) {
+        mutableStateOf(defaultSelection)
+    }
+    val effectiveSelectedKeys = remember(selectedKeys, blockedKeys) { selectedKeys - blockedKeys }
+    val hasValidTarget = preset != null && targetInspection != null && !targetInspection.parseFailed && diff != null
     val subtitleText =
         if (preset != null) {
             "${stringResource(R.string.preset_compare_current)} → ${preset.name}"
@@ -109,6 +144,17 @@ fun PresetCompareScreen(
                             .padding(top = UiDimens.Compact, bottom = UiDimens.Large),
                 )
             }
+        },
+        bottomBar = {
+            CompareBottomBar(
+                hasValidTarget = hasValidTarget,
+                selectedCount = effectiveSelectedKeys.size,
+                onCancel = onBack,
+                onApplySelected = {
+                    val target = targetInspection?.state ?: return@CompareBottomBar
+                    onApplySelected(target, effectiveSelectedKeys, blockedKeys)
+                },
+            )
         },
     ) { paddingValues, scrollModifier ->
         val layoutDirection = LocalLayoutDirection.current
@@ -210,13 +256,33 @@ fun PresetCompareScreen(
                             )
                         }
                     } else {
+                        item(key = "compare_selection_toolbar", contentType = "selection_toolbar") {
+                            SelectiveEffectToolbarRow(
+                                selectedCount = effectiveSelectedKeys.size,
+                                canSelectChanged = defaultSelection.isNotEmpty() && effectiveSelectedKeys != defaultSelection,
+                                canClear = effectiveSelectedKeys.isNotEmpty(),
+                                onSelectChanged = { selectedKeys = defaultSelection },
+                                onClear = { selectedKeys = emptySet() },
+                            )
+                        }
                         visibleGroups.forEach { (stage, entries) ->
                             item(key = "compare_stage_${stage.name}", contentType = "stage_card") {
-                                CompareStageCard(
+                                SelectiveEffectStageCard(
                                     titleRes = stage.labelRes,
                                     entries = entries,
                                     baseState = currentState,
                                     targetState = targetState,
+                                    selectedKeys = effectiveSelectedKeys,
+                                    blockedKeys = blockedKeys,
+                                    requiredAssets = targetInspection.requiredAssets,
+                                    onToggleGroup = { key, checked ->
+                                        selectedKeys =
+                                            if (checked) {
+                                                selectedKeys + key
+                                            } else {
+                                                selectedKeys - key
+                                            }
+                                    },
                                 )
                             }
                         }
@@ -324,85 +390,80 @@ private fun EqLegendItem(
 }
 
 @Composable
-private fun CompareStageCard(
-    titleRes: Int,
-    entries: List<EffectDiffEntry>,
-    baseState: EffectState,
-    targetState: EffectState,
+private fun CompareBottomBar(
+    hasValidTarget: Boolean,
+    selectedCount: Int,
+    onCancel: () -> Unit,
+    onApplySelected: () -> Unit,
 ) {
-    val semanticColors = ViperThemeTokens.semanticColors
-    val offLabel = stringResource(R.string.preset_compare_off)
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        DialogSectionLabel(label = stringResource(titleRes))
-        DialogCard {
-            entries.forEachIndexed { index, entry ->
-                val baseText =
-                    if (entry.baseEnabled) {
-                        formatPresetEffectSummary(entry.key, baseState)
-                    } else {
-                        offLabel
-                    }
-                val targetText =
-                    if (entry.targetEnabled) {
-                        formatPresetEffectSummary(entry.key, targetState)
-                    } else {
-                        offLabel
-                    }
-                val summary =
-                    if (entry.kind == DiffKind.Unchanged) {
-                        targetText
-                    } else {
-                        "$baseText → $targetText"
-                    }
-                val (badgeLabel, badgeContainer, badgeContent) =
-                    when (entry.kind) {
-                        DiffKind.Added -> {
-                            Triple(
-                                stringResource(R.string.preset_compare_added),
-                                semanticColors.statusActiveGreen.copy(alpha = 0.14f),
-                                semanticColors.statusActiveGreen,
-                            )
-                        }
-
-                        DiffKind.Removed -> {
-                            Triple(
-                                stringResource(R.string.preset_compare_removed),
-                                MiuixTheme.colorScheme.error.copy(alpha = 0.14f),
-                                MiuixTheme.colorScheme.error,
-                            )
-                        }
-
-                        DiffKind.Modified -> {
-                            Triple(
-                                stringResource(R.string.preset_compare_modified),
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                MiuixTheme.colorScheme.primary,
-                            )
-                        }
-
-                        DiffKind.Unchanged -> {
-                            Triple(
-                                stringResource(R.string.preset_compare_unchanged),
-                                MiuixTheme.colorScheme.surfaceContainerHighest,
-                                MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-
-                BasicComponent(
-                    title = stringResource(entry.titleRes),
-                    summary = summary,
-                    endActions = {
-                        ViperCompactTag(
-                            text = badgeLabel,
-                            containerColor = badgeContainer,
-                            contentColor = badgeContent,
-                        )
-                    },
-                )
-                if (index != entries.lastIndex) {
-                    RowDivider()
+    ViperGlassBottomBar {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
+        ) {
+            if (hasValidTarget) {
+                val applyEnabled = selectedCount > 0
+                val cancelColors = ButtonDefaults.buttonColors()
+                val applyColors = ButtonDefaults.buttonColorsPrimary()
+                Button(
+                    onClick = onCancel,
+                    colors = cancelColors,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(android.R.string.cancel),
+                        color = cancelColors.contentColor,
+                        style = MiuixTheme.textStyles.button,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(
+                    onClick = onApplySelected,
+                    enabled = applyEnabled,
+                    colors = applyColors,
+                    modifier =
+                        Modifier
+                            .weight(1.4f)
+                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                ) {
+                    Text(
+                        text =
+                            if (applyEnabled) {
+                                "${stringResource(R.string.preset_apply_selected)} ($selectedCount)"
+                            } else {
+                                stringResource(R.string.preset_apply_selected)
+                            },
+                        color = if (applyEnabled) applyColors.contentColor else applyColors.disabledContentColor,
+                        style = MiuixTheme.textStyles.button,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                val closeColors = ButtonDefaults.buttonColors()
+                Button(
+                    onClick = onCancel,
+                    colors = closeColors,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_close),
+                        color = closeColors.contentColor,
+                        style = MiuixTheme.textStyles.button,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

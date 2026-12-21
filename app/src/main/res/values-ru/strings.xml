@@ -840,4 +840,12 @@
     <string name="preset_import_batch_title">Batch import summary</string>
     <string name="preset_import_batch_saved">Saved %1$d of %2$d presets. Playback unchanged.</string>
     <string name="preset_import_batch_failed_section">Failed files</string>
+    <string name="preset_select_changed">Select changed</string>
+    <string name="preset_select_clear">Clear</string>
+    <string name="preset_selected_count">%1$d selected</string>
+    <string name="preset_apply_selected">Apply selected</string>
+    <string name="preset_apply_selected_done">Selected effects applied</string>
+    <string name="preset_output_explicit_hint">Changes output level, pan, or limiter. Select manually.</string>
+    <string name="preset_blocked_missing_kernel">Missing kernel file: %1$s</string>
+    <string name="preset_blocked_missing_ddc">Missing DDC file: %1$s</string>
 </resources>

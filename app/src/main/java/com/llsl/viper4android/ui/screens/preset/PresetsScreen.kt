@@ -474,6 +474,8 @@ fun PresetDetailScreen(
     vdcFiles: List<String> = emptyList(),
     kernelFiles: List<String> = emptyList(),
     isActive: Boolean = false,
+    pendingSnackbarRes: Int? = null,
+    onSnackbarConsumed: () -> Unit = {},
 ) {
     var cachedPreset by remember { mutableStateOf(preset) }
     LaunchedEffect(preset) {
@@ -629,6 +631,13 @@ fun PresetDetailScreen(
             val currentSnackbarHost = LocalViperSnackbarHostState.current
             LaunchedEffect(currentSnackbarHost) {
                 snackbarHostState = currentSnackbarHost
+            }
+            val pendingSnackbarMsg = pendingSnackbarRes?.let { stringResource(it) }
+            LaunchedEffect(currentSnackbarHost, pendingSnackbarRes) {
+                if (pendingSnackbarMsg != null) {
+                    scope.showViperSnackbar(currentSnackbarHost, pendingSnackbarMsg)
+                    onSnackbarConsumed()
+                }
             }
             GlassIconDropdownMenu(
                 show = showMoreMenu,

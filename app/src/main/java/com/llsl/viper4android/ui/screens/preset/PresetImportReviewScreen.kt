@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -28,20 +31,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.EffectState
+import com.llsl.viper4android.effect.blockedGroupKeysForAssets
+import com.llsl.viper4android.effect.defaultSelectedGroupKeys
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.MiuixBackButton
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
-import com.llsl.viper4android.ui.components.ViperCompactTag
 import com.llsl.viper4android.ui.components.ViperGlassBottomBar
 import com.llsl.viper4android.ui.components.ViperGlassScaffold
 import com.llsl.viper4android.ui.components.centeredLoadingItem
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.screens.main.signalStages
-import com.llsl.viper4android.ui.theme.ViperThemeTokens
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -56,16 +58,15 @@ private val ImportReviewMaxWidth = 600.dp
 private val ImportReviewWideMaxWidth = 840.dp
 
 /**
- * Full-route review screen for single-file preset imports.
- * Structured with live diff computation against [currentState] so ROADMAP items 02 (effect-group
- * selection) and 03 (in-memory A/B preview) can plug in without replacing the host route.
+ * Full-route review screen for single-file preset imports with selective effect-group apply.
+ * Structured so ROADMAP item 03 (in-memory A/B preview) can plug in without replacing the route.
  */
 @Composable
 fun PresetImportReviewScreen(
     reviewState: PresetImportReviewState,
     currentState: EffectState,
     onSaveOnly: (PresetImportCandidate) -> Unit,
-    onSaveAndApply: (PresetImportCandidate) -> Unit,
+    onSaveAndApply: (PresetImportCandidate, Set<String>, Set<String>) -> Unit,
     onCancel: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -74,6 +75,18 @@ fun PresetImportReviewScreen(
         remember(currentState, candidate) {
             candidate?.let { diffEffectStates(base = currentState, target = it.parsedState) }
         }
+    val blockedKeys =
+        remember(candidate) {
+            candidate?.let { blockedGroupKeysForAssets(it.inspection.requiredAssets) }.orEmpty()
+        }
+    val defaultSelection =
+        remember(liveDiff, blockedKeys) {
+            if (liveDiff != null) defaultSelectedGroupKeys(liveDiff, blockedKeys) else emptySet()
+        }
+    var selectedKeys by remember(candidate?.sourceFileName, candidate?.createdAt, candidate?.settingsJson) {
+        mutableStateOf(defaultSelection)
+    }
+    val effectiveSelectedKeys = remember(selectedKeys, blockedKeys) { selectedKeys - blockedKeys }
     val missingAssetsCount =
         remember(candidate) {
             candidate?.inspection?.requiredAssets?.count { !it.installed } ?: 0
@@ -91,10 +104,13 @@ fun PresetImportReviewScreen(
             bottomBar = {
                 ImportReviewBottomBar(
                     reviewState = reviewState,
+                    selectedCount = effectiveSelectedKeys.size,
                     maxWidth = contentMaxWidth,
                     onCancel = onCancel,
                     onSaveOnly = { candidate?.let(onSaveOnly) },
-                    onSaveAndApply = { candidate?.let(onSaveAndApply) },
+                    onSaveAndApply = {
+                        candidate?.let { onSaveAndApply(it, effectiveSelectedKeys, blockedKeys) }
+                    },
                 )
             },
         ) { paddingValues, scrollModifier ->
@@ -173,13 +189,36 @@ fun PresetImportReviewScreen(
                                 )
                             }
                         } else {
+                            item(key = "import_selection_toolbar", contentType = "selection_toolbar") {
+                                SelectiveEffectToolbarRow(
+                                    selectedCount = effectiveSelectedKeys.size,
+                                    canSelectChanged = defaultSelection.isNotEmpty() && effectiveSelectedKeys != defaultSelection,
+                                    canClear = effectiveSelectedKeys.isNotEmpty(),
+                                    onSelectChanged = { selectedKeys = defaultSelection },
+                                    onClear = { selectedKeys = emptySet() },
+                                    modifier = Modifier.widthIn(max = contentMaxWidth),
+                                )
+                            }
                             signalStages.forEach { stage ->
                                 val stageEntries = changedEntries.filter { it.category == stage }
                                 if (stageEntries.isNotEmpty()) {
                                     item(key = "import_diff_${stage.name}", contentType = "diff_group") {
-                                        ImportDiffGroupCard(
+                                        SelectiveEffectStageCard(
                                             titleRes = stage.labelRes,
                                             entries = stageEntries,
+                                            baseState = currentState,
+                                            targetState = candidate.parsedState,
+                                            selectedKeys = effectiveSelectedKeys,
+                                            blockedKeys = blockedKeys,
+                                            requiredAssets = candidate.inspection.requiredAssets,
+                                            onToggleGroup = { key, checked ->
+                                                selectedKeys =
+                                                    if (checked) {
+                                                        selectedKeys + key
+                                                    } else {
+                                                        selectedKeys - key
+                                                    }
+                                            },
                                             modifier =
                                                 Modifier
                                                     .widthIn(max = contentMaxWidth)
@@ -248,44 +287,9 @@ private fun ImportSummaryCard(
 }
 
 @Composable
-private fun ImportDiffGroupCard(
-    titleRes: Int,
-    entries: List<EffectDiffEntry>,
-    modifier: Modifier = Modifier,
-) {
-    val semanticColors = ViperThemeTokens.semanticColors
-    Column(modifier = modifier.fillMaxWidth()) {
-        DialogSectionLabel(label = stringResource(titleRes))
-        DialogCard {
-            entries.forEachIndexed { index, entry ->
-                val (badgeRes, badgeColor) =
-                    when (entry.kind) {
-                        DiffKind.Added -> R.string.preset_import_review_diff_added to semanticColors.statusActiveGreen
-                        DiffKind.Removed -> R.string.preset_import_review_diff_removed to MiuixTheme.colorScheme.error
-                        DiffKind.Modified -> R.string.preset_import_review_diff_modified to MiuixTheme.colorScheme.primary
-                        DiffKind.Unchanged -> R.string.preset_import_review_diff_modified to MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    }
-                BasicComponent(
-                    title = stringResource(entry.titleRes),
-                    endActions = {
-                        ViperCompactTag(
-                            text = stringResource(badgeRes),
-                            containerColor = badgeColor.copy(alpha = 0.14f),
-                            contentColor = badgeColor,
-                        )
-                    },
-                )
-                if (index != entries.lastIndex) {
-                    RowDivider()
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ImportReviewBottomBar(
     reviewState: PresetImportReviewState,
+    selectedCount: Int,
     maxWidth: androidx.compose.ui.unit.Dp,
     onCancel: () -> Unit,
     onSaveOnly: () -> Unit,
@@ -306,25 +310,26 @@ private fun ImportReviewBottomBar(
                         .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
             ) {
                 if (reviewState.candidate != null) {
-                    val enabled = !reviewState.saving
+                    val saveEnabled = !reviewState.saving
+                    val applyEnabled = !reviewState.saving && selectedCount > 0
                     ReviewActionButton(
                         text = stringResource(android.R.string.cancel),
                         colors = ButtonDefaults.buttonColors(),
-                        enabled = enabled,
+                        enabled = saveEnabled,
                         onClick = onCancel,
                         modifier = Modifier.weight(1f),
                     )
                     ReviewActionButton(
                         text = stringResource(R.string.preset_import_review_save),
                         colors = ButtonDefaults.buttonColors(),
-                        enabled = enabled,
+                        enabled = saveEnabled,
                         onClick = onSaveOnly,
                         modifier = Modifier.weight(1f),
                     )
                     ReviewActionButton(
                         text = stringResource(R.string.preset_import_review_save_apply),
                         colors = ButtonDefaults.buttonColorsPrimary(),
-                        enabled = enabled,
+                        enabled = applyEnabled,
                         onClick = onSaveAndApply,
                         modifier = Modifier.weight(1.2f),
                     )

@@ -104,6 +104,7 @@ fun ViperNavigation(
         return
     }
     val pendingImportSnackbarResState = remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val pendingCompareSnackbarResState = remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
 
     val backStack =
         rememberNavBackStack<ViperRoute>(
@@ -267,6 +268,8 @@ fun ViperNavigation(
                 vdcFiles = vdcFiles,
                 kernelFiles = kernelFiles,
                 isActive = preset != null && preset.name == lastLoadedName,
+                pendingSnackbarRes = pendingCompareSnackbarResState.value,
+                onSnackbarConsumed = { pendingCompareSnackbarResState.value = null },
             )
         }
 
@@ -276,6 +279,8 @@ fun ViperNavigation(
         ) { route ->
             val presets by viewModel.presetList.collectAsStateWithLifecycle()
             val currentState by viewModel.uiState.collectAsStateWithLifecycle()
+            val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
+            val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
             val preset =
                 remember(presets, route.presetId) {
                     presets?.find { it.id == route.presetId }
@@ -284,6 +289,21 @@ fun ViperNavigation(
                 preset = preset,
                 currentState = currentState,
                 onBack = ::popRoute,
+                installedVdcFiles = vdcFiles,
+                installedKernelFiles = kernelFiles,
+                onApplySelected = { target, selectedKeys, blockedKeys ->
+                    viewModel.applySelectivePreset(
+                        target = target,
+                        selectedKeys = selectedKeys,
+                        blockedKeys = blockedKeys,
+                    ) { ok ->
+                        if (ok) {
+                            pendingCompareSnackbarResState.value =
+                                com.llsl.viper4android.R.string.preset_apply_selected_done
+                            popRoute()
+                        }
+                    }
+                },
             )
         }
 
@@ -304,8 +324,13 @@ fun ViperNavigation(
                         popRoute()
                     }
                 },
-                onSaveAndApply = { candidate ->
-                    viewModel.saveReviewedImport(candidate, applyAfterSave = true) { ok ->
+                onSaveAndApply = { candidate, selectedKeys, blockedKeys ->
+                    viewModel.saveReviewedImport(
+                        candidate = candidate,
+                        applyAfterSave = true,
+                        selectedKeys = selectedKeys,
+                        blockedKeys = blockedKeys,
+                    ) { ok ->
                         pendingImportSnackbarResState.value =
                             if (ok) {
                                 com.llsl.viper4android.R.string.preset_import_review_saved_applied
