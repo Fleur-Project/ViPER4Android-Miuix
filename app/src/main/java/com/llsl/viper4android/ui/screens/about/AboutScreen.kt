@@ -121,7 +121,7 @@ private val TRANSLATOR_CREDITS =
 
 private val CompactHeroHeightThreshold = 480.dp
 private val AboutMaxContentWidth = 600.dp
-private val HeroSpacerExtraHeight = 96.dp
+private val HeroSpacerExtraHeight = 126.dp
 
 private fun computeHeroScrollProgress(listState: LazyListState): Float =
     when {
@@ -292,7 +292,7 @@ fun AboutScreen(
             scrollProgress = { computeHeroScrollProgress(listState) },
             isActive = isTopRoute,
             modifier = Modifier.fillMaxSize(),
-        ) { _ ->
+        ) { heroBackdrop ->
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isCompactHeight = maxHeight < CompactHeroHeightThreshold
                 val constrainedCardModifier = Modifier.widthIn(max = AboutMaxContentWidth)
@@ -310,6 +310,7 @@ fun AboutScreen(
                                     versionCode = versionInfo.versionCode,
                                     isCompactHeight = isCompactHeight,
                                     scrollProgress = { computeHeroScrollProgress(listState) },
+                                    heroBackdrop = heroBackdrop,
                                     modifier =
                                         constrainedCardModifier
                                             .fillMaxWidth()

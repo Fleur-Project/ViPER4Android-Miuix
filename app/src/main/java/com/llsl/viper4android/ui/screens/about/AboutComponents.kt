@@ -20,13 +20,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.NavRow
@@ -48,6 +52,9 @@ import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Next
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -56,10 +63,11 @@ import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
-private val HeroIconSize = 84.dp
+private val HeroIconSize = 88.dp
 private val HeroIconCompactSize = 64.dp
-private val HeroIconCorner = 22.dp
+private val HeroIconCorner = 24.dp
 private val HeroIconCompactCorner = 16.dp
+private val HeroTitleFontSize = 35.sp
 private val SpecGridThreshold = 320.dp
 private val StatusDotSize = 8.dp
 private const val HERO_FOREGROUND_SCALE = 1.35f
@@ -71,9 +79,16 @@ internal fun AboutHeroHeader(
     isCompactHeight: Boolean,
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
+    heroBackdrop: Backdrop? = null,
 ) {
     val iconSize = if (isCompactHeight) HeroIconCompactSize else HeroIconSize
     val iconCorner = if (isCompactHeight) HeroIconCompactCorner else HeroIconCorner
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val logoBlendEntries =
+        remember(isDark) {
+            if (isDark) Os3HeroPresets.logoBlendDark else Os3HeroPresets.logoBlendLight
+        }
+    val foregroundBlurColors = BlurDefaults.blurColors(blendColors = logoBlendEntries)
 
     Column(
         modifier = modifier,
@@ -112,26 +127,41 @@ internal fun AboutHeroHeader(
             )
         }
 
-        Spacer(modifier = Modifier.height(if (isCompactHeight) UiDimens.Medium else UiDimens.Standard))
-
         Text(
             text = stringResource(R.string.app_name),
-            style = MiuixTheme.textStyles.title1,
+            fontSize = HeroTitleFontSize,
             fontWeight = FontWeight.Bold,
             color = MiuixTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier =
-                Modifier.graphicsLayer {
-                    val titleFade = ((scrollProgress() - 0.15f) / 0.20f).coerceIn(0f, 1f)
-                    alpha = 1f - titleFade
-                    val scale = 1f - (titleFade * 0.04f)
-                    scaleX = scale
-                    scaleY = scale
-                },
+                Modifier
+                    .padding(
+                        top = if (isCompactHeight) UiDimens.Medium else UiDimens.Large,
+                        bottom = UiDimens.Small,
+                    ).graphicsLayer {
+                        val titleFade = ((scrollProgress() - 0.15f) / 0.20f).coerceIn(0f, 1f)
+                        alpha = 1f - titleFade
+                        val scale = 1f - (titleFade * 0.04f)
+                        scaleX = scale
+                        scaleY = scale
+                    }.then(
+                        if (heroBackdrop != null) {
+                            Modifier.textureBlur(
+                                backdrop = heroBackdrop,
+                                shape = RoundedCornerShape(UiDimens.Standard),
+                                blurRadius = BlurDefaults.MaxBlurRadius,
+                                noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                colors = foregroundBlurColors,
+                                contentBlendMode = BlendMode.DstIn,
+                                enabled = true,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
         )
 
         if (versionName.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(UiDimens.Compact))
             val versionTagText =
                 if (versionCode > 0L) {
                     stringResource(R.string.about_version_tag_code, versionName, versionCode)
