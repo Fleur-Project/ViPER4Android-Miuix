@@ -51,6 +51,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THE
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
 import com.llsl.viper4android.effect.DoubleListPref
+import com.llsl.viper4android.effect.EFFECT_GROUPS
 import com.llsl.viper4android.effect.ENABLE_PREF_BY_EFFECT_KEY
 import com.llsl.viper4android.effect.EffectPref
 import com.llsl.viper4android.effect.EffectState
@@ -63,6 +64,7 @@ import com.llsl.viper4android.effect.ListPref
 import com.llsl.viper4android.effect.NullableLongPref
 import com.llsl.viper4android.effect.PRESET_SCHEMA_VERSION
 import com.llsl.viper4android.effect.StringPref
+import com.llsl.viper4android.effect.applySelectedEffectGroups
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
 import com.llsl.viper4android.effect.saveEffectPrefs
@@ -2059,12 +2061,40 @@ class MainViewModel
             }
         }
 
+        fun applySelectivePreset(
+            target: EffectState,
+            selectedKeys: Set<String>,
+            blockedKeys: Set<String> = emptySet(),
+            onComplete: (Boolean) -> Unit = {},
+        ) {
+            val effectiveKeys = selectedKeys - blockedKeys
+            if (effectiveKeys.isEmpty()) {
+                onComplete(false)
+                return
+            }
+            viewModelScope.launch {
+                val merged = applySelectedEffectGroups(uiState.value, target, effectiveKeys, blockedKeys)
+                uiState.value = merged
+                saveEffectPrefs(repository, merged)
+                dispatchFullState()
+                onComplete(true)
+            }
+        }
+
         fun saveReviewedImport(
             candidate: PresetImportCandidate,
             applyAfterSave: Boolean,
+            selectedKeys: Set<String>? = null,
+            blockedKeys: Set<String> = emptySet(),
             onComplete: (Boolean) -> Unit,
         ) {
             if (presetImportReviewState.value.saving) return
+            val effectiveKeys =
+                (selectedKeys ?: EFFECT_GROUPS.mapTo(HashSet()) { it.effectKey }) - blockedKeys
+            if (applyAfterSave && effectiveKeys.isEmpty()) {
+                onComplete(false)
+                return
+            }
             presetImportReviewState.update { it.copy(saving = true) }
             viewModelScope.launch(Dispatchers.IO) {
                 val saved =
@@ -2074,20 +2104,28 @@ class MainViewModel
                             applyAfterSave = applyAfterSave,
                             savePreset = repository::savePreset,
                             onApply = { savedId, reviewed ->
-                                val applied = reviewed.parsedState
                                 launch(Dispatchers.Main) {
-                                    uiState.update { applied }
+                                    val applied =
+                                        applySelectedEffectGroups(
+                                            base = uiState.value,
+                                            target = reviewed.parsedState,
+                                            selectedKeys = effectiveKeys,
+                                            blockedKeys = blockedKeys,
+                                        )
+                                    uiState.value = applied
                                     saveEffectPrefs(repository, applied)
-                                    lastLoadedName.value = reviewed.displayName
-                                    lastLoadedPresetId.value = savedId
-                                    repository.setStringPreference(
-                                        ViperRepository.PREF_LAST_PRESET_NAME,
-                                        reviewed.displayName,
-                                    )
-                                    repository.setStringPreference(
-                                        ViperRepository.PREF_LAST_PRESET_ID,
-                                        savedId.toString(),
-                                    )
+                                    if (selectedKeys == null) {
+                                        lastLoadedName.value = reviewed.displayName
+                                        lastLoadedPresetId.value = savedId
+                                        repository.setStringPreference(
+                                            ViperRepository.PREF_LAST_PRESET_NAME,
+                                            reviewed.displayName,
+                                        )
+                                        repository.setStringPreference(
+                                            ViperRepository.PREF_LAST_PRESET_ID,
+                                            savedId.toString(),
+                                        )
+                                    }
                                     dispatchFullState()
                                 }.join()
                             },
