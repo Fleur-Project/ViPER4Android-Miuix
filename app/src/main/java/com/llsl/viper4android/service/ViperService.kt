@@ -189,6 +189,12 @@ class ViperService : LifecycleService() {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DecodedKernel>?) = size > 3
         }
 
+    fun invalidateKernelCache(fileName: String) {
+        if (fileName.isBlank()) return
+        val path = File(File(getExternalFilesDir(null), "Kernel"), fileName).absolutePath
+        decodedKernelCache.remove(path)
+    }
+
     private var bootMasterEnabled: Boolean = false
     private val masterEnabled: Boolean
         get() = stateProvider?.invoke()?.masterEnable ?: lastUiState?.masterEnable ?: bootMasterEnabled
