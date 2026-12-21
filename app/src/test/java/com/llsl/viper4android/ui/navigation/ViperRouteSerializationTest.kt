@@ -15,6 +15,7 @@ class ViperRouteSerializationTest {
                 ViperRoute.DeviceDetail(deviceId = "bt:AA:BB:CC"),
                 ViperRoute.PresetDetail(presetId = 42L),
                 ViperRoute.PresetCompare(presetId = 42L),
+                ViperRoute.PresetImportReview,
                 ViperRoute.CloudPresets,
                 ViperRoute.AudioAssets,
                 ViperRoute.AppFilter,

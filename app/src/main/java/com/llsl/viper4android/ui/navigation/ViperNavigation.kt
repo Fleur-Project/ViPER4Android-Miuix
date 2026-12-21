@@ -28,6 +28,7 @@ import com.llsl.viper4android.ui.screens.main.rememberHomePagerCoordinator
 import com.llsl.viper4android.ui.screens.preset.CloudPresetsScreen
 import com.llsl.viper4android.ui.screens.preset.PresetCompareScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
+import com.llsl.viper4android.ui.screens.preset.PresetImportReviewScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import com.llsl.viper4android.ui.screens.setup.SetupScreen
 import kotlinx.serialization.Serializable
@@ -59,6 +60,9 @@ sealed interface ViperRoute : NavKey {
     data class PresetCompare(
         val presetId: Long,
     ) : ViperRoute
+
+    @Serializable
+    data object PresetImportReview : ViperRoute
 
     @Serializable
     data object CloudPresets : ViperRoute
@@ -99,6 +103,7 @@ fun ViperNavigation(
         Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface))
         return
     }
+    val pendingImportSnackbarResState = remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
 
     val backStack =
         rememberNavBackStack<ViperRoute>(
@@ -187,6 +192,9 @@ fun ViperNavigation(
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
                 onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
                 onOpenSetup = { pushRoute(ViperRoute.Setup) },
+                onOpenImportReview = { pushRoute(ViperRoute.PresetImportReview) },
+                pendingImportSnackbarRes = pendingImportSnackbarResState.value,
+                onImportSnackbarConsumed = { pendingImportSnackbarResState.value = null },
             )
         }
 
@@ -276,6 +284,41 @@ fun ViperNavigation(
                 preset = preset,
                 currentState = currentState,
                 onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.PresetImportReview>(swipeDismiss = NavSwipeDirection.None) {
+            val reviewState by viewModel.presetImportReviewState.collectAsStateWithLifecycle()
+            val currentState by viewModel.uiState.collectAsStateWithLifecycle()
+            PresetImportReviewScreen(
+                reviewState = reviewState,
+                currentState = currentState,
+                onSaveOnly = { candidate ->
+                    viewModel.saveReviewedImport(candidate, applyAfterSave = false) { ok ->
+                        pendingImportSnackbarResState.value =
+                            if (ok) {
+                                com.llsl.viper4android.R.string.preset_import_review_saved
+                            } else {
+                                com.llsl.viper4android.R.string.preset_import_review_save_failed
+                            }
+                        popRoute()
+                    }
+                },
+                onSaveAndApply = { candidate ->
+                    viewModel.saveReviewedImport(candidate, applyAfterSave = true) { ok ->
+                        pendingImportSnackbarResState.value =
+                            if (ok) {
+                                com.llsl.viper4android.R.string.preset_import_review_saved_applied
+                            } else {
+                                com.llsl.viper4android.R.string.preset_import_review_save_failed
+                            }
+                        popRoute()
+                    }
+                },
+                onCancel = {
+                    viewModel.dismissPresetImportReview()
+                    popRoute()
+                },
             )
         }
 
@@ -402,6 +445,9 @@ fun ViperNavigation(
                 viewModel = viewModel,
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
                 onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
+                onOpenImportReview = { pushRoute(ViperRoute.PresetImportReview) },
+                pendingImportSnackbarRes = pendingImportSnackbarResState.value,
+                onImportSnackbarConsumed = { pendingImportSnackbarResState.value = null },
                 onDismiss = ::popRoute,
             )
         }
@@ -414,6 +460,9 @@ fun ViperNavigation(
                 viewModel = viewModel,
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
                 onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
+                onOpenImportReview = { pushRoute(ViperRoute.PresetImportReview) },
+                pendingImportSnackbarRes = pendingImportSnackbarResState.value,
+                onImportSnackbarConsumed = { pendingImportSnackbarResState.value = null },
                 onDismiss = ::popRoute,
             )
         }
@@ -427,13 +476,21 @@ private fun SetupRouteContent(
     viewModel: MainViewModel,
     onOpenAppFilter: () -> Unit,
     onOpenCloudPresets: () -> Unit,
+    onOpenImportReview: () -> Unit,
+    pendingImportSnackbarRes: Int?,
+    onImportSnackbarConsumed: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
+    val batchImportSummary by viewModel.presetBatchImportSummary.collectAsStateWithLifecycle()
     SetupScreen(
         state = state,
         isFirstRun = isFirstRun,
         driverDownloadState = driverDownloadState,
+        batchImportSummary = batchImportSummary,
+        pendingImportSnackbarRes = pendingImportSnackbarRes,
+        onImportSnackbarConsumed = onImportSnackbarConsumed,
+        onDismissBatchImportSummary = viewModel::dismissBatchImportSummary,
         onGlobalModeChanged = viewModel::toggleGlobalMode,
         onAutoStartChanged = viewModel::toggleAutoStart,
         onThemeModeChanged = viewModel::setThemeMode,
@@ -445,7 +502,13 @@ private fun SetupRouteContent(
         onOpenAppFilter = onOpenAppFilter,
         onOpenCloudPresets = onOpenCloudPresets,
         onImportPresets = { uris, title, successStr, onResult ->
-            viewModel.importPresetFiles(uris, title, successStr, onResult = onResult)
+            viewModel.importPresetFiles(
+                uris = uris,
+                notificationTitle = title,
+                successStr = successStr,
+                onSingleReviewReady = onOpenImportReview,
+                onResult = onResult,
+            )
         },
         onOpenDriverDownload = viewModel::openDriverDownloadDialog,
         onSelectDriverAsset = viewModel::selectDriverAsset,

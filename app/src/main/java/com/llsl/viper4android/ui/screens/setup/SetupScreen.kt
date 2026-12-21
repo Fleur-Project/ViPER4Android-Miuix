@@ -80,6 +80,8 @@ import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
+import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSheet
+import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import com.llsl.viper4android.ui.theme.isDynamicColorSupported
@@ -114,6 +116,10 @@ fun SetupScreen(
     state: AppSetupState,
     isFirstRun: Boolean,
     driverDownloadState: DriverDownloadState = DriverDownloadState(),
+    batchImportSummary: PresetBatchImportSummary = PresetBatchImportSummary(),
+    pendingImportSnackbarRes: Int? = null,
+    onImportSnackbarConsumed: () -> Unit = {},
+    onDismissBatchImportSummary: () -> Unit = {},
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
@@ -175,12 +181,17 @@ fun SetupScreen(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                onImportPresets(uris, importPresetTitle, importSuccessStr) { success ->
-                    val message = if (success) importSuccessStr else importFailedStr
-                    coroutineScope.showViperSnackbar(snackbarHostState, message)
-                }
+                onImportPresets(uris, importPresetTitle, importSuccessStr) { }
             }
         }
+
+    val pendingImportMsg = pendingImportSnackbarRes?.let { stringResource(it) }
+    LaunchedEffect(pendingImportSnackbarRes) {
+        if (pendingImportMsg != null) {
+            coroutineScope.showViperSnackbar(snackbarHostState, pendingImportMsg)
+            onImportSnackbarConsumed()
+        }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         onResumeRecheck()
@@ -190,6 +201,8 @@ fun SetupScreen(
         state = state,
         isFirstRun = isFirstRun,
         driverDownloadState = driverDownloadState,
+        batchImportSummary = batchImportSummary,
+        onDismissBatchImportSummary = onDismissBatchImportSummary,
         onGlobalModeChanged = onGlobalModeChanged,
         onAutoStartChanged = onAutoStartChanged,
         onThemeModeChanged = onThemeModeChanged,
@@ -250,6 +263,8 @@ fun SetupScreenContent(
     state: AppSetupState,
     isFirstRun: Boolean,
     driverDownloadState: DriverDownloadState = DriverDownloadState(),
+    batchImportSummary: PresetBatchImportSummary = PresetBatchImportSummary(),
+    onDismissBatchImportSummary: () -> Unit = {},
     initialStepIndex: Int = 0,
     onGlobalModeChanged: (Boolean) -> Unit,
     onAutoStartChanged: (Boolean) -> Unit,
@@ -303,10 +318,22 @@ fun SetupScreenContent(
         currentStepIndex = target.coerceIn(0, steps.lastIndex)
     }
 
+    var mountBatchImportSheet by remember { mutableStateOf(false) }
+    var lastBatchImportSummary by remember { mutableStateOf(PresetBatchImportSummary()) }
+    var batchImportSheetSession by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(batchImportSummary.show, batchImportSummary) {
+        if (batchImportSummary.show) {
+            batchImportSheetSession++
+            lastBatchImportSummary = batchImportSummary
+            mountBatchImportSheet = true
+        }
+    }
+
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = navBackState,
-        isBackEnabled = !driverDownloadState.dialogOpen && (safeStepIndex > 0 || isFirstRun),
+        isBackEnabled = !driverDownloadState.dialogOpen && !batchImportSummary.show && (safeStepIndex > 0 || isFirstRun),
         onBackCompleted = {
             if (safeStepIndex > 0) {
                 goToStep(safeStepIndex - 1)
@@ -367,6 +394,19 @@ fun SetupScreenContent(
                     onCancelDownload = onCancelDriverDownload,
                     onDismiss = onDismissDriverDownload,
                 )
+                if (mountBatchImportSheet) {
+                    val activeSession = batchImportSheetSession
+                    PresetBatchImportSheet(
+                        show = batchImportSummary.show,
+                        summary = if (batchImportSummary.show) batchImportSummary else lastBatchImportSummary,
+                        onDismissRequest = onDismissBatchImportSummary,
+                        onDismissFinished = {
+                            if (!batchImportSummary.show && batchImportSheetSession == activeSession) {
+                                mountBatchImportSheet = false
+                            }
+                        },
+                    )
+                }
             },
         ) { paddingValues ->
             val layoutDirection = LocalLayoutDirection.current

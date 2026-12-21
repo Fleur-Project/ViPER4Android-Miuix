@@ -74,6 +74,8 @@ import com.llsl.viper4android.ui.screens.device.DevicesTabContent
 import com.llsl.viper4android.ui.screens.home.HomePage
 import com.llsl.viper4android.ui.screens.home.QuickControlsCustomizeSheet
 import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
+import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSheet
+import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
 import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
@@ -149,6 +151,9 @@ fun ViperHomeScreen(
     onOpenDebugLog: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenImportReview: () -> Unit = {},
+    pendingImportSnackbarRes: Int? = null,
+    onImportSnackbarConsumed: () -> Unit = {},
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         viewModel.saveSettingsOnBackground()
@@ -171,14 +176,26 @@ fun ViperHomeScreen(
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
+    val batchImportSummary by viewModel.presetBatchImportSummary.collectAsStateWithLifecycle()
     val quickControlKeys by viewModel.quickControlKeys.collectAsStateWithLifecycle()
     var showCustomizeQuickControls by remember { mutableStateOf(false) }
     var mountCustomizeQuickControls by remember { mutableStateOf(false) }
     var customizeQuickControlsSession by remember { mutableIntStateOf(0) }
+    var mountBatchImportSheet by remember { mutableStateOf(false) }
+    var lastBatchImportSummary by remember { mutableStateOf(PresetBatchImportSummary()) }
+    var batchImportSheetSession by remember { mutableIntStateOf(0) }
     var showDriverStatusDialog by remember { mutableStateOf(false) }
     var mountDriverStatusDialog by remember { mutableStateOf(false) }
     var showSavePresetInput by remember { mutableStateOf(false) }
     var showClearAllPresetsConfirm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(batchImportSummary.show, batchImportSummary) {
+        if (batchImportSummary.show) {
+            batchImportSheetSession++
+            lastBatchImportSummary = batchImportSummary
+            mountBatchImportSheet = true
+        }
+    }
 
     val navBackState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
@@ -187,6 +204,7 @@ fun ViperHomeScreen(
             isTopRoute &&
                 !presetSearchExpanded &&
                 !showCustomizeQuickControls &&
+                !batchImportSummary.show &&
                 !showDriverStatusDialog &&
                 !showSavePresetInput &&
                 !showClearAllPresetsConfirm &&
@@ -427,6 +445,13 @@ fun ViperHomeScreen(
             },
             overlay = { overlayBackdrop ->
                 val snackbarHostState = LocalViperSnackbarHostState.current
+                val pendingImportMsg = pendingImportSnackbarRes?.let { stringResource(it) }
+                LaunchedEffect(isTopRoute, pendingImportSnackbarRes) {
+                    if (isTopRoute && pendingImportMsg != null) {
+                        coroutineScope.showViperSnackbar(snackbarHostState, pendingImportMsg)
+                        onImportSnackbarConsumed()
+                    }
+                }
                 if (isWideWindow) {
                     GlassNavigationRail(
                         items = navItems,
@@ -591,6 +616,20 @@ fun ViperHomeScreen(
                         onDismissFinished = {
                             if (!showCustomizeQuickControls && customizeQuickControlsSession == activeSession) {
                                 mountCustomizeQuickControls = false
+                            }
+                        },
+                    )
+                }
+
+                if (mountBatchImportSheet) {
+                    val activeSession = batchImportSheetSession
+                    PresetBatchImportSheet(
+                        show = batchImportSummary.show,
+                        summary = if (batchImportSummary.show) batchImportSummary else lastBatchImportSummary,
+                        onDismissRequest = viewModel::dismissBatchImportSummary,
+                        onDismissFinished = {
+                            if (!batchImportSummary.show && batchImportSheetSession == activeSession) {
+                                mountBatchImportSheet = false
                             }
                         },
                     )
@@ -796,6 +835,7 @@ fun ViperHomeScreen(
                                 contentPadding = listContentPadding,
                                 onOpenAppFilter = onOpenAppFilter,
                                 onOpenSetup = onOpenSetup,
+                                onOpenImportReview = onOpenImportReview,
                                 onOpenBackupRestore = {
                                     mountBackupRestoreSheet = true
                                     showBackupRestoreSheet = true
@@ -1202,6 +1242,7 @@ private fun SettingsTabSlot(
     contentPadding: PaddingValues,
     onOpenAppFilter: () -> Unit,
     onOpenSetup: () -> Unit,
+    onOpenImportReview: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenAudioAssets: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -1234,7 +1275,13 @@ private fun SettingsTabSlot(
         onDynamicColorChanged = viewModel::toggleDynamicColor,
         onBlurEnabledChanged = viewModel::toggleBlurEnabled,
         onImportPresets = { uris, title, successStr, onResult ->
-            viewModel.importPresetFiles(uris, title, successStr, onResult = onResult)
+            viewModel.importPresetFiles(
+                uris = uris,
+                notificationTitle = title,
+                successStr = successStr,
+                onSingleReviewReady = onOpenImportReview,
+                onResult = onResult,
+            )
         },
         onImportKernels = viewModel::importKernels,
         onImportVdcs = viewModel::importVdcs,
@@ -1289,9 +1336,7 @@ private fun SettingsPage(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris ->
             if (uris.isNotEmpty()) {
-                onImportPresets(uris, importPresetStr, importSuccessStr) { success ->
-                    val msg = if (success) importSuccessStr else importFailedStr
-                    coroutineScope.showViperSnackbar(snackbarHostState, msg)
+                onImportPresets(uris, importPresetStr, importSuccessStr) { _ ->
                 }
             }
         }
