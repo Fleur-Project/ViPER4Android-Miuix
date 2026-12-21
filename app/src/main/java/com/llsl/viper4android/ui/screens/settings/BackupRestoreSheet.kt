@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.backup.BackupManifest
 import com.llsl.viper4android.data.backup.BackupPresetAction
@@ -372,9 +375,17 @@ fun BackupRestoreSheet(
                         Spacer(modifier = Modifier.height(UiDimens.Medium))
                     }
                     GlassCard {
-                        presetPreviewItems.forEachIndexed { index, item ->
-                            if (index > 0) RowDivider()
-                            PresetPreviewRow(item)
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 240.dp)
+                                    .verticalScroll(rememberScrollState()),
+                        ) {
+                            presetPreviewItems.forEachIndexed { index, item ->
+                                if (index > 0) RowDivider()
+                                PresetPreviewRow(item)
+                            }
                         }
                     }
                 }
