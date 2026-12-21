@@ -30,6 +30,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
+import com.llsl.viper4android.effect.AbPreviewSlot
+import com.llsl.viper4android.effect.AbPreviewState
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.blockedGroupKeysForAssets
 import com.llsl.viper4android.effect.defaultSelectedGroupKeys
@@ -58,8 +60,8 @@ private val ImportReviewMaxWidth = 600.dp
 private val ImportReviewWideMaxWidth = 840.dp
 
 /**
- * Full-route review screen for single-file preset imports with selective effect-group apply.
- * Structured so ROADMAP item 03 (in-memory A/B preview) can plug in without replacing the route.
+ * Full-route review screen for single-file preset imports with selective effect-group apply
+ * and in-memory A/B preview.
  */
 @Composable
 fun PresetImportReviewScreen(
@@ -68,6 +70,20 @@ fun PresetImportReviewScreen(
     onSaveOnly: (PresetImportCandidate) -> Unit,
     onSaveAndApply: (PresetImportCandidate, Set<String>, Set<String>) -> Unit,
     onCancel: () -> Unit,
+    abPreviewState: AbPreviewState = AbPreviewState(),
+    onPreviewSlotChanged: (
+        slot: AbPreviewSlot,
+        target: EffectState,
+        selectedKeys: Set<String>,
+        blockedKeys: Set<String>,
+        label: String,
+    ) -> Unit = { _, _, _, _, _ -> },
+    onPreviewSelectionChanged: (
+        target: EffectState,
+        selectedKeys: Set<String>,
+        blockedKeys: Set<String>,
+    ) -> Unit = { _, _, _ -> },
+    onPreviewEndedReasonConsumed: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val candidate = reviewState.candidate
@@ -105,12 +121,29 @@ fun PresetImportReviewScreen(
                 ImportReviewBottomBar(
                     reviewState = reviewState,
                     selectedCount = effectiveSelectedKeys.size,
+                    abPreviewState = abPreviewState,
                     maxWidth = contentMaxWidth,
+                    onSelectPreviewSlot = { slot ->
+                        val activeCandidate = candidate ?: return@ImportReviewBottomBar
+                        onPreviewSlotChanged(
+                            slot,
+                            activeCandidate.parsedState,
+                            effectiveSelectedKeys,
+                            blockedKeys,
+                            activeCandidate.displayName,
+                        )
+                    },
                     onCancel = onCancel,
                     onSaveOnly = { candidate?.let(onSaveOnly) },
                     onSaveAndApply = {
                         candidate?.let { onSaveAndApply(it, effectiveSelectedKeys, blockedKeys) }
                     },
+                )
+            },
+            overlay = {
+                AbPreviewEndedSnackbarEffect(
+                    endedReason = abPreviewState.endedReason,
+                    onConsumed = onPreviewEndedReasonConsumed,
                 )
             },
         ) { paddingValues, scrollModifier ->
@@ -194,8 +227,18 @@ fun PresetImportReviewScreen(
                                     selectedCount = effectiveSelectedKeys.size,
                                     canSelectChanged = defaultSelection.isNotEmpty() && effectiveSelectedKeys != defaultSelection,
                                     canClear = effectiveSelectedKeys.isNotEmpty(),
-                                    onSelectChanged = { selectedKeys = defaultSelection },
-                                    onClear = { selectedKeys = emptySet() },
+                                    onSelectChanged = {
+                                        selectedKeys = defaultSelection
+                                        onPreviewSelectionChanged(
+                                            candidate.parsedState,
+                                            defaultSelection - blockedKeys,
+                                            blockedKeys,
+                                        )
+                                    },
+                                    onClear = {
+                                        selectedKeys = emptySet()
+                                        onPreviewSelectionChanged(candidate.parsedState, emptySet(), blockedKeys)
+                                    },
                                     modifier = Modifier.widthIn(max = contentMaxWidth),
                                 )
                             }
@@ -212,12 +255,18 @@ fun PresetImportReviewScreen(
                                             blockedKeys = blockedKeys,
                                             requiredAssets = candidate.inspection.requiredAssets,
                                             onToggleGroup = { key, checked ->
-                                                selectedKeys =
+                                                val nextKeys =
                                                     if (checked) {
                                                         selectedKeys + key
                                                     } else {
                                                         selectedKeys - key
                                                     }
+                                                selectedKeys = nextKeys
+                                                onPreviewSelectionChanged(
+                                                    candidate.parsedState,
+                                                    nextKeys - blockedKeys,
+                                                    blockedKeys,
+                                                )
                                             },
                                             modifier =
                                                 Modifier
@@ -290,7 +339,9 @@ private fun ImportSummaryCard(
 private fun ImportReviewBottomBar(
     reviewState: PresetImportReviewState,
     selectedCount: Int,
+    abPreviewState: AbPreviewState,
     maxWidth: androidx.compose.ui.unit.Dp,
+    onSelectPreviewSlot: (AbPreviewSlot) -> Unit,
     onCancel: () -> Unit,
     onSaveOnly: () -> Unit,
     onSaveAndApply: () -> Unit,
@@ -300,9 +351,8 @@ private fun ImportReviewBottomBar(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                verticalArrangement = Arrangement.spacedBy(UiDimens.Medium),
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -310,36 +360,49 @@ private fun ImportReviewBottomBar(
                         .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
             ) {
                 if (reviewState.candidate != null) {
-                    val saveEnabled = !reviewState.saving
-                    val applyEnabled = !reviewState.saving && selectedCount > 0
-                    ReviewActionButton(
-                        text = stringResource(android.R.string.cancel),
-                        colors = ButtonDefaults.buttonColors(),
-                        enabled = saveEnabled,
-                        onClick = onCancel,
-                        modifier = Modifier.weight(1f),
+                    AbPreviewBar(
+                        abPreviewState = abPreviewState,
+                        canPreviewB = selectedCount > 0 && !reviewState.saving,
+                        onSelectSlot = onSelectPreviewSlot,
                     )
-                    ReviewActionButton(
-                        text = stringResource(R.string.preset_import_review_save),
-                        colors = ButtonDefaults.buttonColors(),
-                        enabled = saveEnabled,
-                        onClick = onSaveOnly,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ReviewActionButton(
-                        text = stringResource(R.string.preset_import_review_save_apply),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        enabled = applyEnabled,
-                        onClick = onSaveAndApply,
-                        modifier = Modifier.weight(1.2f),
-                    )
-                } else {
-                    ReviewActionButton(
-                        text = stringResource(R.string.action_close),
-                        colors = ButtonDefaults.buttonColors(),
-                        onClick = onCancel,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (reviewState.candidate != null) {
+                        val saveEnabled = !reviewState.saving
+                        val applyEnabled = !reviewState.saving && selectedCount > 0
+                        ReviewActionButton(
+                            text = stringResource(android.R.string.cancel),
+                            colors = ButtonDefaults.buttonColors(),
+                            enabled = saveEnabled,
+                            onClick = onCancel,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewActionButton(
+                            text = stringResource(R.string.preset_import_review_save),
+                            colors = ButtonDefaults.buttonColors(),
+                            enabled = saveEnabled,
+                            onClick = onSaveOnly,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ReviewActionButton(
+                            text = stringResource(R.string.preset_import_review_save_apply),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            enabled = applyEnabled,
+                            onClick = onSaveAndApply,
+                            modifier = Modifier.weight(1.2f),
+                        )
+                    } else {
+                        ReviewActionButton(
+                            text = stringResource(R.string.action_close),
+                            colors = ButtonDefaults.buttonColors(),
+                            onClick = onCancel,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

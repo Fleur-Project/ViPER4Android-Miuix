@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,7 +16,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.llsl.viper4android.effect.AbPreviewEndReason
 import com.llsl.viper4android.ui.screens.about.AboutScreen
 import com.llsl.viper4android.ui.screens.assets.AudioAssetsScreen
 import com.llsl.viper4android.ui.screens.debug.DebugLogScreen
@@ -281,16 +285,28 @@ fun ViperNavigation(
             val currentState by viewModel.uiState.collectAsStateWithLifecycle()
             val vdcFiles by viewModel.vdcFileList.collectAsStateWithLifecycle()
             val kernelFiles by viewModel.kernelFileList.collectAsStateWithLifecycle()
+            val abPreviewState by viewModel.abPreviewState.collectAsStateWithLifecycle()
             val preset =
                 remember(presets, route.presetId) {
                     presets?.find { it.id == route.presetId }
                 }
+            AbPreviewLifecycleGuard(
+                onBackgrounded = { viewModel.cancelAbPreview(AbPreviewEndReason.BACKGROUNDED) },
+                onDisposed = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
+            )
             PresetCompareScreen(
                 preset = preset,
                 currentState = currentState,
-                onBack = ::popRoute,
+                onBack = {
+                    viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED)
+                    popRoute()
+                },
                 installedVdcFiles = vdcFiles,
                 installedKernelFiles = kernelFiles,
+                abPreviewState = abPreviewState,
+                onPreviewSlotChanged = viewModel::setAbPreviewSlot,
+                onPreviewSelectionChanged = viewModel::updateAbPreviewSelection,
+                onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
                 onApplySelected = { target, selectedKeys, blockedKeys ->
                     viewModel.applySelectivePreset(
                         target = target,
@@ -310,9 +326,18 @@ fun ViperNavigation(
         entry<ViperRoute.PresetImportReview>(swipeDismiss = NavSwipeDirection.None) {
             val reviewState by viewModel.presetImportReviewState.collectAsStateWithLifecycle()
             val currentState by viewModel.uiState.collectAsStateWithLifecycle()
+            val abPreviewState by viewModel.abPreviewState.collectAsStateWithLifecycle()
+            AbPreviewLifecycleGuard(
+                onBackgrounded = { viewModel.cancelAbPreview(AbPreviewEndReason.BACKGROUNDED) },
+                onDisposed = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
+            )
             PresetImportReviewScreen(
                 reviewState = reviewState,
                 currentState = currentState,
+                abPreviewState = abPreviewState,
+                onPreviewSlotChanged = viewModel::setAbPreviewSlot,
+                onPreviewSelectionChanged = viewModel::updateAbPreviewSelection,
+                onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
                 onSaveOnly = { candidate ->
                     viewModel.saveReviewedImport(candidate, applyAfterSave = false) { ok ->
                         pendingImportSnackbarResState.value =
@@ -341,6 +366,7 @@ fun ViperNavigation(
                     }
                 },
                 onCancel = {
+                    viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED)
                     viewModel.dismissPresetImportReview()
                     popRoute()
                 },
@@ -490,6 +516,26 @@ fun ViperNavigation(
                 onImportSnackbarConsumed = { pendingImportSnackbarResState.value = null },
                 onDismiss = ::popRoute,
             )
+        }
+    }
+}
+
+@Composable
+private fun AbPreviewLifecycleGuard(
+    onBackgrounded: () -> Unit,
+    onDisposed: () -> Unit,
+) {
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) {
+            onBackgrounded()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                onDisposed()
+            }
         }
     }
 }

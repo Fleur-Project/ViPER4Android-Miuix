@@ -857,4 +857,10 @@
     <string name="preset_output_explicit_hint">Changes output level, pan, or limiter. Select manually.</string>
     <string name="preset_blocked_missing_kernel">Missing kernel file: %1$s</string>
     <string name="preset_blocked_missing_ddc">Missing DDC file: %1$s</string>
+    <string name="preset_ab_preview_a">A · Current</string>
+    <string name="preset_ab_preview_b">B · Selected</string>
+    <string name="preset_ab_preview_hint">Audition selected changes in memory</string>
+    <string name="preset_ab_preview_active_b">Previewing B · Unsaved</string>
+    <string name="preset_ab_preview_device_changed">Output changed. Preview ended.</string>
+    <string name="preset_ab_preview_backgrounded">Preview ended and restored A</string>
 </resources>

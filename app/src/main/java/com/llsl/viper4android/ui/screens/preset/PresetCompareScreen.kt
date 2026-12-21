@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.effect.AbPreviewSlot
+import com.llsl.viper4android.effect.AbPreviewState
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.blockedGroupKeysForAssets
 import com.llsl.viper4android.effect.defaultSelectedGroupKeys
@@ -61,6 +63,20 @@ fun PresetCompareScreen(
     onBack: () -> Unit,
     installedVdcFiles: List<String> = emptyList(),
     installedKernelFiles: List<String> = emptyList(),
+    abPreviewState: AbPreviewState = AbPreviewState(),
+    onPreviewSlotChanged: (
+        slot: AbPreviewSlot,
+        target: EffectState,
+        selectedKeys: Set<String>,
+        blockedKeys: Set<String>,
+        label: String,
+    ) -> Unit = { _, _, _, _, _ -> },
+    onPreviewSelectionChanged: (
+        target: EffectState,
+        selectedKeys: Set<String>,
+        blockedKeys: Set<String>,
+    ) -> Unit = { _, _, _ -> },
+    onPreviewEndedReasonConsumed: () -> Unit = {},
     onApplySelected: (target: EffectState, selectedKeys: Set<String>, blockedKeys: Set<String>) -> Unit = { _, _, _ -> },
 ) {
     val listState = rememberLazyListState()
@@ -149,11 +165,23 @@ fun PresetCompareScreen(
             CompareBottomBar(
                 hasValidTarget = hasValidTarget,
                 selectedCount = effectiveSelectedKeys.size,
+                abPreviewState = abPreviewState,
+                onSelectPreviewSlot = { slot ->
+                    val target = targetInspection?.state ?: return@CompareBottomBar
+                    val label = preset?.name.orEmpty()
+                    onPreviewSlotChanged(slot, target, effectiveSelectedKeys, blockedKeys, label)
+                },
                 onCancel = onBack,
                 onApplySelected = {
                     val target = targetInspection?.state ?: return@CompareBottomBar
                     onApplySelected(target, effectiveSelectedKeys, blockedKeys)
                 },
+            )
+        },
+        overlay = {
+            AbPreviewEndedSnackbarEffect(
+                endedReason = abPreviewState.endedReason,
+                onConsumed = onPreviewEndedReasonConsumed,
             )
         },
     ) { paddingValues, scrollModifier ->
@@ -261,8 +289,14 @@ fun PresetCompareScreen(
                                 selectedCount = effectiveSelectedKeys.size,
                                 canSelectChanged = defaultSelection.isNotEmpty() && effectiveSelectedKeys != defaultSelection,
                                 canClear = effectiveSelectedKeys.isNotEmpty(),
-                                onSelectChanged = { selectedKeys = defaultSelection },
-                                onClear = { selectedKeys = emptySet() },
+                                onSelectChanged = {
+                                    selectedKeys = defaultSelection
+                                    onPreviewSelectionChanged(targetState, defaultSelection - blockedKeys, blockedKeys)
+                                },
+                                onClear = {
+                                    selectedKeys = emptySet()
+                                    onPreviewSelectionChanged(targetState, emptySet(), blockedKeys)
+                                },
                             )
                         }
                         visibleGroups.forEach { (stage, entries) ->
@@ -276,12 +310,14 @@ fun PresetCompareScreen(
                                     blockedKeys = blockedKeys,
                                     requiredAssets = targetInspection.requiredAssets,
                                     onToggleGroup = { key, checked ->
-                                        selectedKeys =
+                                        val nextKeys =
                                             if (checked) {
                                                 selectedKeys + key
                                             } else {
                                                 selectedKeys - key
                                             }
+                                        selectedKeys = nextKeys
+                                        onPreviewSelectionChanged(targetState, nextKeys - blockedKeys, blockedKeys)
                                     },
                                 )
                             }
@@ -393,77 +429,91 @@ private fun EqLegendItem(
 private fun CompareBottomBar(
     hasValidTarget: Boolean,
     selectedCount: Int,
+    abPreviewState: AbPreviewState,
+    onSelectPreviewSlot: (AbPreviewSlot) -> Unit,
     onCancel: () -> Unit,
     onApplySelected: () -> Unit,
 ) {
     ViperGlassBottomBar {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            verticalArrangement = Arrangement.spacedBy(UiDimens.Medium),
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = UiDimens.Standard, vertical = UiDimens.Large),
         ) {
             if (hasValidTarget) {
-                val applyEnabled = selectedCount > 0
-                val cancelColors = ButtonDefaults.buttonColors()
-                val applyColors = ButtonDefaults.buttonColorsPrimary()
-                Button(
-                    onClick = onCancel,
-                    colors = cancelColors,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(android.R.string.cancel),
-                        color = cancelColors.contentColor,
-                        style = MiuixTheme.textStyles.button,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Button(
-                    onClick = onApplySelected,
-                    enabled = applyEnabled,
-                    colors = applyColors,
-                    modifier =
-                        Modifier
-                            .weight(1.4f)
-                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
-                ) {
-                    Text(
-                        text =
-                            if (applyEnabled) {
-                                "${stringResource(R.string.preset_apply_selected)} ($selectedCount)"
-                            } else {
-                                stringResource(R.string.preset_apply_selected)
-                            },
-                        color = if (applyEnabled) applyColors.contentColor else applyColors.disabledContentColor,
-                        style = MiuixTheme.textStyles.button,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else {
-                val closeColors = ButtonDefaults.buttonColors()
-                Button(
-                    onClick = onCancel,
-                    colors = closeColors,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_close),
-                        color = closeColors.contentColor,
-                        style = MiuixTheme.textStyles.button,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                AbPreviewBar(
+                    abPreviewState = abPreviewState,
+                    canPreviewB = selectedCount > 0,
+                    onSelectSlot = onSelectPreviewSlot,
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (hasValidTarget) {
+                    val applyEnabled = selectedCount > 0
+                    val cancelColors = ButtonDefaults.buttonColors()
+                    val applyColors = ButtonDefaults.buttonColorsPrimary()
+                    Button(
+                        onClick = onCancel,
+                        colors = cancelColors,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                    ) {
+                        Text(
+                            text = stringResource(android.R.string.cancel),
+                            color = cancelColors.contentColor,
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Button(
+                        onClick = onApplySelected,
+                        enabled = applyEnabled,
+                        colors = applyColors,
+                        modifier =
+                            Modifier
+                                .weight(1.4f)
+                                .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                    ) {
+                        Text(
+                            text =
+                                if (applyEnabled) {
+                                    "${stringResource(R.string.preset_apply_selected)} ($selectedCount)"
+                                } else {
+                                    stringResource(R.string.preset_apply_selected)
+                                },
+                            color = if (applyEnabled) applyColors.contentColor else applyColors.disabledContentColor,
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    val closeColors = ButtonDefaults.buttonColors()
+                    Button(
+                        onClick = onCancel,
+                        colors = closeColors,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = UiDimens.MinTouchTarget),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_close),
+                            color = closeColors.contentColor,
+                            style = MiuixTheme.textStyles.button,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
