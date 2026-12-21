@@ -48,6 +48,9 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INC
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SETUP_COMPLETED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
+import com.llsl.viper4android.effect.AbPreviewEndReason
+import com.llsl.viper4android.effect.AbPreviewSlot
+import com.llsl.viper4android.effect.AbPreviewState
 import com.llsl.viper4android.effect.BoolListPref
 import com.llsl.viper4android.effect.BoolPref
 import com.llsl.viper4android.effect.DoubleListPref
@@ -64,10 +67,13 @@ import com.llsl.viper4android.effect.ListPref
 import com.llsl.viper4android.effect.NullableLongPref
 import com.llsl.viper4android.effect.PRESET_SCHEMA_VERSION
 import com.llsl.viper4android.effect.StringPref
-import com.llsl.viper4android.effect.applySelectedEffectGroups
 import com.llsl.viper4android.effect.deserializeEffectPrefs
+import com.llsl.viper4android.effect.effectiveAbAudioState
+import com.llsl.viper4android.effect.endAbPreviewOnDeviceChange
 import com.llsl.viper4android.effect.loadEffectStateFromPrefs
+import com.llsl.viper4android.effect.resolveAcceptedAbState
 import com.llsl.viper4android.effect.saveEffectPrefs
+import com.llsl.viper4android.effect.selectAbPreviewSlot
 import com.llsl.viper4android.effect.serializeEffectPrefs
 import com.llsl.viper4android.service.ActiveSessionsSnapshot
 import com.llsl.viper4android.service.ViperService
@@ -124,6 +130,8 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
+import com.llsl.viper4android.effect.cancelAbPreview as reduceCancelAbPreview
+import com.llsl.viper4android.effect.updateAbPreviewSelection as reduceUpdateAbPreviewSelection
 
 @Immutable
 data class DriverStatus(
@@ -400,6 +408,8 @@ class MainViewModel
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSetupState())
 
+        val abPreviewState = MutableStateFlow(AbPreviewState())
+
         private var viperService: ViperService? = null
         private var serviceBound = false
         private val audioOutputDetector = AudioOutputDetector(application)
@@ -426,7 +436,9 @@ class MainViewModel
                     val localBinder = binder as? ViperService.LocalBinder ?: return
                     viperService = localBinder.service
                     serviceBound = true
-                    viperService?.setStateProvider { uiState.value }
+                    viperService?.setStateProvider {
+                        effectiveAbAudioState(abPreviewState.value, uiState.value)
+                    }
                     queryDriverStatus()
                 }
 
@@ -455,6 +467,9 @@ class MainViewModel
                 audioOutputDetector.activeDevice.collect { device ->
                     val currentId = uiState.value.activeDeviceId
                     if (device.id != currentId) {
+                        if (abPreviewState.value.active) {
+                            abPreviewState.value = endAbPreviewOnDeviceChange(abPreviewState.value, device.id)
+                        }
                         val deviceName = repository.getDeviceSettings(device)?.deviceName ?: device.name
                         uiState.update { it.copy(activeDeviceName = deviceName, activeDeviceId = device.id) }
                         loadDeviceSettings(device)
@@ -465,6 +480,12 @@ class MainViewModel
         }
 
         override fun onCleared() {
+            val preview = abPreviewState.value
+            if (preview.active) {
+                val restored = reduceCancelAbPreview(preview, uiState.value, AbPreviewEndReason.CANCELLED)
+                abPreviewState.value = restored.state
+                restored.dispatchState?.let { viperService?.dispatchFullState(it) }
+            }
             runBlocking(Dispatchers.IO) { saveCurrentDeviceSettings() }
             audioOutputDetector.stop()
             if (serviceBound) {
@@ -2061,21 +2082,85 @@ class MainViewModel
             }
         }
 
+        fun setAbPreviewSlot(
+            slot: AbPreviewSlot,
+            target: EffectState,
+            selectedKeys: Set<String>,
+            blockedKeys: Set<String>,
+            label: String,
+        ) {
+            val transition =
+                selectAbPreviewSlot(
+                    current = abPreviewState.value,
+                    liveBase = uiState.value,
+                    target = target,
+                    selectedKeys = selectedKeys,
+                    blockedKeys = blockedKeys,
+                    slot = slot,
+                    label = label,
+                )
+            abPreviewState.value = transition.state
+            transition.dispatchState?.let { viperService?.dispatchFullState(it) }
+        }
+
+        fun updateAbPreviewSelection(
+            target: EffectState,
+            selectedKeys: Set<String>,
+            blockedKeys: Set<String>,
+        ) {
+            val transition =
+                reduceUpdateAbPreviewSelection(
+                    current = abPreviewState.value,
+                    liveBase = uiState.value,
+                    target = target,
+                    selectedKeys = selectedKeys,
+                    blockedKeys = blockedKeys,
+                )
+            abPreviewState.value = transition.state
+            transition.dispatchState?.let { viperService?.dispatchFullState(it) }
+        }
+
+        fun cancelAbPreview(reason: AbPreviewEndReason = AbPreviewEndReason.CANCELLED) {
+            val transition = reduceCancelAbPreview(abPreviewState.value, uiState.value, reason)
+            abPreviewState.value = transition.state
+            transition.dispatchState?.let { viperService?.dispatchFullState(it) }
+        }
+
+        fun consumeAbPreviewEndedReason() {
+            if (abPreviewState.value.endedReason != AbPreviewEndReason.NONE) {
+                abPreviewState.update { it.copy(endedReason = AbPreviewEndReason.NONE) }
+            }
+        }
+
         fun applySelectivePreset(
             target: EffectState,
             selectedKeys: Set<String>,
             blockedKeys: Set<String> = emptySet(),
             onComplete: (Boolean) -> Unit = {},
         ) {
-            val effectiveKeys = selectedKeys - blockedKeys
-            if (effectiveKeys.isEmpty()) {
+            val merged =
+                resolveAcceptedAbState(
+                    current = abPreviewState.value,
+                    liveBase = uiState.value,
+                    target = target,
+                    selectedKeys = selectedKeys,
+                    blockedKeys = blockedKeys,
+                )
+            if (merged == null) {
+                if (abPreviewState.value.active &&
+                    abPreviewState.value.deviceId.isNotEmpty() &&
+                    abPreviewState.value.deviceId != uiState.value.activeDeviceId
+                ) {
+                    abPreviewState.value = endAbPreviewOnDeviceChange(abPreviewState.value, uiState.value.activeDeviceId)
+                }
                 onComplete(false)
                 return
             }
+            abPreviewState.value = AbPreviewState(endedReason = AbPreviewEndReason.ACCEPTED)
             viewModelScope.launch {
-                val merged = applySelectedEffectGroups(uiState.value, target, effectiveKeys, blockedKeys)
                 uiState.value = merged
                 saveEffectPrefs(repository, merged)
+                saveCurrentDeviceSettings()
                 dispatchFullState()
                 onComplete(true)
             }
@@ -2106,14 +2191,27 @@ class MainViewModel
                             onApply = { savedId, reviewed ->
                                 launch(Dispatchers.Main) {
                                     val applied =
-                                        applySelectedEffectGroups(
-                                            base = uiState.value,
+                                        resolveAcceptedAbState(
+                                            current = abPreviewState.value,
+                                            liveBase = uiState.value,
                                             target = reviewed.parsedState,
                                             selectedKeys = effectiveKeys,
                                             blockedKeys = blockedKeys,
                                         )
+                                    if (applied == null) {
+                                        if (abPreviewState.value.active) {
+                                            abPreviewState.value =
+                                                endAbPreviewOnDeviceChange(
+                                                    abPreviewState.value,
+                                                    uiState.value.activeDeviceId,
+                                                )
+                                        }
+                                        return@launch
+                                    }
+                                    abPreviewState.value = AbPreviewState(endedReason = AbPreviewEndReason.ACCEPTED)
                                     uiState.value = applied
                                     saveEffectPrefs(repository, applied)
+                                    saveCurrentDeviceSettings()
                                     if (selectedKeys == null) {
                                         lastLoadedName.value = reviewed.displayName
                                         lastLoadedPresetId.value = savedId
@@ -2140,7 +2238,12 @@ class MainViewModel
                         false
                     }
                 presetImportReviewState.value = PresetImportReviewState()
-                launch(Dispatchers.Main) { onComplete(saved) }
+                launch(Dispatchers.Main) {
+                    if (!applyAfterSave && abPreviewState.value.active) {
+                        cancelAbPreview(AbPreviewEndReason.CANCELLED)
+                    }
+                    onComplete(saved)
+                }
             }
         }
 
