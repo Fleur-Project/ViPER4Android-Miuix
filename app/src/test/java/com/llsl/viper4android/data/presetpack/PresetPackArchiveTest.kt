@@ -4,11 +4,13 @@ import com.llsl.viper4android.data.model.Preset
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class PresetPackArchiveTest {
@@ -215,6 +217,97 @@ class PresetPackArchiveTest {
             PresetPackFailureReason.ENTRY_TOO_LARGE,
             readPresetPack(ByteArrayInputStream(large.toByteArray())).failureReason(),
         )
+    }
+
+    @Test
+    fun archiveContainsOnlyPresetsAndReferencedAssets() {
+        val payload =
+            buildPresetPackPayload(
+                selectedPresets = listOf(preset("Warm", ddc = "Sony WH-1000XM4", kernel = "room.irs")),
+                installedDdcFiles = mapOf("Sony WH-1000XM4.vdc" to "sony".toByteArray()),
+                installedKernelFiles = mapOf("room.irs" to byteArrayOf(1, 2, 3)),
+            )
+        val out = ByteArrayOutputStream()
+        writePresetPack(out, payload, createdAt = 1L)
+        val entryNames = mutableListOf<String>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) entryNames += entry.name
+                zip.closeEntry()
+            }
+        }
+        assertEquals(
+            listOf(
+                PACK_ENTRY_MANIFEST,
+                PACK_ENTRY_PRESETS,
+                "${PACK_DIR_DDC}Sony WH-1000XM4.vdc",
+                "${PACK_DIR_KERNELS}room.irs",
+            ),
+            entryNames,
+        )
+        assertFalse(entryNames.any { it.contains("device", ignoreCase = true) })
+        assertFalse(entryNames.any { it.contains("preference", ignoreCase = true) })
+        assertFalse(entryNames.any { it.contains("filter", ignoreCase = true) })
+    }
+
+    @Test
+    fun rejectsCaseInsensitiveDuplicateAssetNames() {
+        val manifest =
+            """{"format":"viper4android-preset-pack","version":1,"presetCount":1,"ddcFileCount":2,"kernelFileCount":0}"""
+                .toByteArray()
+        val zip =
+            storedZipOf(
+                PACK_ENTRY_MANIFEST to manifest,
+                PACK_ENTRY_PRESETS to """[{"name":"One","settingsJson":"{}"}]""".toByteArray(),
+                "ddc/Sony.vdc" to byteArrayOf(1),
+                "ddc/sony.vdc" to byteArrayOf(2),
+            )
+        assertEquals(
+            PresetPackFailureReason.DUPLICATE_ENTRY,
+            readPresetPack(ByteArrayInputStream(zip)).failureReason(),
+        )
+        val payload =
+            PresetPackPayload(
+                presets = listOf(preset("One")),
+                ddcFiles = mapOf("Sony.vdc" to byteArrayOf(1), "sony.vdc" to byteArrayOf(2)),
+            )
+        assertThrows(PresetPackException::class.java) {
+            writePresetPack(ByteArrayOutputStream(), payload)
+        }
+    }
+
+    @Test
+    fun fileBuilderBundlesOnlyReferencedAssetsFromDirectories() {
+        val tempRoot =
+            java.nio.file.Files
+                .createTempDirectory("preset-pack-test")
+                .toFile()
+        try {
+            val ddcDir = java.io.File(tempRoot, "ddc").apply { mkdirs() }
+            val kernelDir = java.io.File(tempRoot, "kernel").apply { mkdirs() }
+            java.io.File(ddcDir, "Sony WH-1000XM4.vdc").writeBytes("sony".toByteArray())
+            java.io.File(ddcDir, "Unused.vdc").writeBytes("unused".toByteArray())
+            java.io.File(kernelDir, "room.irs").writeBytes(byteArrayOf(1, 2))
+            java.io.File(kernelDir, "unused.wav").writeBytes(byteArrayOf(9))
+
+            val payload =
+                buildPresetPackPayloadFromFiles(
+                    selectedPresets =
+                        listOf(
+                            preset("Warm", ddc = "Sony WH-1000XM4.vdc", kernel = "room.irs"),
+                            preset("Bright", kernel = "ROOM.IRS"),
+                        ),
+                    ddcDirectory = ddcDir,
+                    kernelDirectory = kernelDir,
+                )
+
+            assertEquals(setOf("Sony WH-1000XM4.vdc"), payload.ddcFiles.keys)
+            assertEquals(setOf("room.irs"), payload.kernelFiles.keys)
+            assertArrayEquals(byteArrayOf(1, 2), payload.kernelFiles["room.irs"])
+        } finally {
+            tempRoot.deleteRecursively()
+        }
     }
 
     private fun storedZipOf(vararg entries: Pair<String, ByteArray>): ByteArray {

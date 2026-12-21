@@ -35,6 +35,18 @@ import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
 import com.llsl.viper4android.data.model.Preset
+import com.llsl.viper4android.data.presetpack.PRESET_PACK_EXTENSION
+import com.llsl.viper4android.data.presetpack.ParsedPresetPack
+import com.llsl.viper4android.data.presetpack.PresetPackConflictPolicy
+import com.llsl.viper4android.data.presetpack.PresetPackException
+import com.llsl.viper4android.data.presetpack.PresetPackExistingPreset
+import com.llsl.viper4android.data.presetpack.PresetPackFailureReason
+import com.llsl.viper4android.data.presetpack.buildPresetPackPayloadFromFiles
+import com.llsl.viper4android.data.presetpack.findPresetPackConflicts
+import com.llsl.viper4android.data.presetpack.isPresetPackFileName
+import com.llsl.viper4android.data.presetpack.planPresetPackImport
+import com.llsl.viper4android.data.presetpack.readPresetPack
+import com.llsl.viper4android.data.presetpack.writePresetPack
 import com.llsl.viper4android.data.repository.StartupPrefsCache
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.FILTER_MODE_EXCLUDE
@@ -98,6 +110,9 @@ import com.llsl.viper4android.ui.screens.preset.PresetImportFailure
 import com.llsl.viper4android.ui.screens.preset.PresetImportFailureReason
 import com.llsl.viper4android.ui.screens.preset.PresetImportParseResult
 import com.llsl.viper4android.ui.screens.preset.PresetImportReviewState
+import com.llsl.viper4android.ui.screens.preset.PresetPackImportFailure
+import com.llsl.viper4android.ui.screens.preset.PresetPackImportPreview
+import com.llsl.viper4android.ui.screens.preset.PresetPackImportState
 import com.llsl.viper4android.ui.screens.preset.RawPresetImportFile
 import com.llsl.viper4android.ui.screens.preset.importPresetBatch
 import com.llsl.viper4android.ui.screens.preset.parsePresetImportJson
@@ -299,6 +314,9 @@ class MainViewModel
         val presetBatchImportSummary: StateFlow<PresetBatchImportSummary>
             field: MutableStateFlow<PresetBatchImportSummary> = MutableStateFlow(PresetBatchImportSummary())
 
+        val presetPackImportState: StateFlow<PresetPackImportState>
+            field: MutableStateFlow<PresetPackImportState> = MutableStateFlow(PresetPackImportState())
+
         val themeMode: StateFlow<ViperThemeMode>
             field: MutableStateFlow<ViperThemeMode> =
             MutableStateFlow(StartupPrefsCache.readThemeMode(application))
@@ -426,6 +444,7 @@ class MainViewModel
         private var viperService: ViperService? = null
         private var serviceBound = false
         private val audioOutputDetector = AudioOutputDetector(application)
+        private var pendingPresetPack: ParsedPresetPack? = null
         private var eqPresetsJob: Job? = null
         private var dsPresetsJob: Job? = null
         private var updateCheckJob: Job? = null
@@ -2019,7 +2038,7 @@ class MainViewModel
 
         private fun writePresetMirrorFile(preset: Preset) {
             try {
-                val file = File(getFilesDir("Preset"), "${preset.name}.json")
+                val file = File(getFilesDir("Preset"), "${sanitizePresetFileName(preset.name)}.json")
                 val json = formatPresetExportJson(preset)
                 FileOutputStream(file).use { fos ->
                     fos.write(json.toByteArray(Charsets.UTF_8))
@@ -2230,9 +2249,55 @@ class MainViewModel
             uri: Uri,
             onReviewReady: () -> Unit,
         ) {
+            pendingPresetPack = null
+            presetPackImportState.value = PresetPackImportState()
             presetImportReviewState.value = PresetImportReviewState(loading = true)
             viewModelScope.launch(Dispatchers.IO) {
                 val fileName = queryDisplayName(uri) ?: "import.json"
+                if (isPresetPackFileName(fileName)) {
+                    presetImportReviewState.value = PresetImportReviewState()
+                    presetPackImportState.value = PresetPackImportState(loading = true)
+                    val parsedResult = readPresetPackUri(uri)
+                    val parsed =
+                        parsedResult.getOrNull()
+                            ?: run {
+                                val reason =
+                                    (parsedResult.exceptionOrNull() as? PresetPackException)?.reason
+                                        ?: PresetPackFailureReason.INVALID_ARCHIVE
+                                presetPackImportState.value =
+                                    PresetPackImportState(
+                                        failure = PresetPackImportFailure(fileName, reason),
+                                    )
+                                null
+                            }
+                    if (parsed != null) {
+                        val conflicts =
+                            findPresetPackConflicts(
+                                payload = parsed.payload,
+                                existingPresetNames = repository.getPresetMetaMap().keys,
+                                existingDdcFiles = readExistingPackAssets("DDC", parsed.payload.ddcFiles.keys),
+                                existingKernelFiles = readExistingPackAssets("Kernel", parsed.payload.kernelFiles.keys),
+                            )
+                        pendingPresetPack = parsed
+                        presetPackImportState.value =
+                            PresetPackImportState(
+                                preview =
+                                    PresetPackImportPreview(
+                                        fileName = fileName,
+                                        presetNames = parsed.payload.presets.map { it.name.trim() },
+                                        ddcFileNames =
+                                            parsed.payload.ddcFiles.keys
+                                                .sorted(),
+                                        kernelFileNames =
+                                            parsed.payload.kernelFiles.keys
+                                                .sorted(),
+                                        conflictSummary = conflicts,
+                                    ),
+                            )
+                    }
+                    launch(Dispatchers.Main) { onReviewReady() }
+                    return@launch
+                }
                 val reviewState =
                     when {
                         !fileName.endsWith(".json", ignoreCase = true) -> {
@@ -2272,6 +2337,127 @@ class MainViewModel
                 presetImportReviewState.value = reviewState
                 launch(Dispatchers.Main) { onReviewReady() }
             }
+        }
+
+        private fun readPresetPackUri(uri: Uri): Result<ParsedPresetPack> =
+            try {
+                val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                if (input == null) {
+                    Result.failure(PresetPackException(PresetPackFailureReason.INVALID_ARCHIVE))
+                } else {
+                    input.use { stream -> readPresetPack(stream) }
+                }
+            } catch (e: Exception) {
+                FileLogger.e("ViewModel", "Failed to read preset pack URI $uri", e)
+                Result.failure(PresetPackException(PresetPackFailureReason.INVALID_ARCHIVE, e))
+            }
+
+        private fun readExistingPackAssets(
+            dirName: String,
+            assetNames: Collection<String>,
+        ): Map<String, ByteArray> {
+            val dir = getFilesDir(dirName)
+            val result = LinkedHashMap<String, ByteArray>()
+            assetNames.forEach { name ->
+                val file = File(dir, name)
+                if (file.isFile) {
+                    try {
+                        result[name] = file.readBytes()
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "Failed to read existing pack asset ${file.name}", e)
+                    }
+                }
+            }
+            return result
+        }
+
+        fun applyPresetPackImport(
+            presetPolicy: PresetPackConflictPolicy,
+            assetPolicy: PresetPackConflictPolicy,
+            onResult: (Boolean) -> Unit,
+        ) {
+            if (presetPackImportState.value.saving) return
+            val parsed = pendingPresetPack
+            if (parsed == null) {
+                onResult(false)
+                return
+            }
+            presetPackImportState.update { it.copy(saving = true) }
+            viewModelScope.launch(Dispatchers.IO) {
+                val saved =
+                    try {
+                        val payload = parsed.payload
+                        val existingPresets =
+                            repository.getPresetMetaMap().mapValues { (_, meta) ->
+                                PresetPackExistingPreset(id = meta.id, isFavorite = meta.isFavorite)
+                            }
+                        val plan =
+                            planPresetPackImport(
+                                payload = payload,
+                                existingPresets = existingPresets,
+                                existingDdcFiles = readExistingPackAssets("DDC", payload.ddcFiles.keys),
+                                existingKernelFiles = readExistingPackAssets("Kernel", payload.kernelFiles.keys),
+                                presetPolicy = presetPolicy,
+                                assetPolicy = assetPolicy,
+                            )
+                        val ddcDir = getFilesDir("DDC")
+                        val kernelDir = getFilesDir("Kernel")
+                        plan.ddcFilesToWrite.forEach { (name, bytes) ->
+                            writePackAssetFile(ddcDir, name, bytes)
+                        }
+                        plan.kernelFilesToWrite.forEach { (name, bytes) ->
+                            writePackAssetFile(kernelDir, name, bytes)
+                        }
+                        repository.upsertPresetBatch(plan.toInsert, plan.toUpdate)
+                        plan.toInsert.forEach { writePresetMirrorFile(it) }
+                        plan.toUpdate.forEach { writePresetMirrorFile(it) }
+                        if (plan.ddcFilesToWrite.isNotEmpty() || plan.kernelFilesToWrite.isNotEmpty()) {
+                            refreshFileLists()
+                        }
+                        if (plan.ddcFilesToWrite.isNotEmpty()) {
+                            onDdcFilesReplaced(plan.ddcFilesToWrite.keys)
+                        }
+                        if (plan.kernelFilesToWrite.isNotEmpty()) {
+                            onKernelFilesReplaced(plan.kernelFilesToWrite.keys)
+                        }
+                        true
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "applyPresetPackImport failed", e)
+                        false
+                    }
+                if (saved) {
+                    pendingPresetPack = null
+                }
+                presetPackImportState.update { it.copy(saving = false) }
+                launch(Dispatchers.Main) { onResult(saved) }
+            }
+        }
+
+        private fun writePackAssetFile(
+            dir: File,
+            name: String,
+            bytes: ByteArray,
+        ) {
+            val target = File(dir, name)
+            val temp = File(dir, ".$name.tmp")
+            try {
+                FileOutputStream(temp).use { fos ->
+                    fos.write(bytes)
+                    fos.fd.sync()
+                }
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+            } catch (e: Exception) {
+                temp.delete()
+                throw e
+            }
+        }
+
+        fun dismissPresetPackImport() {
+            pendingPresetPack = null
+            presetPackImportState.value = PresetPackImportState()
         }
 
         fun setAbPreviewSlot(
@@ -2837,6 +3023,90 @@ class MainViewModel
                 }
             }
         }
+
+        fun exportPresetPackToUri(
+            presetIds: Collection<Long>,
+            uri: Uri,
+            onResult: (Boolean) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok =
+                    try {
+                        val presets = loadSelectedPresets(presetIds)
+                        if (presets.isEmpty()) {
+                            false
+                        } else {
+                            val payload =
+                                buildPresetPackPayloadFromFiles(
+                                    selectedPresets = presets,
+                                    ddcDirectory = getFilesDir("DDC"),
+                                    kernelDirectory = getFilesDir("Kernel"),
+                                )
+                            val context = getApplication<Application>()
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                writePresetPack(out, payload)
+                            } != null
+                        }
+                    } catch (e: Exception) {
+                        FileLogger.e("ViewModel", "exportPresetPackToUri failed", e)
+                        false
+                    }
+                launch(Dispatchers.Main) { onResult(ok) }
+            }
+        }
+
+        fun preparePresetPackShareUri(
+            presetIds: Collection<Long>,
+            onResult: (Uri?, String?) -> Unit,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val presets = loadSelectedPresets(presetIds)
+                    if (presets.isEmpty()) {
+                        launch(Dispatchers.Main) { onResult(null, null) }
+                        return@launch
+                    }
+                    val payload =
+                        buildPresetPackPayloadFromFiles(
+                            selectedPresets = presets,
+                            ddcDirectory = getFilesDir("DDC"),
+                            kernelDirectory = getFilesDir("Kernel"),
+                        )
+                    val context = getApplication<Application>()
+                    val shareDir = File(context.cacheDir, "presets").apply { mkdirs() }
+                    shareDir.listFiles()?.forEach { file ->
+                        if (file.isFile && System.currentTimeMillis() - file.lastModified() > 60_000L) {
+                            file.delete()
+                        }
+                    }
+                    val fileName =
+                        if (presets.size == 1) {
+                            "${sanitizePresetFileName(presets.single().name)}.$PRESET_PACK_EXTENSION"
+                        } else {
+                            "viper4android-presets.$PRESET_PACK_EXTENSION"
+                        }
+                    val outFile = File(shareDir, fileName)
+                    FileOutputStream(outFile).use { fos ->
+                        writePresetPack(fos, payload)
+                    }
+                    val uri =
+                        FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            outFile,
+                        )
+                    launch(Dispatchers.Main) { onResult(uri, fileName) }
+                } catch (e: Exception) {
+                    FileLogger.e("ViewModel", "preparePresetPackShareUri failed", e)
+                    launch(Dispatchers.Main) { onResult(null, null) }
+                }
+            }
+        }
+
+        private suspend fun loadSelectedPresets(presetIds: Collection<Long>): List<Preset> =
+            presetIds
+                .distinct()
+                .mapNotNull { id -> repository.getPresetById(id) }
 
         private var pendingRestoreArchive: ParsedBackupArchive? = null
 

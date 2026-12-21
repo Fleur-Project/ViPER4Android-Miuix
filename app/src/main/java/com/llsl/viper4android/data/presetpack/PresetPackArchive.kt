@@ -5,6 +5,7 @@ import com.llsl.viper4android.data.model.Preset
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -13,6 +14,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 const val PRESET_PACK_EXTENSION = "viperpack"
+const val PRESET_PACK_MIME_TYPE = "application/zip"
 const val PRESET_PACK_FORMAT = "viper4android-preset-pack"
 const val PRESET_PACK_VERSION = 1
 const val PACK_ENTRY_MANIFEST = "manifest.json"
@@ -83,6 +85,7 @@ fun buildPresetPackPayload(
     installedDdcFiles: Map<String, ByteArray>,
     installedKernelFiles: Map<String, ByteArray>,
 ): PresetPackPayload {
+    val references = collectPresetPackReferences(selectedPresets)
     val ddcByKey =
         installedDdcFiles.entries
             .filter { isSafePackAssetFileName(it.key) && hasAssetExtension(it.key, "vdc") }
@@ -96,6 +99,69 @@ fun buildPresetPackPayload(
 
     val bundledDdc = LinkedHashMap<String, ByteArray>()
     val bundledKernels = LinkedHashMap<String, ByteArray>()
+    references.ddcKeys.forEach { key ->
+        ddcByKey[key]?.let { bundledDdc[it.key] = it.value }
+    }
+    references.kernelKeys.forEach { key ->
+        kernelByKey[key]?.let { bundledKernels[it.key] = it.value }
+    }
+
+    return PresetPackPayload(
+        presets = selectedPresets,
+        ddcFiles = bundledDdc,
+        kernelFiles = bundledKernels,
+    )
+}
+
+fun buildPresetPackPayloadFromFiles(
+    selectedPresets: List<Preset>,
+    ddcDirectory: File,
+    kernelDirectory: File,
+): PresetPackPayload {
+    val references = collectPresetPackReferences(selectedPresets)
+    val ddcByKey =
+        ddcDirectory
+            .listFiles { file -> file.isFile && isSafePackAssetFileName(file.name) && hasAssetExtension(file.name, "vdc") }
+            .orEmpty()
+            .sortedBy { it.name }
+            .associateBy { normalizePackDdcKey(it.name) }
+    val kernelByKey =
+        kernelDirectory
+            .listFiles { file -> file.isFile && isSafePackAssetFileName(file.name) && hasKernelExtension(file.name) }
+            .orEmpty()
+            .sortedBy { it.name }
+            .associateBy { normalizePackKernelKey(it.name) }
+
+    val bundledDdc = LinkedHashMap<String, ByteArray>()
+    val bundledKernels = LinkedHashMap<String, ByteArray>()
+    references.ddcKeys.forEach { key ->
+        ddcByKey[key]?.let { file ->
+            if (file.length() > MAX_PACK_ASSET_ENTRY_BYTES) fail(PresetPackFailureReason.ENTRY_TOO_LARGE)
+            bundledDdc[file.name] = file.readBytes()
+        }
+    }
+    references.kernelKeys.forEach { key ->
+        kernelByKey[key]?.let { file ->
+            if (file.length() > MAX_PACK_ASSET_ENTRY_BYTES) fail(PresetPackFailureReason.ENTRY_TOO_LARGE)
+            bundledKernels[file.name] = file.readBytes()
+        }
+    }
+
+    return PresetPackPayload(
+        presets = selectedPresets,
+        ddcFiles = bundledDdc,
+        kernelFiles = bundledKernels,
+    )
+}
+
+private data class PresetPackReferences(
+    val ddcKeys: Set<String>,
+    val kernelKeys: Set<String>,
+)
+
+private fun collectPresetPackReferences(selectedPresets: List<Preset>): PresetPackReferences {
+    val ddcKeys = LinkedHashSet<String>()
+    val kernelKeys = LinkedHashSet<String>()
     selectedPresets.forEach { preset ->
         val root = runCatching { JSONObject(preset.settingsJson) }.getOrNull() ?: return@forEach
         val ddcReference =
@@ -105,7 +171,7 @@ fun buildPresetPackPayload(
                 ?.trim()
                 .orEmpty()
         if (ddcReference.isNotEmpty()) {
-            ddcByKey[normalizePackDdcKey(ddcReference)]?.let { bundledDdc[it.key] = it.value }
+            ddcKeys += normalizePackDdcKey(ddcReference)
         }
         val kernelReference =
             root
@@ -114,15 +180,10 @@ fun buildPresetPackPayload(
                 ?.trim()
                 .orEmpty()
         if (kernelReference.isNotEmpty()) {
-            kernelByKey[normalizePackKernelKey(kernelReference)]?.let { bundledKernels[it.key] = it.value }
+            kernelKeys += normalizePackKernelKey(kernelReference)
         }
     }
-
-    return PresetPackPayload(
-        presets = selectedPresets,
-        ddcFiles = bundledDdc,
-        kernelFiles = bundledKernels,
-    )
+    return PresetPackReferences(ddcKeys = ddcKeys, kernelKeys = kernelKeys)
 }
 
 fun writePresetPack(
@@ -196,6 +257,8 @@ fun readPresetPack(inputStream: InputStream): Result<ParsedPresetPack> =
         Result.failure(PresetPackException(PresetPackFailureReason.INVALID_ARCHIVE, e))
     }
 
+fun isPresetPackFileName(fileName: String): Boolean = fileName.trim().endsWith(".$PRESET_PACK_EXTENSION", ignoreCase = true)
+
 fun isSafePresetPackEntryName(name: String): Boolean {
     if (name.isEmpty() || name.length > MAX_PACK_FILE_NAME_LENGTH * 2) return false
     if (name.any { it.code < 0x20 }) return false
@@ -209,10 +272,12 @@ private fun validatePackAssets(
     files: Map<String, ByteArray>,
     ddc: Boolean,
 ) {
+    val lowerNames = HashSet<String>(files.size)
     files.forEach { (name, bytes) ->
         if (!isSafePackAssetFileName(name)) fail(PresetPackFailureReason.INVALID_ASSET_NAME)
         val extensionAllowed = if (ddc) hasAssetExtension(name, "vdc") else hasKernelExtension(name)
         if (!extensionAllowed) fail(PresetPackFailureReason.INVALID_ASSET_TYPE)
+        if (!lowerNames.add(name.lowercase())) fail(PresetPackFailureReason.DUPLICATE_ENTRY)
         if (bytes.size > MAX_PACK_ASSET_ENTRY_BYTES) fail(PresetPackFailureReason.ENTRY_TOO_LARGE)
     }
 }
@@ -232,6 +297,8 @@ private fun readPresetPackOrThrow(inputStream: InputStream): ParsedPresetPack {
     var presets: List<Preset>? = null
     val ddcFiles = LinkedHashMap<String, ByteArray>()
     val kernelFiles = LinkedHashMap<String, ByteArray>()
+    val ddcNames = HashSet<String>()
+    val kernelNames = HashSet<String>()
     val seenEntries = HashSet<String>()
     var entryCount = 0
     var totalUncompressed = 0L
@@ -283,6 +350,7 @@ private fun readPresetPackOrThrow(inputStream: InputStream): ParsedPresetPack {
                         val fileName = name.removePrefix(PACK_DIR_DDC)
                         if (!isSafePackAssetFileName(fileName)) fail(PresetPackFailureReason.INVALID_ASSET_NAME)
                         if (!hasAssetExtension(fileName, "vdc")) fail(PresetPackFailureReason.INVALID_ASSET_TYPE)
+                        if (!ddcNames.add(fileName.lowercase())) fail(PresetPackFailureReason.DUPLICATE_ENTRY)
                         ddcFiles[fileName] = bytes
                     }
 
@@ -290,6 +358,7 @@ private fun readPresetPackOrThrow(inputStream: InputStream): ParsedPresetPack {
                         val fileName = name.removePrefix(PACK_DIR_KERNELS)
                         if (!isSafePackAssetFileName(fileName)) fail(PresetPackFailureReason.INVALID_ASSET_NAME)
                         if (!hasKernelExtension(fileName)) fail(PresetPackFailureReason.INVALID_ASSET_TYPE)
+                        if (!kernelNames.add(fileName.lowercase())) fail(PresetPackFailureReason.DUPLICATE_ENTRY)
                         kernelFiles[fileName] = bytes
                     }
                 }
