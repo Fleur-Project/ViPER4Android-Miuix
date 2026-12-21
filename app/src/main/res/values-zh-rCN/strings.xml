@@ -29,12 +29,14 @@
     <string name="home_save_current_desc">Store the current effects as a preset</string>
     <string name="home_open_presets">Open presets</string>
     <string name="home_open_presets_desc">Browse and load saved presets</string>
+    <string name="home_open_presets_more_favorites">%1$d more favorites · Browse saved presets</string>
     <string name="home_quick_controls">Quick controls</string>
     <string name="home_quick_controls_customize_title">Customize Quick controls</string>
     <string name="home_quick_controls_selected">Shown on Home</string>
     <string name="home_quick_controls_available">More effects</string>
     <string name="home_quick_controls_count">%1$d selected</string>
     <string name="home_quick_controls_min_hint">Keep at least one control</string>
+    <string name="home_quick_controls_requires_master">Turn on Master Enable to toggle quick controls</string>
     <string name="home_quick_controls_drag_handle">Reorder %1$s</string>
     <string name="home_master_off">Master is off. Turn it on from Home.</string>
     <string name="home_driver_idle">Idle</string>

@@ -5,18 +5,23 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,17 +40,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
+import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.UiDimens
+import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.screens.main.DriverStatus
 import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
@@ -54,6 +63,7 @@ import com.llsl.viper4android.ui.screens.main.totalCount
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -73,6 +83,9 @@ import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
+private const val MAX_HOME_FAVORITES = 4
+private val HomeWideMaxContentWidth = 840.dp
+
 @Composable
 fun HomePage(
     state: EffectState,
@@ -89,6 +102,7 @@ fun HomePage(
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
+    lastLoadedPresetId: Long? = null,
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
     onOpenDriverStatus: () -> Unit = {},
@@ -100,154 +114,301 @@ fun HomePage(
             QuickControlsCatalog.resolveItems(QuickControlsCatalog.sanitizeKeys(quickControlKeys))
         }
 
-    LazyColumn(
-        state = listState,
-        contentPadding = contentPadding,
-        overscrollEffect = null,
-        modifier = modifier,
-    ) {
-        if (setupBannerRes != null) {
-            item(key = "setup_attention_banner", contentType = "setup_banner") {
-                SetupAttentionBanner(
-                    message = stringResource(setupBannerRes),
-                    onClick = onOpenSetup,
-                    modifier = Modifier.padding(bottom = UiDimens.Large),
-                )
-            }
-        }
-        item(key = "master_hero", contentType = "hero") {
-            MasterHero(
-                masterOn = state.masterEnable,
-                driverStatus = driverStatus,
-                deviceName = activeDeviceName,
-                onToggle = { onToggleMaster(!state.masterEnable) },
-                onOpenDriverStatus = onOpenDriverStatus,
-                modifier = Modifier.padding(bottom = UiDimens.Large),
-            )
-        }
-
-        item(key = "signal_path_title", contentType = "section_title") {
-            DialogSectionLabel(
-                label = stringResource(R.string.home_signal_path),
-                modifier = Modifier,
-            )
-        }
-        item(key = "signal_path", contentType = "section_card") {
-            DialogCard(modifier = Modifier.padding(bottom = UiDimens.Large)) {
-                signalStages.forEachIndexed { index, stage ->
-                    val activeStageCount = stage.activeCount(state)
-                    NavRow(
-                        label = stringResource(stage.labelRes),
-                        subtitle =
-                            stringResource(
-                                R.string.home_stage_count,
-                                activeStageCount,
-                                stage.totalCount(),
-                            ),
-                        leadingSymbol = stage.symbol(),
-                        statusColor =
-                            if (activeStageCount > 0) {
-                                MiuixTheme.colorScheme.primary
-                            } else {
-                                null
-                            },
-                        onClick = { onOpenTuneCategory(stage) },
-                    )
-                    if (index != signalStages.lastIndex) {
-                        RowDivider()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
+        LazyColumn(
+            state = listState,
+            contentPadding = contentPadding,
+            overscrollEffect = null,
+            horizontalAlignment = if (isWideWindow) Alignment.CenterHorizontally else Alignment.Start,
+            modifier = modifier,
+        ) {
+            if (isWideWindow) {
+                item(key = "home_wide_columns", contentType = "wide_columns") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                        verticalAlignment = Alignment.Top,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = HomeWideMaxContentWidth),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            if (setupBannerRes != null) {
+                                SetupAttentionBanner(
+                                    message = stringResource(setupBannerRes),
+                                    onClick = onOpenSetup,
+                                    modifier = Modifier.padding(bottom = UiDimens.Large),
+                                )
+                            }
+                            MasterHero(
+                                masterOn = state.masterEnable,
+                                driverStatus = driverStatus,
+                                deviceName = activeDeviceName,
+                                onToggle = { onToggleMaster(!state.masterEnable) },
+                                onOpenDriverStatus = onOpenDriverStatus,
+                                modifier = Modifier.padding(bottom = UiDimens.Large),
+                            )
+                            DialogSectionLabel(
+                                label = stringResource(R.string.home_signal_path),
+                                modifier = Modifier,
+                            )
+                            SignalPathCard(
+                                state = state,
+                                onOpenTuneCategory = onOpenTuneCategory,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            DialogSectionLabel(
+                                label = stringResource(R.string.menu_presets),
+                                modifier = Modifier,
+                            )
+                            PresetsCard(
+                                lastLoaded = lastLoaded,
+                                lastLoadedPresetId = lastLoadedPresetId,
+                                favoritePresets = favoritePresets,
+                                onLoadPreset = onLoadPreset,
+                                onSaveCurrent = onSaveCurrent,
+                                onOpenPresets = onOpenPresets,
+                                modifier = Modifier.padding(bottom = UiDimens.Large),
+                            )
+                            QuickControlsHeader(
+                                onCustomizeQuickControls = onCustomizeQuickControls,
+                            )
+                            if (!state.masterEnable) {
+                                QuickControlsPrerequisiteHint()
+                            }
+                            DialogCard {
+                                quickControlItems.forEachIndexed { index, item ->
+                                    ToggleRow(
+                                        label = stringResource(item.labelRes),
+                                        checked = item.isEnabled(state),
+                                        enabled = state.masterEnable,
+                                        onCheckedChange = { enabled -> onToggleQuickControl(item.key, enabled) },
+                                    )
+                                    if (index != quickControlItems.lastIndex) {
+                                        RowDivider()
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        item(key = "presets_title", contentType = "section_title") {
-            DialogSectionLabel(
-                label = stringResource(R.string.menu_presets),
-                modifier = Modifier,
-            )
-        }
-        item(key = "presets", contentType = "section_card") {
-            DialogCard(modifier = Modifier.padding(bottom = UiDimens.Large)) {
-                InfoRow(
-                    label = stringResource(R.string.home_last_loaded),
-                    value = lastLoaded ?: stringResource(R.string.home_none_loaded),
-                )
-                if (favoritePresets.isNotEmpty()) {
-                    favoritePresets.take(4).forEach { favorite ->
-                        RowDivider()
-                        NavRow(
-                            label = favorite.name,
-                            subtitle = stringResource(R.string.home_favorite_quick_switch),
-                            leadingSymbol = MiuixIcons.Symbol.FavoritesFill,
-                            statusColor =
-                                if (favorite.name == lastLoaded) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    null
-                                },
-                            onClick = { onLoadPreset(favorite.id) },
+            } else {
+                if (setupBannerRes != null) {
+                    item(key = "setup_attention_banner", contentType = "setup_banner") {
+                        SetupAttentionBanner(
+                            message = stringResource(setupBannerRes),
+                            onClick = onOpenSetup,
+                            modifier = Modifier.padding(bottom = UiDimens.Large),
                         )
                     }
                 }
-                RowDivider()
-                NavRow(
-                    label = stringResource(R.string.home_save_current),
-                    subtitle = stringResource(R.string.home_save_current_desc),
-                    leadingSymbol = MiuixIcons.Symbol.Add,
-                    onClick = onSaveCurrent,
-                )
-                RowDivider()
-                NavRow(
-                    label = stringResource(R.string.home_open_presets),
-                    subtitle = stringResource(R.string.home_open_presets_desc),
-                    leadingSymbol = MiuixIcons.Symbol.Playlist,
-                    onClick = onOpenPresets,
-                )
-            }
-        }
-
-        item(key = "quick_controls_title", contentType = "section_title") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DialogSectionLabel(
-                    label = stringResource(R.string.home_quick_controls),
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = stringResource(R.string.action_customize),
-                    onClick = onCustomizeQuickControls,
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            color = Color.Transparent,
-                            disabledColor = Color.Transparent,
-                            textColor = MiuixTheme.colorScheme.primary,
-                            disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
-                        ),
-                    minWidth = UiDimens.None,
-                    minHeight = UiDimens.MinTouchTarget,
-                    insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
-                    textStyle = MiuixTheme.textStyles.footnote1,
-                )
-            }
-        }
-        item(key = "quick_controls", contentType = "section_card") {
-            DialogCard {
-                quickControlItems.forEachIndexed { index, item ->
-                    ToggleRow(
-                        label = stringResource(item.labelRes),
-                        checked = item.isEnabled(state),
-                        enabled = state.masterEnable,
-                        onCheckedChange = { enabled -> onToggleQuickControl(item.key, enabled) },
+                item(key = "master_hero", contentType = "hero") {
+                    MasterHero(
+                        masterOn = state.masterEnable,
+                        driverStatus = driverStatus,
+                        deviceName = activeDeviceName,
+                        onToggle = { onToggleMaster(!state.masterEnable) },
+                        onOpenDriverStatus = onOpenDriverStatus,
+                        modifier = Modifier.padding(bottom = UiDimens.Large),
                     )
-                    if (index != quickControlItems.lastIndex) {
-                        RowDivider()
+                }
+
+                item(key = "signal_path_title", contentType = "section_title") {
+                    DialogSectionLabel(
+                        label = stringResource(R.string.home_signal_path),
+                        modifier = Modifier,
+                    )
+                }
+                item(key = "signal_path", contentType = "section_card") {
+                    SignalPathCard(
+                        state = state,
+                        onOpenTuneCategory = onOpenTuneCategory,
+                        modifier = Modifier.padding(bottom = UiDimens.Large),
+                    )
+                }
+
+                item(key = "presets_title", contentType = "section_title") {
+                    DialogSectionLabel(
+                        label = stringResource(R.string.menu_presets),
+                        modifier = Modifier,
+                    )
+                }
+                item(key = "presets", contentType = "section_card") {
+                    PresetsCard(
+                        lastLoaded = lastLoaded,
+                        lastLoadedPresetId = lastLoadedPresetId,
+                        favoritePresets = favoritePresets,
+                        onLoadPreset = onLoadPreset,
+                        onSaveCurrent = onSaveCurrent,
+                        onOpenPresets = onOpenPresets,
+                        modifier = Modifier.padding(bottom = UiDimens.Large),
+                    )
+                }
+
+                item(key = "quick_controls_title", contentType = "section_title") {
+                    QuickControlsHeader(onCustomizeQuickControls = onCustomizeQuickControls)
+                }
+                if (!state.masterEnable) {
+                    item(key = "quick_controls_hint", contentType = "section_hint") {
+                        QuickControlsPrerequisiteHint()
+                    }
+                }
+                itemsIndexed(
+                    items = quickControlItems,
+                    key = { _, item -> "qc:${item.key}" },
+                    contentType = { _, _ -> "quick_control" },
+                ) { index, item ->
+                    GroupedCardRow(
+                        isFirst = index == 0,
+                        isLast = index == quickControlItems.lastIndex,
+                    ) {
+                        Column {
+                            ToggleRow(
+                                label = stringResource(item.labelRes),
+                                checked = item.isEnabled(state),
+                                enabled = state.masterEnable,
+                                onCheckedChange = { enabled -> onToggleQuickControl(item.key, enabled) },
+                            )
+                            if (index != quickControlItems.lastIndex) {
+                                RowDivider()
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SignalPathCard(
+    state: EffectState,
+    onOpenTuneCategory: (TuneCategory) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DialogCard(modifier = modifier) {
+        signalStages.forEachIndexed { index, stage ->
+            val activeStageCount = stage.activeCount(state)
+            NavRow(
+                label = stringResource(stage.labelRes),
+                subtitle =
+                    stringResource(
+                        R.string.home_stage_count,
+                        activeStageCount,
+                        stage.totalCount(),
+                    ),
+                leadingSymbol = stage.symbol(),
+                statusColor =
+                    if (activeStageCount > 0) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        null
+                    },
+                onClick = { onOpenTuneCategory(stage) },
+            )
+            if (index != signalStages.lastIndex) {
+                RowDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetsCard(
+    lastLoaded: String?,
+    lastLoadedPresetId: Long?,
+    favoritePresets: List<Preset>,
+    onLoadPreset: (Long) -> Unit,
+    onSaveCurrent: () -> Unit,
+    onOpenPresets: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val visibleFavorites = remember(favoritePresets) { favoritePresets.take(MAX_HOME_FAVORITES) }
+    val hiddenFavoritesCount = (favoritePresets.size - visibleFavorites.size).coerceAtLeast(0)
+    DialogCard(modifier = modifier) {
+        InfoRow(
+            label = stringResource(R.string.home_last_loaded),
+            value = lastLoaded ?: stringResource(R.string.home_none_loaded),
+        )
+        visibleFavorites.forEach { favorite ->
+            RowDivider()
+            NavRow(
+                label = favorite.name,
+                leadingSymbol = MiuixIcons.Symbol.FavoritesFill,
+                statusColor =
+                    if (lastLoadedPresetId != null && favorite.id == lastLoadedPresetId) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        null
+                    },
+                onClick = { onLoadPreset(favorite.id) },
+            )
+        }
+        RowDivider()
+        NavRow(
+            label = stringResource(R.string.home_save_current),
+            subtitle = stringResource(R.string.home_save_current_desc),
+            leadingSymbol = MiuixIcons.Symbol.Add,
+            onClick = onSaveCurrent,
+        )
+        RowDivider()
+        NavRow(
+            label = stringResource(R.string.home_open_presets),
+            subtitle =
+                if (hiddenFavoritesCount > 0) {
+                    stringResource(R.string.home_open_presets_more_favorites, hiddenFavoritesCount)
+                } else {
+                    stringResource(R.string.home_open_presets_desc)
+                },
+            leadingSymbol = MiuixIcons.Symbol.Playlist,
+            onClick = onOpenPresets,
+        )
+    }
+}
+
+@Composable
+private fun QuickControlsHeader(onCustomizeQuickControls: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallTitle(
+            text = stringResource(R.string.home_quick_controls),
+            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            text = stringResource(R.string.action_customize),
+            onClick = onCustomizeQuickControls,
+            colors =
+                ButtonDefaults.textButtonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    textColor = MiuixTheme.colorScheme.primary,
+                    disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                ),
+            minWidth = UiDimens.None,
+            minHeight = UiDimens.MinTouchTarget,
+            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
+            textStyle = MiuixTheme.textStyles.footnote1,
+        )
+    }
+}
+
+@Composable
+private fun QuickControlsPrerequisiteHint() {
+    Text(
+        text = stringResource(R.string.home_quick_controls_requires_master),
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = UiDimens.Standard)
+                .padding(bottom = UiDimens.Medium),
+    )
 }
 
 @Composable
@@ -261,6 +422,7 @@ private fun MasterHero(
 ) {
     val haptic = LocalHapticFeedback.current
     val semanticColors = ViperThemeTokens.semanticColors
+    val canToggleMaster = !driverStatus.probed || driverStatus.installed || masterOn
     val stateDesc =
         stringResource(
             if (masterOn) R.string.status_active else R.string.status_inactive,
@@ -268,10 +430,10 @@ private fun MasterHero(
     val stateColor by
         animateColorAsState(
             targetValue =
-                if (masterOn) {
-                    MiuixTheme.colorScheme.onSurface
-                } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                when {
+                    !canToggleMaster -> MiuixTheme.colorScheme.disabledOnSurface
+                    masterOn -> MiuixTheme.colorScheme.onSurface
+                    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                 },
             label = "masterStateColor",
         )
@@ -288,10 +450,10 @@ private fun MasterHero(
     val powerContentColor by
         animateColorAsState(
             targetValue =
-                if (masterOn) {
-                    MiuixTheme.colorScheme.onPrimary
-                } else {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                when {
+                    !canToggleMaster -> MiuixTheme.colorScheme.disabledOnSurface
+                    masterOn -> MiuixTheme.colorScheme.onPrimary
+                    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                 },
             label = "masterPowerContent",
         )
@@ -312,6 +474,7 @@ private fun MasterHero(
                 Modifier
                     .fillMaxWidth()
                     .clickable(
+                        enabled = canToggleMaster,
                         interactionSource = toggleInteractionSource,
                         indication = LocalIndication.current,
                         role = Role.Switch,
@@ -331,6 +494,12 @@ private fun MasterHero(
                 Text(
                     text = stringResource(R.string.master_enable),
                     style = MiuixTheme.textStyles.title3,
+                    color =
+                        if (canToggleMaster) {
+                            MiuixTheme.colorScheme.onSurface
+                        } else {
+                            MiuixTheme.colorScheme.disabledOnSurface
+                        },
                 )
                 Spacer(modifier = Modifier.height(UiDimens.XSmall))
                 Text(
@@ -344,6 +513,8 @@ private fun MasterHero(
                         text = deviceName,
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -434,6 +605,8 @@ private fun SetupAttentionBanner(
                 text = message,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(UiDimens.Medium))
