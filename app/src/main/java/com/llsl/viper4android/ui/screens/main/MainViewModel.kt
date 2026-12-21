@@ -257,6 +257,9 @@ class MainViewModel
         val lastLoadedName: StateFlow<String?>
             field: MutableStateFlow<String?> = MutableStateFlow(null)
 
+        val lastLoadedPresetId: StateFlow<Long?>
+            field: MutableStateFlow<Long?> = MutableStateFlow(null)
+
         val themeMode: StateFlow<ViperThemeMode>
             field: MutableStateFlow<ViperThemeMode> =
             MutableStateFlow(StartupPrefsCache.readThemeMode(application))
@@ -638,6 +641,8 @@ class MainViewModel
             StartupPrefsCache.writeSetupCompleted(getApplication(), loadedSetupCompleted)
             val rawQuickControls = repository.getStringPreference(PREF_HOME_QUICK_CONTROLS, "").first()
             quickControlKeys.value = QuickControlsCatalog.deserializeKeys(rawQuickControls)
+            val rawLastPresetId = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "").first()
+            lastLoadedPresetId.value = rawLastPresetId.toLongOrNull()
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -690,6 +695,8 @@ class MainViewModel
                 uiState.value = resetState
                 saveEffectPrefs(repository, resetState)
                 lastLoadedName.value = null
+                lastLoadedPresetId.value = null
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                 viperService?.resetAllEffects(resetState)
             }
         }
@@ -1671,6 +1678,8 @@ class MainViewModel
                 uiState.update { deserializeEffectPrefs(json, it) }
                 saveEffectPrefs(repository, uiState.value)
                 lastLoadedName.value = saved.deviceName
+                lastLoadedPresetId.value = null
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                 dispatchFullState()
             }
         }
@@ -2146,7 +2155,9 @@ class MainViewModel
                 uiState.update { deserializeEffectPrefs(json, it) }
                 saveEffectPrefs(repository, uiState.value)
                 lastLoadedName.value = preset.name
+                lastLoadedPresetId.value = preset.id
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, preset.id.toString())
                 dispatchFullState()
             }
         }
@@ -2164,6 +2175,10 @@ class MainViewModel
             viewModelScope.launch {
                 val preset = repository.getPresetById(id) ?: return@launch
                 repository.deletePresetById(id)
+                if (lastLoadedPresetId.value == id) {
+                    lastLoadedPresetId.value = null
+                    repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                }
                 try {
                     File(getFilesDir("Preset"), "${preset.name}.json").delete()
                 } catch (e: Exception) {
@@ -2191,6 +2206,8 @@ class MainViewModel
                     }
                 }
                 repository.deleteAllPresets()
+                lastLoadedPresetId.value = null
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                 if (showProgress) {
                     completeBulkProgress(NOTIFY_ID_PRESET_CLEAR, notificationTitle, "$successStr: $deleted / $total")
                 }
@@ -2453,6 +2470,8 @@ class MainViewModel
                         if (selection.presets && p.presets.isNotEmpty()) {
                             if (mode == BackupRestoreMode.Replace) {
                                 repository.deleteAllPresets()
+                                lastLoadedPresetId.value = null
+                                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                                 p.presets.forEach { repository.savePreset(it.copy(id = 0)) }
                                 presetsCount = p.presets.size
                             } else {

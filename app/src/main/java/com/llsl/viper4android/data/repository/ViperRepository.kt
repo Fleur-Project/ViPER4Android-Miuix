@@ -292,6 +292,7 @@ class ViperRepository
             const val PREF_MASTER_ENABLE = "master_enable"
             const val PREF_BYPASS = "ab_bypass"
             const val PREF_LAST_PRESET_NAME = "last_preset_name"
+            const val PREF_LAST_PRESET_ID = "last_preset_id"
             const val PREF_AUTO_START = "auto_start"
             const val PREF_GLOBAL_MODE = "global_mode"
             const val PREF_DEBUG_MODE = "debug_mode"
