@@ -292,7 +292,7 @@ fun AboutScreen(
             scrollProgress = { computeHeroScrollProgress(listState) },
             isActive = isTopRoute,
             modifier = Modifier.fillMaxSize(),
-        ) {
+        ) { _ ->
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isCompactHeight = maxHeight < CompactHeroHeightThreshold
                 val constrainedCardModifier = Modifier.widthIn(max = AboutMaxContentWidth)

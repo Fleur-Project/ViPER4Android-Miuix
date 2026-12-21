@@ -5,16 +5,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
-import android.graphics.Paint
-import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -33,48 +34,36 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import com.llsl.viper4android.ui.components.isWideScreenWindow
+import com.llsl.viper4android.ui.components.rememberViperBackdrop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.PI
+import kotlin.math.floor
 
-private const val HERO_MESH_SHADER = """
-uniform float2 uResolution;
-uniform float uTime;
-uniform float4 uBaseColor;
-uniform float4 uPrimaryColor;
-uniform float4 uAccentColor;
-
-half4 main(float2 fragCoord) {
-    float2 uv = fragCoord / max(uResolution, float2(1.0));
-    float2 c1 = float2(0.28 + 0.10 * sin(uTime * 0.7), 0.20 + 0.07 * cos(uTime * 0.5));
-    float2 c2 = float2(0.74 + 0.10 * cos(uTime * 0.6), 0.26 + 0.08 * sin(uTime * 0.8));
-    float d1 = exp(-distance(uv, c1) * 3.1);
-    float d2 = exp(-distance(uv, c2) * 2.9);
-    float bottomFade = smoothstep(0.92, 0.18, uv.y);
-    float3 col = uBaseColor.rgb;
-    col = mix(col, uPrimaryColor.rgb, clamp(d1 * 0.36, 0.0, 0.50) * bottomFade);
-    col = mix(col, uAccentColor.rgb, clamp(d2 * 0.28, 0.0, 0.44) * bottomFade);
-    return half4(col, 1.0);
-}
-"""
+private const val HERO_VISIBLE_ALPHA_THRESHOLD = 0.005f
+private const val OS3_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L
+private const val OS3_HEIGHT_FRACTION = 0.8f
 
 /**
- * Full-screen ambient hero backdrop rendered behind the About page header,
- * fading cleanly into [MiuixTheme.colorScheme.surface] as the user scrolls.
+ * Full-screen HyperOS 3 OS3 hero backdrop rendered behind the About page header,
+ * captured into an isolated [Backdrop] for Logo Blend foreground blur on the hero title.
  */
 @Composable
 fun AboutHeroBackdrop(
     scrollProgress: () -> Float,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
-    content: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.(heroBackdrop: Backdrop?) -> Unit,
 ) {
     val context = LocalContext.current
     val blurEnabled = LocalViperBlurEnabled.current
@@ -82,29 +71,39 @@ fun AboutHeroBackdrop(
     val isPowerSaveMode = rememberPowerSaveMode(context)
     val animatorEnabled = rememberAnimatorEnabled(context)
     val surfaceColor = MiuixTheme.colorScheme.surface
+    val isDark = surfaceColor.luminance() < 0.5f
     val primaryColor = MiuixTheme.colorScheme.primary
     val accentColor = MiuixTheme.colorScheme.tertiaryContainer
+    val useOs3Effect = blurEnabled && shaderSupported && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val animateShader = useOs3Effect && !isPowerSaveMode && animatorEnabled
+    val heroBackdrop = if (useOs3Effect) rememberViperBackdrop(blurEnabled = true) else null
 
-    Box(modifier = modifier) {
-        if (blurEnabled && !isPowerSaveMode && animatorEnabled && shaderSupported &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        ) {
-            ShaderMeshLayer(
-                baseColor = surfaceColor,
-                primaryColor = primaryColor,
-                accentColor = accentColor,
-                isRouteActive = isActive,
-                alphaProvider = { (1f - scrollProgress()).coerceIn(0f, 1f) },
-            )
-        } else {
-            FallbackGradientLayer(
-                baseColor = surfaceColor,
-                primaryColor = primaryColor,
-                accentColor = accentColor,
-                alphaProvider = { (1f - scrollProgress()).coerceIn(0f, 1f) },
-            )
+    BoxWithConstraints(modifier = modifier) {
+        val isWide = isWideScreenWindow(maxWidth, maxHeight)
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (useOs3Effect) {
+                Os3ShaderLayer(
+                    surfaceColor = surfaceColor,
+                    isWide = isWide,
+                    isDark = isDark,
+                    isRouteActive = isActive,
+                    playing = animateShader,
+                    alphaProvider = { (1f - scrollProgress()).coerceIn(0f, 1f) },
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .then(if (heroBackdrop != null) Modifier.layerBackdrop(heroBackdrop) else Modifier),
+                )
+            } else {
+                FallbackGradientLayer(
+                    baseColor = surfaceColor,
+                    primaryColor = primaryColor,
+                    accentColor = accentColor,
+                    alphaProvider = { (1f - scrollProgress()).coerceIn(0f, 1f) },
+                )
+            }
+            content(heroBackdrop)
         }
-        content()
     }
 }
 
@@ -167,75 +166,71 @@ private fun rememberPowerSaveMode(context: Context): Boolean {
     return powerSave
 }
 
-private const val MESH_CYCLE_SECONDS = 14f
-private const val TWO_PI = (2.0 * PI).toFloat()
-
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun ShaderMeshLayer(
-    baseColor: Color,
-    primaryColor: Color,
-    accentColor: Color,
+private fun Os3ShaderLayer(
+    surfaceColor: Color,
+    isWide: Boolean,
+    isDark: Boolean,
     isRouteActive: Boolean,
+    playing: Boolean,
     alphaProvider: () -> Float,
+    modifier: Modifier = Modifier,
 ) {
-    val shader = remember { RuntimeShader(HERO_MESH_SHADER) }
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    val phaseState = remember { mutableFloatStateOf(0f) }
+    val painter = remember { Os3HeroPainter() }
+    val preset = remember(isWide, isDark) { Os3HeroPresets.get(isWide = isWide, isDark = isDark) }
+    val colorStage = remember { Animatable(0f) }
+    val animTime = remember { mutableFloatStateOf(0f) }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val isVisible by remember(isRouteActive, alphaProvider) {
-        derivedStateOf { isRouteActive && alphaProvider() > 0.005f }
+    val shouldAnimate by remember(playing, isRouteActive, alphaProvider) {
+        derivedStateOf { playing && isRouteActive && alphaProvider() > HERO_VISIBLE_ALPHA_THRESHOLD }
     }
 
-    LaunchedEffect(lifecycleOwner, isVisible) {
-        if (!isVisible) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, shouldAnimate, preset) {
+        if (!shouldAnimate) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var lastFrameNs = withFrameNanos { it }
-            val radPerSec = TWO_PI / MESH_CYCLE_SECONDS
+            var targetStage = floor(colorStage.value) + 1f
             while (isActive) {
-                withFrameNanos { frameNs ->
-                    val dtSec = ((frameNs - lastFrameNs).coerceIn(0L, 50_000_000L)) / 1_000_000_000f
-                    lastFrameNs = frameNs
-                    phaseState.floatValue = (phaseState.floatValue + dtSec * radPerSec) % TWO_PI
-                }
+                delay((preset.colorInterpPeriod * 500f).toLong())
+                colorStage.animateTo(
+                    targetValue = targetStage,
+                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
+                )
+                targetStage += 1f
+            }
+        }
+    }
+
+    LaunchedEffect(lifecycleOwner, shouldAnimate) {
+        if (!shouldAnimate) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            val startOffset = animTime.floatValue
+            val origin = withFrameNanos { it }
+            var lastEmit = origin
+            while (isActive) {
+                val now = withFrameNanos { it }
+                if (now - lastEmit < OS3_FRAME_INTERVAL_NANOS) continue
+                lastEmit = now
+                animTime.floatValue = startOffset + (now - origin) / 1_000_000_000f
             }
         }
     }
 
     Spacer(
         modifier =
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val currentAlpha = alphaProvider()
-                    if (currentAlpha <= 0.005f) return@drawBehind
-                    shader.setFloatUniform("uResolution", size.width, size.height)
-                    shader.setFloatUniform("uTime", phaseState.floatValue)
-                    shader.setFloatUniform(
-                        "uBaseColor",
-                        baseColor.red,
-                        baseColor.green,
-                        baseColor.blue,
-                        baseColor.alpha,
-                    )
-                    shader.setFloatUniform(
-                        "uPrimaryColor",
-                        primaryColor.red,
-                        primaryColor.green,
-                        primaryColor.blue,
-                        primaryColor.alpha,
-                    )
-                    shader.setFloatUniform(
-                        "uAccentColor",
-                        accentColor.red,
-                        accentColor.green,
-                        accentColor.blue,
-                        accentColor.alpha,
-                    )
-                    paint.shader = shader
-                    paint.alpha = (currentAlpha * 255f).toInt()
-                    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
-                },
+            modifier.drawBehind {
+                drawRect(surfaceColor)
+                val currentAlpha = alphaProvider()
+                if (currentAlpha <= HERO_VISIBLE_ALPHA_THRESHOLD) return@drawBehind
+                val drawHeight = size.height * OS3_HEIGHT_FRACTION
+                painter.updateResolution(size.width, size.height)
+                painter.updateBoundIfNeeded(drawHeight, size.height, size.width)
+                painter.updatePresetIfNeeded(isWide = isWide, isDark = isDark, preset = preset)
+                painter.updateColors(preset, colorStage.value)
+                painter.updateAnimTime(animTime.floatValue)
+                painter.updatePointsAnim(animTime.floatValue, preset)
+                drawRect(brush = painter.brush, alpha = currentAlpha)
+            },
     )
 }
 
@@ -265,7 +260,7 @@ private fun FallbackGradientLayer(
                         )
                     onDrawBehind {
                         val currentAlpha = alphaProvider()
-                        if (currentAlpha <= 0.005f) return@onDrawBehind
+                        if (currentAlpha <= HERO_VISIBLE_ALPHA_THRESHOLD) return@onDrawBehind
                         drawRect(brush = primaryWash, alpha = currentAlpha)
                         drawRect(brush = accentWash, alpha = currentAlpha)
                     }
