@@ -1,0 +1,19 @@
+<?xml version='1.0' encoding='utf-8'?>
+<map>
+    <boolean name="36868" value="true" />
+    <boolean name="65565" value="true" />
+    <boolean name="65627" value="true" />
+    <int name="65628" value="-40" />
+    <int name="65635" value="300" />
+    <boolean name="65589" value="true" />
+    <string name="65591;65592;65593">Bass & Treble></string>amp;
+    <int name="65598" value="120" />
+    <int name="65599" value="85" />
+    <int name="65600" value="50" />
+    <int name="65601" value="25" />
+    <int name="65602" value="40" />
+    <int name="65584" value="true" />
+    <string name="65585">2</string>
+    <boolean name="65546" value="true" />
+    <string name="65547">DDC & More.vdc</string>
+</map>

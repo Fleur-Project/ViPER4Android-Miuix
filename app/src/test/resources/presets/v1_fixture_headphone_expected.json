@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 2.1,
+  "masterLimiter": {
+    "threshold": 0.85,
+    "outputVolume": 1.5,
+    "channelPan": -0.25
+  },
+  "playbackGainControl": {
+    "enable": true,
+    "strength": 1.8,
+    "maxGain": 3.0,
+    "outputThreshold": 0.75
+  },
+  "lufs": {
+    "enable": true,
+    "target": -8.0,
+    "maxGain": 12.0,
+    "speed": 2
+  },
+  "fetCompressor": {
+    "enable": true,
+    "threshold": -5.52620422318571,
+    "ratio": -1.2,
+    "kneeAuto": false,
+    "knee": 0.6907755278982137,
+    "kneeMulti": 1.6,
+    "gainAuto": false,
+    "gain": 1.3815510557964275,
+    "attackAuto": false,
+    "attack": 0.025,
+    "maxAttack": 0.09,
+    "releaseAuto": false,
+    "release": 0.06,
+    "maxRelease": 0.18,
+    "crest": 0.08,
+    "adapt": 5.278031643091577,
+    "noClip": true
+  },
+  "multibandCompressor": {
+    "enable": true,
+    "bandEnables": [
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "crossovers": [
+      100,
+      400,
+      2000,
+      8000
+    ],
+    "thresholds": [
+      -2.302585092994046,
+      -3.453877639491069,
+      -4.605170185988092,
+      -5.52620422318571,
+      -5.52620422318571
+    ],
+    "ratios": [
+      -1.0,
+      -1.2,
+      -1.4,
+      -1.6,
+      -1.8
+    ],
+    "gains": [
+      0.23025850929940458,
+      0.46051701859880917,
+      0.6907755278982137,
+      0.9210340371976183,
+      1.151292546497023
+    ],
+    "knees": [
+      0.11512925464970229,
+      0.23025850929940458,
+      0.34538776394910686,
+      0.46051701859880917,
+      0.5756462732485115
+    ],
+    "kneeMultis": [
+      0.4,
+      0.8,
+      1.2,
+      1.6,
+      2.0
+    ],
+    "attacks": [
+      0.002,
+      0.003,
+      0.004,
+      0.005,
+      0.006
+    ],
+    "maxAttacks": [
+      0.03,
+      0.04,
+      0.05,
+      0.06,
+      0.07
+    ],
+    "releases": [
+      0.08,
+      0.09,
+      0.1,
+      0.11,
+      0.12
+    ],
+    "maxReleases": [
+      0.16,
+      0.17,
+      0.18,
+      0.19,
+      0.2
+    ],
+    "crests": [
+      0.09,
+      0.1,
+      0.11,
+      0.12,
+      0.13
+    ],
+    "adapts": [
+      1.7411011265922482,
+      2.0,
+      2.2973967099940698,
+      2.6390158215457884,
+      3.0314331330207964
+    ],
+    "kneeAutos": [
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "gainAutos": [
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "attackAutos": [
+      true,
+      true,
+      false,
+      false,
+      true
+    ],
+    "releaseAutos": [
+      false,
+      false,
+      true,
+      true,
+      false
+    ],
+    "noClips": [
+      true,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "ddc": {
+    "enable": true,
+    "device": "Test DDC.vdc"
+  },
+  "spectrumExtension": {
+    "enable": true,
+    "strength": 6000,
+    "exciter": 2.2399999999999998
+  },
+  "equalizer": {
+    "enable": true,
+    "bandCount": 10,
+    "bands": [
+      2.5,
+      -1.5,
+      0.0,
+      1.25,
+      3.0,
+      -1.0,
+      0.5,
+      2.0,
+      1.0,
+      1.0
+    ],
+    "presetId": 1234
+  },
+  "dynamicEq": {
+    "enable": true,
+    "bandCount": 3,
+    "freqs": [
+      60,
+      150,
+      400
+    ],
+    "qs": [
+      1.0,
+      1.5,
+      2.0
+    ],
+    "gains": [
+      -3.0,
+      2.0,
+      4.0
+    ],
+    "thresholds": [
+      -20.0,
+      -30.0,
+      -40.0
+    ],
+    "attacks": [
+      10,
+      20,
+      30
+    ],
+    "releases": [
+      100,
+      200,
+      300
+    ],
+    "filterTypes": [
+      0,
+      1,
+      2
+    ]
+  },
+  "convolver": {
+    "enable": true,
+    "kernelFile": "Room & Warm.irs",
+    "crossChannel": 0.4
+  },
+  "fieldSurround": {
+    "enable": true,
+    "widening": 6,
+    "midImage": 1.8,
+    "depth": 575
+  },
+  "diffSurround": {
+    "enable": true,
+    "delay": 12,
+    "reverse": true,
+    "wetDryMix": 0.45,
+    "lpCutoff": 12000
+  },
+  "stereoImager": {
+    "enable": true,
+    "lowWidth": 0.25,
+    "midWidth": 0.5,
+    "highWidth": 0.75,
+    "lowCrossover": 300,
+    "highCrossover": 5000
+  },
+  "headphoneSurround": {
+    "enable": true,
+    "quality": 2
+  },
+  "reverb": {
+    "enable": true,
+    "roomSize": 1.0,
+    "width": 1.0,
+    "damp": 1.0,
+    "wet": 0.35,
+    "dry": 0.65
+  },
+  "dynamicSystem": {
+    "enable": true,
+    "presetId": null,
+    "device": 1,
+    "strength": 0.7,
+    "xLow": 20,
+    "xHigh": 80,
+    "yLow": 30,
+    "yHigh": 70,
+    "sideGainLow": 1.0,
+    "sideGainHigh": 1.0
+  },
+  "psychoacousticBass": {
+    "enable": true,
+    "cutoff": 60,
+    "intensity": 0.6,
+    "harmonicOrder": 2,
+    "originalLevel": 0.4
+  },
+  "bass": {
+    "enable": true,
+    "mode": 2,
+    "frequency": 150,
+    "gain": 4.5,
+    "antiPop": true
+  },
+  "bassMono": {
+    "enable": true,
+    "mode": 1,
+    "frequency": 115,
+    "gain": 3.0,
+    "antiPop": false
+  },
+  "clarity": {
+    "enable": true,
+    "mode": 3,
+    "gain": 3.5
+  },
+  "cure": {
+    "enable": true,
+    "crossfeedPreset": 600
+  },
+  "tubeSimulator": {
+    "enable": true
+  },
+  "analogX": {
+    "enable": true,
+    "mode": 1
+  },
+  "speakerCorrection": {
+    "enable": true
+  }
+}

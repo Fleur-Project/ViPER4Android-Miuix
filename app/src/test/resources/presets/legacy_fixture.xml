@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<map>
+    <boolean name="36868" value="true" />
+    <boolean name="65565" value="true" />
+    <boolean name="65627" value="true" />
+    <int name="65628" value="-60" />
+    <int name="65612" value="150" />
+    <boolean name="65630" value="true" />
+    <boolean name="65632" value="true" />
+    <boolean name="65634" value="true" />
+    <int name="65640" value="50" />
+    <int name="65641" value="120" />
+    <int name="65642" value="200" />
+    <boolean name="65546" value="true" />
+    <string name="65547">Sony WH-1000XM4.vdc</string>
+    <int name="65548" value="true" />
+    <int name="65549;65550" value="7" />
+    <int name="65567" value="30" />
+    <boolean name="65595" value="true" />
+    <string name="65596">1.5;-2.0;0.0;0.5;3.25;-1.0;0.0;2.0;1.0;1.0;</string>
+    <boolean name="65589" value="true" />
+    <string name="65591;65592;65593">Room &amp; Warm.irs</string>
+    <int name="65594" value="40" />
+    <boolean name="65553" value="true" />
+    <int name="65554;65556" value="200" />
+    <int name="65555" value="200" />
+    <boolean name="65557" value="true" />
+    <int name="65558" value="1500" />
+    <boolean name="65544" value="true" />
+    <string name="65545">2</string>
+    <boolean name="65559" value="true" />
+    <boolean name="65597" value="true" />
+    <int name="65598" value="85" />
+    <int name="65599" value="20" />
+    <int name="65600" value="6" />
+    <int name="65601" value="30" />
+    <int name="65602" value="70" />
+    <boolean name="65569" value="true" />
+    <string name="65570;65571;65572">20;80;30;70;120;130</string>
+    <int name="65573" value="200" />
+    <boolean name="65574" value="true" />
+    <string name="65575">2</string>
+    <int name="65576" value="200" />
+    <int name="65577" value="10" />
+    <boolean name="65578" value="true" />
+    <string name="65579">3</string>
+    <int name="65580" value="8" />
+    <boolean name="65581" value="true" />
+    <string name="65582">600</string>
+    <boolean name="65583" value="true" />
+    <boolean name="65584" value="true" />
+    <int name="65585" value="1" />
+    <boolean name="65603" value="true" />
+    <int name="32775" value="1" />
+    <string name="99999">extra</string>
+</map>

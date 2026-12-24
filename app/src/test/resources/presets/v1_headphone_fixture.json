@@ -1,0 +1,17 @@
+{
+  "name": "Legacy Headphone",
+  "masterEnabled": true,
+  "limiter": 90,
+  "outputVolume": 120,
+  "channelPan": -10,
+  "fetEnabled": true,
+  "fetThreshold": -48,
+  "ddcEnabled": true,
+  "ddcDevice": "Headphone.vdc",
+  "eqEnabled": true,
+  "eqBands": "1.5;-1.5;0;2;-2;0.5;-0.5;1;1;1;",
+  "bassEnabled": true,
+  "bassFrequency": 40,
+  "bassGain": 250,
+  "speakerOptEnabled": false
+}

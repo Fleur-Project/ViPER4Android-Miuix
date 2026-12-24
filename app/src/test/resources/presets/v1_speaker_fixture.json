@@ -1,0 +1,19 @@
+{
+  "name": "Legacy Speaker",
+  "spkMasterEnabled": true,
+  "spkLimiter": 80,
+  "spkOutputVolume": 140,
+  "spkChannelPan": 15,
+  "spkAgcEnabled": true,
+  "spkFetEnabled": true,
+  "spkFetThreshold": -30,
+  "spkDdcEnabled": true,
+  "spkDdcDevice": "Speaker Cabin.vdc",
+  "spkBassEnabled": true,
+  "spkBassFrequency": 60,
+  "spkBassGain": 300,
+  "spkClarityEnabled": true,
+  "spkEqEnabled": true,
+  "spkEqBands": "0;1;-1;2;-2;3;-3;0;1;-1;",
+  "speakerOptEnabled": true
+}
