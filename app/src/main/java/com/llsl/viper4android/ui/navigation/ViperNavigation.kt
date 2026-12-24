@@ -501,6 +501,11 @@ fun ViperNavigation(
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val eqVals = state.eq
             val bands = remember(eqVals.bands) { eqVals.bands.map { it.toFloat() } }
+            val abPreviewState by viewModel.abPreviewState.collectAsStateWithLifecycle()
+            AbPreviewLifecycleGuard(
+                onBackgrounded = { viewModel.cancelAbPreview(AbPreviewEndReason.BACKGROUNDED) },
+                onDisposed = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
+            )
             EqEditorScreen(
                 bands = bands,
                 onBandsChange = viewModel::setEqBands,
@@ -510,8 +515,19 @@ fun ViperNavigation(
                 onPresetAdd = viewModel::addEqPreset,
                 onPresetDelete = viewModel::deleteEqPreset,
                 onReset = viewModel::resetEqBands,
-                onBack = ::popRoute,
+                onBack = {
+                    viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED)
+                    popRoute()
+                },
+                currentState = state,
                 bandCount = route.bandCount,
+                abPreviewState = abPreviewState,
+                onPreviewSlotChanged = viewModel::setAbPreviewSlot,
+                onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
+                onCancelPreview = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
+                onApplyPreview = { target, onComplete ->
+                    viewModel.applyEqPreview(target, onComplete)
+                },
             )
         }
 

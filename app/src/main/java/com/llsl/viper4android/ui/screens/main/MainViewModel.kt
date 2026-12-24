@@ -2526,6 +2526,17 @@ class MainViewModel
             }
         }
 
+        fun applyEqPreview(
+            target: EffectState,
+            onComplete: (Boolean) -> Unit = {},
+        ) {
+            applySelectivePreset(
+                target = target,
+                selectedKeys = setOf(Effects.equalizer.effectKey),
+                onComplete = onComplete,
+            )
+        }
+
         fun applySelectivePreset(
             target: EffectState,
             selectedKeys: Set<String>,

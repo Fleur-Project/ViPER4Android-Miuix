@@ -1,5 +1,9 @@
 package com.llsl.viper4android.ui.screens.eq
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,25 +19,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import com.llsl.viper4android.R
 import com.llsl.viper4android.effect.AutoEqParser
 import com.llsl.viper4android.ui.components.ActionRow
+import com.llsl.viper4android.ui.components.LabeledSlider
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -42,11 +55,16 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Reset
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
+
+private const val MAX_GRAPHIC_EQ_FILE_BYTES = 512 * 1024
 
 @Composable
 internal fun EqToolsSheet(
@@ -56,6 +74,7 @@ internal fun EqToolsSheet(
     onSmooth: () -> Unit,
     onTilt: (Double) -> Unit,
     onShift: (Double) -> Unit,
+    onExportGraphicEq: () -> Unit,
     onReset: () -> Unit,
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit,
@@ -165,6 +184,16 @@ internal fun EqToolsSheet(
                 )
                 RowDivider()
                 ActionRow(
+                    label = stringResource(R.string.eq_tool_export_autoeq),
+                    subtitle = stringResource(R.string.eq_tool_export_autoeq_desc),
+                    symbol = MiuixIcons.Symbol.File,
+                    onClick = {
+                        onExportGraphicEq()
+                        onDismissRequest()
+                    },
+                )
+                RowDivider()
+                ActionRow(
                     label = stringResource(R.string.action_reset),
                     subtitle = stringResource(R.string.eq_tool_reset_desc),
                     symbol = MiuixIcons.Symbol.Reset,
@@ -182,17 +211,39 @@ internal fun EqToolsSheet(
 internal fun AutoEqImportDialog(
     show: Boolean,
     bandCount: Int,
-    onImport: (List<Double>) -> Unit,
+    currentBands: List<Double>,
+    onPreview: (List<Double>) -> Unit,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
 ) {
     val textState = remember { TextFieldState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showError by remember { mutableStateOf(false) }
+    var showFileReadError by remember { mutableStateOf(false) }
+    var strengthPercent by remember { mutableIntStateOf(100) }
+
+    val importLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                readGraphicEqFile(context, uri)
+                    .onSuccess { text ->
+                        textState.setTextAndPlaceCursorAtEnd(text)
+                        showError = false
+                        showFileReadError = false
+                    }.onFailure {
+                        showFileReadError = true
+                    }
+            }
+        }
 
     LaunchedEffect(show) {
         if (show) {
             textState.clearText()
             showError = false
+            showFileReadError = false
+            strengthPercent = 100
         }
     }
 
@@ -204,21 +255,47 @@ internal fun AutoEqImportDialog(
         summary = stringResource(R.string.eq_autoeq_hint, bandCount),
         onDismissFinished = onDismissFinished,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        ScrollableDialogBody(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    text = stringResource(R.string.eq_autoeq_load_file),
+                    onClick = {
+                        importLauncher.launch(arrayOf("text/plain", "text/*"))
+                    },
+                )
+            }
             GlassTextField(
                 state = textState,
                 label = stringResource(R.string.eq_autoeq_field_label),
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (showError) {
+            if (showError || showFileReadError) {
                 Spacer(modifier = Modifier.height(UiDimens.Small))
                 Text(
-                    text = stringResource(R.string.eq_autoeq_invalid),
+                    text =
+                        stringResource(
+                            if (showFileReadError) {
+                                R.string.eq_autoeq_file_read_failed
+                            } else {
+                                R.string.eq_autoeq_invalid
+                            },
+                        ),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.error,
                 )
             }
+            Spacer(modifier = Modifier.height(UiDimens.Medium))
+            LabeledSlider(
+                label = stringResource(R.string.eq_autoeq_strength),
+                value = strengthPercent.toFloat(),
+                onValueChange = { strengthPercent = it.roundToInt().coerceIn(0, 100) },
+                valueRange = 0f..100f,
+                valueLabel = "$strengthPercent%",
+            )
             Spacer(modifier = Modifier.height(UiDimens.Large))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -230,13 +307,15 @@ internal fun AutoEqImportDialog(
                     modifier = Modifier.weight(1f),
                 )
                 ViperGlassDialogButton(
-                    text = stringResource(R.string.eq_autoeq_apply),
+                    text = stringResource(R.string.eq_autoeq_preview),
                     onClick = {
                         val parsed = AutoEqParser.parseGraphicEq(textState.text.toString(), bandCount).getOrNull()
                         if (parsed == null) {
                             showError = true
+                            showFileReadError = false
                         } else {
-                            onImport(parsed)
+                            showError = false
+                            onPreview(AutoEqParser.blendBands(currentBands, parsed, strengthPercent))
                             onDismiss()
                         }
                     },
@@ -247,3 +326,28 @@ internal fun AutoEqImportDialog(
         }
     }
 }
+
+private suspend fun readGraphicEqFile(
+    context: Context,
+    uri: Uri,
+): Result<String> =
+    withContext(Dispatchers.IO) {
+        runCatching {
+            val stream = context.contentResolver.openInputStream(uri) ?: error("Unable to open text file")
+            val bytes =
+                stream.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8 * 1024)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_GRAPHIC_EQ_FILE_BYTES) error("GraphicEQ file is too large")
+                        output.write(buffer, 0, read)
+                    }
+                    output.toByteArray()
+                }
+            bytes.toString(Charsets.UTF_8)
+        }
+    }
