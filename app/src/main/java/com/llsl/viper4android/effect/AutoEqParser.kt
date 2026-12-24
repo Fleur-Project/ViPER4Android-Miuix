@@ -1,8 +1,10 @@
 package com.llsl.viper4android.effect
 
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 private const val EQ_MIN_DB = -12.0
 private const val EQ_MAX_DB = 12.0
@@ -41,13 +43,14 @@ object AutoEqParser {
         }
 
     fun parsePoints(rawText: String): List<GraphicEqPoint> {
+        val normalizedText = rawText.removePrefix("\uFEFF")
         val cleaned =
-            rawText
+            normalizedText
                 .lineSequence()
-                .map { it.trim() }
+                .map { it.trim().removePrefix("\uFEFF") }
                 .firstOrNull { it.startsWith("GraphicEQ:", ignoreCase = true) }
                 ?.substringAfter(':')
-                ?: rawText
+                ?: normalizedText
         return cleaned
             .split(';')
             .mapNotNull { segment ->
@@ -58,6 +61,51 @@ object AutoEqParser {
                 if (!freq.isFinite() || freq <= 0.0 || !gain.isFinite()) return@mapNotNull null
                 GraphicEqPoint(frequencyHz = freq, gainDb = gain)
             }.sortedBy { it.frequencyHz }
+    }
+
+    /**
+     * Blends [current] with an already-resampled [imported] curve.
+     * 0% leaves the current curve untouched; 100% returns [imported].
+     */
+    fun blendBands(
+        current: List<Double>,
+        imported: List<Double>,
+        strengthPercent: Int,
+    ): List<Double> {
+        require(current.size == imported.size) { "Current and imported curves must have the same band count" }
+        val percent = strengthPercent.coerceIn(0, 100)
+        if (percent == 0) return current
+        if (percent == 100) return imported
+        val factor = percent / 100.0
+        return current.mapIndexed { index, currentGain ->
+            val importedGain = imported[index]
+            roundTenth((currentGain + (importedGain - currentGain) * factor).coerceIn(EQ_MIN_DB, EQ_MAX_DB))
+        }
+    }
+
+    /** Serializes the active EQ as a GraphicEQ line suitable for AutoEq text-file export. */
+    fun formatGraphicEq(
+        bands: List<Double>,
+        bandCount: Int = bands.size,
+    ): String {
+        val frequencies = centerFrequenciesForCount(bandCount)
+        val count = minOf(bandCount, bands.size, frequencies.size)
+        return buildString {
+            append("GraphicEQ:")
+            for (index in 0 until count) {
+                append(if (index == 0) ' ' else ';')
+                if (index > 0) append(' ')
+                val frequency = frequencies[index]
+                if (frequency == frequency.roundToLong().toDouble()) {
+                    append(frequency.roundToLong())
+                } else {
+                    append(String.format(Locale.US, "%.1f", frequency))
+                }
+                append(' ')
+                append(String.format(Locale.US, "%.1f", roundTenth(bands[index].coerceIn(EQ_MIN_DB, EQ_MAX_DB))))
+            }
+            append('\n')
+        }
     }
 
     /** Shifts all bands down so the peak sits at 0 dB (prevents digital clipping when boosting). */

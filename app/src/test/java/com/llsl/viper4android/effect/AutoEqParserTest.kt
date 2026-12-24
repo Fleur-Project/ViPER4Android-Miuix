@@ -33,6 +33,59 @@ class AutoEqParserTest {
     }
 
     @Test
+    fun blendKeepsCurrentAtZeroAndUsesMidpointAtFifty() {
+        val current = listOf(-2.0, 4.0, -12.0)
+        val imported = listOf(4.0, -2.0, 12.0)
+
+        assertEquals(current, AutoEqParser.blendBands(current, imported, 0))
+        assertEquals(listOf(1.0, 1.0, 0.0), AutoEqParser.blendBands(current, imported, 50))
+        assertEquals(imported, AutoEqParser.blendBands(current, imported, 100))
+    }
+
+    @Test
+    fun blendAtFullStrengthMatchesResampledParserAcrossBandCounts() {
+        val raw =
+            "GraphicEQ: 20 -2.0; 100 0.0; 500 2.0; 1000 4.0; 4000 0.0; 16000 -4.0"
+        listOf(10, 15, 25, 31).forEach { count ->
+            val current = List(count) { index -> ((index % 5) - 2) * 0.5 }
+            val parsed = AutoEqParser.parseGraphicEq(raw, count).getOrThrow()
+
+            assertEquals(current, AutoEqParser.blendBands(current, parsed, 0))
+            assertEquals(parsed, AutoEqParser.blendBands(current, parsed, 100))
+            val half = AutoEqParser.blendBands(current, parsed, 50)
+            assertEquals(count, half.size)
+            assertTrue(half.all { it in -12.0..12.0 })
+            half.forEachIndexed { index, value ->
+                val midpoint = (current[index] + (parsed[index] - current[index]) * 0.5).coerceIn(-12.0, 12.0)
+                assertEquals(Math.round(midpoint * 10.0) / 10.0, value, 1e-9)
+            }
+        }
+    }
+
+    @Test
+    fun parserIgnoresUtf8BomBeforeGraphicEqLine() {
+        val raw = "\uFEFFGraphicEQ: 100 -2.0; 1000 4.0; 10000 -4.0"
+
+        assertEquals(
+            AutoEqParser.parseGraphicEq(raw.removePrefix("\uFEFF"), 10).getOrThrow(),
+            AutoEqParser.parseGraphicEq(raw, 10).getOrThrow(),
+        )
+    }
+
+    @Test
+    fun formattedGraphicEqRoundTripsAcrossBandCounts() {
+        val raw =
+            "GraphicEQ: 20 -2.0; 100 0.0; 500 2.0; 1000 4.0; 4000 0.0; 16000 -4.0"
+        listOf(10, 15, 25, 31).forEach { count ->
+            val bands = AutoEqParser.parseGraphicEq(raw, count).getOrThrow()
+            val exported = AutoEqParser.formatGraphicEq(bands, count)
+
+            assertTrue(exported.startsWith("GraphicEQ:"))
+            assertEquals(bands, AutoEqParser.parseGraphicEq(exported, count).getOrThrow())
+        }
+    }
+
+    @Test
     fun curveToolsNormalizeInvertTiltShiftAndSmooth() {
         val bands = listOf(4.0, 2.0, 0.0, -2.0)
 
