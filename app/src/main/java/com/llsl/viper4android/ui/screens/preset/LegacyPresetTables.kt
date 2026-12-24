@@ -1,0 +1,402 @@
+package com.llsl.viper4android.ui.screens.preset
+
+internal enum class LegacyPrefType {
+    Bool,
+    Int,
+    String,
+    NullableLong,
+}
+
+internal enum class LegacyArrayKind {
+    Int,
+    Bool01,
+    Double,
+}
+
+internal data class LegacyPrefInfo(
+    val type: LegacyPrefType,
+    val spkKey: String,
+    val default: Any?,
+    val group: String,
+    val field: String,
+    val min: Number? = null,
+    val max: Number? = null,
+    val arrayKind: LegacyArrayKind? = null,
+)
+
+internal fun groupPref(
+    type: LegacyPrefType,
+    spkKey: String,
+    default: Any?,
+    group: String,
+    field: String,
+    min: Number? = null,
+    max: Number? = null,
+): LegacyPrefInfo = LegacyPrefInfo(type, spkKey, default, group, field, min, max, null)
+
+internal fun arrayPref(
+    spkKey: String,
+    default: String,
+    group: String,
+    field: String,
+    kind: LegacyArrayKind,
+    min: Number? = null,
+    max: Number? = null,
+): LegacyPrefInfo = LegacyPrefInfo(LegacyPrefType.String, spkKey, default, group, field, min, max, kind)
+
+internal val LEGACY_GROUP_ORDER: List<Pair<String, List<String>>> =
+    listOf(
+        "masterLimiter" to listOf("threshold", "outputVolume", "channelPan"),
+        "playbackGainControl" to listOf("enable", "strength", "maxGain", "outputThreshold"),
+        "lufs" to listOf("enable", "target", "maxGain", "speed"),
+        "fetCompressor" to
+            listOf(
+                "enable",
+                "threshold",
+                "ratio",
+                "kneeAuto",
+                "knee",
+                "kneeMulti",
+                "gainAuto",
+                "gain",
+                "attackAuto",
+                "attack",
+                "maxAttack",
+                "releaseAuto",
+                "release",
+                "maxRelease",
+                "crest",
+                "adapt",
+                "noClip",
+            ),
+        "multibandCompressor" to
+            listOf(
+                "enable",
+                "bandEnables",
+                "crossovers",
+                "thresholds",
+                "ratios",
+                "gains",
+                "knees",
+                "kneeMultis",
+                "attacks",
+                "maxAttacks",
+                "releases",
+                "maxReleases",
+                "crests",
+                "adapts",
+                "kneeAutos",
+                "gainAutos",
+                "attackAutos",
+                "releaseAutos",
+                "noClips",
+            ),
+        "ddc" to listOf("enable", "device"),
+        "spectrumExtension" to listOf("enable", "strength", "exciter"),
+        "equalizer" to listOf("enable", "bandCount", "bands", "presetId"),
+        "dynamicEq" to listOf("enable", "bandCount", "freqs", "qs", "gains", "thresholds", "attacks", "releases", "filterTypes"),
+        "convolver" to listOf("enable", "kernelFile", "crossChannel"),
+        "fieldSurround" to listOf("enable", "widening", "midImage", "depth"),
+        "diffSurround" to listOf("enable", "delay", "reverse", "wetDryMix", "lpCutoff"),
+        "stereoImager" to listOf("enable", "lowWidth", "midWidth", "highWidth", "lowCrossover", "highCrossover"),
+        "headphoneSurround" to listOf("enable", "quality"),
+        "reverb" to listOf("enable", "roomSize", "width", "damp", "wet", "dry"),
+        "dynamicSystem" to
+            listOf("enable", "presetId", "device", "strength", "xLow", "xHigh", "yLow", "yHigh", "sideGainLow", "sideGainHigh"),
+        "psychoacousticBass" to listOf("enable", "cutoff", "intensity", "harmonicOrder", "originalLevel"),
+        "bass" to listOf("enable", "mode", "frequency", "gain", "antiPop"),
+        "bassMono" to listOf("enable", "mode", "frequency", "gain", "antiPop"),
+        "clarity" to listOf("enable", "mode", "gain"),
+        "cure" to listOf("enable", "crossfeedPreset"),
+        "tubeSimulator" to listOf("enable"),
+        "analogX" to listOf("enable", "mode"),
+        "speakerCorrection" to listOf("enable"),
+    )
+
+internal val LEGACY_PREFS: Map<String, LegacyPrefInfo> =
+    linkedMapOf(
+        "outputVolume" to groupPref(LegacyPrefType.Int, "spkOutputVolume", 100, "masterLimiter", "outputVolume", min = 1, max = 200),
+        "channelPan" to groupPref(LegacyPrefType.Int, "spkChannelPan", 0, "masterLimiter", "channelPan", min = -100, max = 100),
+        "limiter" to groupPref(LegacyPrefType.Int, "spkLimiter", 100, "masterLimiter", "threshold", min = 30, max = 100),
+        "agcEnabled" to groupPref(LegacyPrefType.Bool, "spkAgcEnabled", false, "playbackGainControl", "enable"),
+        "agcStrength" to groupPref(LegacyPrefType.Int, "spkAgcStrength", 100, "playbackGainControl", "strength", min = 50, max = 300),
+        "agcMaxGain" to groupPref(LegacyPrefType.Int, "spkAgcMaxGain", 100, "playbackGainControl", "maxGain", min = 100, max = 1000),
+        "agcOutputThreshold" to
+            groupPref(LegacyPrefType.Int, "spkAgcOutputThreshold", 100, "playbackGainControl", "outputThreshold", min = 30, max = 100),
+        "lufsEnabled" to groupPref(LegacyPrefType.Bool, "spkLufsEnabled", false, "lufs", "enable"),
+        "lufsTarget" to groupPref(LegacyPrefType.Int, "spkLufsTarget", 140, "lufs", "target", min = 80, max = 240),
+        "lufsMaxGain" to groupPref(LegacyPrefType.Int, "spkLufsMaxGain", 60, "lufs", "maxGain", min = 0, max = 120),
+        "lufsSpeed" to groupPref(LegacyPrefType.Int, "spkLufsSpeed", 1, "lufs", "speed", min = 0, max = 2),
+        "fetEnabled" to groupPref(LegacyPrefType.Bool, "spkFetEnabled", false, "fetCompressor", "enable"),
+        "fetThreshold" to groupPref(LegacyPrefType.Int, "spkFetThreshold", 100, "fetCompressor", "threshold", min = -48, max = 0),
+        "fetRatio" to groupPref(LegacyPrefType.Int, "spkFetRatio", 100, "fetCompressor", "ratio", min = 0, max = 200),
+        "fetAutoKnee" to groupPref(LegacyPrefType.Bool, "spkFetAutoKnee", true, "fetCompressor", "kneeAuto"),
+        "fetKnee" to groupPref(LegacyPrefType.Int, "spkFetKnee", 0, "fetCompressor", "knee", min = 0, max = 12),
+        "fetKneeMulti" to groupPref(LegacyPrefType.Int, "spkFetKneeMulti", 0, "fetCompressor", "kneeMulti", min = 0, max = 100),
+        "fetAutoGain" to groupPref(LegacyPrefType.Bool, "spkFetAutoGain", true, "fetCompressor", "gainAuto"),
+        "fetGain" to groupPref(LegacyPrefType.Int, "spkFetGain", 0, "fetCompressor", "gain", min = 0, max = 24),
+        "fetAutoAttack" to groupPref(LegacyPrefType.Bool, "spkFetAutoAttack", true, "fetCompressor", "attackAuto"),
+        "fetAttack" to groupPref(LegacyPrefType.Int, "spkFetAttack", 20, "fetCompressor", "attack", min = 1, max = 100),
+        "fetMaxAttack" to groupPref(LegacyPrefType.Int, "spkFetMaxAttack", 80, "fetCompressor", "maxAttack", min = 1, max = 100),
+        "fetAutoRelease" to groupPref(LegacyPrefType.Bool, "spkFetAutoRelease", true, "fetCompressor", "releaseAuto"),
+        "fetRelease" to groupPref(LegacyPrefType.Int, "spkFetRelease", 50, "fetCompressor", "release", min = 5, max = 500),
+        "fetMaxRelease" to groupPref(LegacyPrefType.Int, "spkFetMaxRelease", 100, "fetCompressor", "maxRelease", min = 5, max = 500),
+        "fetCrest" to groupPref(LegacyPrefType.Int, "spkFetCrest", 100, "fetCompressor", "crest", min = 5, max = 300),
+        "fetAdapt" to groupPref(LegacyPrefType.Int, "spkFetAdapt", 50, "fetCompressor", "adapt", min = 0, max = 200),
+        "fetNoClip" to groupPref(LegacyPrefType.Bool, "spkFetNoClip", true, "fetCompressor", "noClip"),
+        "mbcEnabled" to groupPref(LegacyPrefType.Bool, "spkMbcEnabled", false, "multibandCompressor", "enable"),
+        "mbcBandEnables" to arrayPref("spkMbcBandEnables", "1;1;1;1;1", "multibandCompressor", "bandEnables", LegacyArrayKind.Bool01),
+        "mbcCrossovers" to
+            arrayPref(
+                "spkMbcCrossovers",
+                "120;500;4000;8000",
+                "multibandCompressor",
+                "crossovers",
+                LegacyArrayKind.Int,
+                min = 30,
+                max = 16000,
+            ),
+        "mbcThresholds" to
+            arrayPref(
+                "spkMbcThresholds",
+                "-18;-18;-18;-18;-18",
+                "multibandCompressor",
+                "thresholds",
+                LegacyArrayKind.Int,
+                min = -48,
+                max = 0,
+            ),
+        "mbcRatios" to
+            arrayPref(
+                "spkMbcRatios",
+                "50;50;50;50;50",
+                "multibandCompressor",
+                "ratios",
+                LegacyArrayKind.Int,
+                min = 0,
+                max = 200,
+            ),
+        "mbcGains" to
+            arrayPref(
+                "spkMbcGains",
+                "24;24;24;24;24",
+                "multibandCompressor",
+                "gains",
+                LegacyArrayKind.Int,
+                min = 0,
+                max = 24,
+            ),
+        "mbcKnees" to arrayPref("spkMbcKnees", "0;0;0;0;0", "multibandCompressor", "knees", LegacyArrayKind.Int, min = 0, max = 12),
+        "mbcKneeMultis" to
+            arrayPref("spkMbcKneeMultis", "0;0;0;0;0", "multibandCompressor", "kneeMultis", LegacyArrayKind.Int, min = 0, max = 100),
+        "mbcAttacks" to arrayPref("spkMbcAttacks", "1;1;1;1;1", "multibandCompressor", "attacks", LegacyArrayKind.Int, min = 1, max = 100),
+        "mbcMaxAttacks" to
+            arrayPref("spkMbcMaxAttacks", "44;44;44;44;44", "multibandCompressor", "maxAttacks", LegacyArrayKind.Int, min = 1, max = 100),
+        "mbcReleases" to
+            arrayPref("spkMbcReleases", "100;100;100;100;100", "multibandCompressor", "releases", LegacyArrayKind.Int, min = 5, max = 500),
+        "mbcMaxReleases" to
+            arrayPref(
+                "spkMbcMaxReleases",
+                "200;200;200;200;200",
+                "multibandCompressor",
+                "maxReleases",
+                LegacyArrayKind.Int,
+                min = 5,
+                max = 500,
+            ),
+        "mbcCrests" to
+            arrayPref("spkMbcCrests", "100;100;100;100;100", "multibandCompressor", "crests", LegacyArrayKind.Int, min = 5, max = 300),
+        "mbcAdapts" to
+            arrayPref(
+                "spkMbcAdapts",
+                "50;50;50;50;50",
+                "multibandCompressor",
+                "adapts",
+                LegacyArrayKind.Int,
+                min = 0,
+                max = 200,
+            ),
+        "mbcAutoKnees" to arrayPref("spkMbcAutoKnees", "1;1;1;1;1", "multibandCompressor", "kneeAutos", LegacyArrayKind.Bool01),
+        "mbcAutoGains" to arrayPref("spkMbcAutoGains", "1;1;1;1;1", "multibandCompressor", "gainAutos", LegacyArrayKind.Bool01),
+        "mbcAutoAttacks" to arrayPref("spkMbcAutoAttacks", "1;1;1;1;1", "multibandCompressor", "attackAutos", LegacyArrayKind.Bool01),
+        "mbcAutoReleases" to arrayPref("spkMbcAutoReleases", "1;1;1;1;1", "multibandCompressor", "releaseAutos", LegacyArrayKind.Bool01),
+        "mbcNoClips" to arrayPref("spkMbcNoClips", "1;1;1;1;1", "multibandCompressor", "noClips", LegacyArrayKind.Bool01),
+        "ddcEnabled" to groupPref(LegacyPrefType.Bool, "spkDdcEnabled", false, "ddc", "enable"),
+        "ddcDevice" to groupPref(LegacyPrefType.String, "spkDdcDevice", "", "ddc", "device"),
+        "vseEnabled" to groupPref(LegacyPrefType.Bool, "spkVseEnabled", false, "spectrumExtension", "enable"),
+        "vseStrength" to groupPref(LegacyPrefType.Int, "spkVseStrength", 7600, "spectrumExtension", "strength", min = 2200, max = 8200),
+        "vseExciter" to groupPref(LegacyPrefType.Int, "spkVseExciter", 0, "spectrumExtension", "exciter", min = 0, max = 100),
+        "eqEnabled" to groupPref(LegacyPrefType.Bool, "spkEqEnabled", false, "equalizer", "enable"),
+        "eqBandCount" to groupPref(LegacyPrefType.Int, "spkEqBandCount", 10, "equalizer", "bandCount"),
+        "eqBands" to
+            arrayPref(
+                "spkEqBands",
+                "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;",
+                "equalizer",
+                "bands",
+                LegacyArrayKind.Double,
+                min = -12.0,
+                max = 12.0,
+            ),
+        "eqPresetId" to groupPref(LegacyPrefType.NullableLong, "spkEqPresetId", null, "equalizer", "presetId"),
+        "dynamicEqEnabled" to groupPref(LegacyPrefType.Bool, "spkDynamicEqEnabled", false, "dynamicEq", "enable"),
+        "dynamicEqBandCount" to groupPref(LegacyPrefType.Int, "spkDynamicEqBandCount", 3, "dynamicEq", "bandCount"),
+        "dynamicEqFreqs" to arrayPref("spkDynamicEqFreqs", "60;150;400", "dynamicEq", "freqs", LegacyArrayKind.Int, min = 20, max = 20000),
+        "dynamicEqQs" to arrayPref("spkDynamicEqQs", "100;100;150", "dynamicEq", "qs", LegacyArrayKind.Int, min = 50, max = 800),
+        "dynamicEqGains" to arrayPref("spkDynamicEqGains", "0;0;0", "dynamicEq", "gains", LegacyArrayKind.Int, min = -120, max = 120),
+        "dynamicEqThresholds" to
+            arrayPref("spkDynamicEqThresholds", "-200;-200;-200", "dynamicEq", "thresholds", LegacyArrayKind.Int, min = -800, max = 0),
+        "dynamicEqAttacks" to arrayPref("spkDynamicEqAttacks", "10;10;10", "dynamicEq", "attacks", LegacyArrayKind.Int, min = 1, max = 100),
+        "dynamicEqReleases" to
+            arrayPref("spkDynamicEqReleases", "100;100;100", "dynamicEq", "releases", LegacyArrayKind.Int, min = 10, max = 500),
+        "dynamicEqFilterTypes" to arrayPref("spkDynamicEqFilterTypes", "0;0;0", "dynamicEq", "filterTypes", LegacyArrayKind.Int),
+        "convolverEnabled" to groupPref(LegacyPrefType.Bool, "spkConvolverEnabled", false, "convolver", "enable"),
+        "convolverKernel" to groupPref(LegacyPrefType.String, "spkConvolverKernel", "", "convolver", "kernelFile"),
+        "convolverCrossChannel" to
+            groupPref(LegacyPrefType.Int, "spkConvolverCrossChannel", 0, "convolver", "crossChannel", min = 0, max = 100),
+        "fieldSurroundEnabled" to groupPref(LegacyPrefType.Bool, "spkFieldSurroundEnabled", false, "fieldSurround", "enable"),
+        "fieldSurroundWidening" to
+            groupPref(LegacyPrefType.Int, "spkFieldSurroundWidening", 0, "fieldSurround", "widening", min = 0, max = 8),
+        "fieldSurroundMidImage" to
+            groupPref(LegacyPrefType.Int, "spkFieldSurroundMidImage", 5, "fieldSurround", "midImage", min = 0, max = 10),
+        "fieldSurroundDepth" to groupPref(LegacyPrefType.Int, "spkFieldSurroundDepth", 0, "fieldSurround", "depth", min = 0, max = 10),
+        "diffSurroundEnabled" to groupPref(LegacyPrefType.Bool, "spkDiffSurroundEnabled", false, "diffSurround", "enable"),
+        "diffSurroundDelay" to groupPref(LegacyPrefType.Int, "spkDiffSurroundDelay", 5, "diffSurround", "delay", min = 1, max = 20),
+        "diffSurroundReverse" to groupPref(LegacyPrefType.Bool, "spkDiffSurroundReverse", false, "diffSurround", "reverse"),
+        "diffSurroundWetDryMix" to
+            groupPref(LegacyPrefType.Int, "spkDiffSurroundWetDryMix", 100, "diffSurround", "wetDryMix", min = 0, max = 100),
+        "diffSurroundLpCutoff" to
+            groupPref(LegacyPrefType.Int, "spkDiffSurroundLpCutoff", 0, "diffSurround", "lpCutoff", min = 0, max = 20000),
+        "stereoImgEnabled" to groupPref(LegacyPrefType.Bool, "spkStereoImgEnabled", false, "stereoImager", "enable"),
+        "stereoImgLowWidth" to groupPref(LegacyPrefType.Int, "spkStereoImgLowWidth", 100, "stereoImager", "lowWidth", min = 0, max = 200),
+        "stereoImgMidWidth" to groupPref(LegacyPrefType.Int, "spkStereoImgMidWidth", 100, "stereoImager", "midWidth", min = 0, max = 200),
+        "stereoImgHighWidth" to
+            groupPref(
+                LegacyPrefType.Int,
+                "spkStereoImgHighWidth",
+                100,
+                "stereoImager",
+                "highWidth",
+                min = 0,
+                max = 200,
+            ),
+        "stereoImgLowCrossover" to
+            groupPref(LegacyPrefType.Int, "spkStereoImgLowCrossover", 200, "stereoImager", "lowCrossover", min = 80, max = 400),
+        "stereoImgHighCrossover" to
+            groupPref(LegacyPrefType.Int, "spkStereoImgHighCrossover", 4000, "stereoImager", "highCrossover", min = 2000, max = 8000),
+        "vheEnabled" to groupPref(LegacyPrefType.Bool, "spkVheEnabled", false, "headphoneSurround", "enable"),
+        "vheQuality" to groupPref(LegacyPrefType.Int, "spkVheQuality", 0, "headphoneSurround", "quality", min = 0, max = 4),
+        "reverbEnabled" to groupPref(LegacyPrefType.Bool, "spkReverbEnabled", false, "reverb", "enable"),
+        "reverbRoomSize" to groupPref(LegacyPrefType.Int, "spkReverbRoomSize", 0, "reverb", "roomSize", min = 0, max = 10),
+        "reverbWidth" to groupPref(LegacyPrefType.Int, "spkReverbWidth", 0, "reverb", "width", min = 0, max = 10),
+        "reverbDampening" to groupPref(LegacyPrefType.Int, "spkReverbDampening", 0, "reverb", "damp", min = 0, max = 10),
+        "reverbWet" to groupPref(LegacyPrefType.Int, "spkReverbWet", 0, "reverb", "wet", min = 0, max = 100),
+        "reverbDry" to groupPref(LegacyPrefType.Int, "spkReverbDry", 50, "reverb", "dry", min = 0, max = 100),
+        "dynamicSystemEnabled" to groupPref(LegacyPrefType.Bool, "spkDynamicSystemEnabled", false, "dynamicSystem", "enable"),
+        "dsPresetId" to groupPref(LegacyPrefType.NullableLong, "spkDsPresetId", null, "dynamicSystem", "presetId"),
+        "dynamicSystemDevice" to groupPref(LegacyPrefType.Int, "spkDynamicSystemDevice", 0, "dynamicSystem", "device"),
+        "dynamicSystemStrength" to
+            groupPref(LegacyPrefType.Int, "spkDynamicSystemStrength", 50, "dynamicSystem", "strength", min = 0, max = 100),
+        "dsXLow" to groupPref(LegacyPrefType.Int, "spkDsXLow", 100, "dynamicSystem", "xLow", min = 0, max = 2400),
+        "dsXHigh" to groupPref(LegacyPrefType.Int, "spkDsXHigh", 5600, "dynamicSystem", "xHigh", min = 0, max = 12000),
+        "dsYLow" to groupPref(LegacyPrefType.Int, "spkDsYLow", 40, "dynamicSystem", "yLow", min = 0, max = 200),
+        "dsYHigh" to groupPref(LegacyPrefType.Int, "spkDsYHigh", 80, "dynamicSystem", "yHigh", min = 0, max = 300),
+        "dsSideGainLow" to groupPref(LegacyPrefType.Int, "spkDsSideGainLow", 50, "dynamicSystem", "sideGainLow", min = 0, max = 100),
+        "dsSideGainHigh" to groupPref(LegacyPrefType.Int, "spkDsSideGainHigh", 50, "dynamicSystem", "sideGainHigh", min = 0, max = 100),
+        "tubeSimulatorEnabled" to groupPref(LegacyPrefType.Bool, "spkTubeSimulatorEnabled", false, "tubeSimulator", "enable"),
+        "psychoBassEnabled" to groupPref(LegacyPrefType.Bool, "spkPsychoBassEnabled", false, "psychoacousticBass", "enable"),
+        "psychoBassCutoff" to groupPref(LegacyPrefType.Int, "spkPsychoBassCutoff", 80, "psychoacousticBass", "cutoff", min = 60, max = 150),
+        "psychoBassIntensity" to
+            groupPref(LegacyPrefType.Int, "spkPsychoBassIntensity", 50, "psychoacousticBass", "intensity", min = 0, max = 100),
+        "psychoBassHarmonicOrder" to
+            groupPref(LegacyPrefType.Int, "spkPsychoBassHarmonicOrder", 3, "psychoacousticBass", "harmonicOrder", min = 2, max = 5),
+        "psychoBassOriginalLevel" to
+            groupPref(LegacyPrefType.Int, "spkPsychoBassOriginalLevel", 100, "psychoacousticBass", "originalLevel", min = 0, max = 100),
+        "bassEnabled" to groupPref(LegacyPrefType.Bool, "spkBassEnabled", false, "bass", "enable"),
+        "bassMode" to groupPref(LegacyPrefType.Int, "spkBassMode", 0, "bass", "mode"),
+        "bassFrequency" to groupPref(LegacyPrefType.Int, "spkBassFrequency", 55, "bass", "frequency", min = 0, max = 135),
+        "bassGain" to groupPref(LegacyPrefType.Int, "spkBassGain", 50, "bass", "gain", min = 50, max = 1000),
+        "bassAntiPop" to groupPref(LegacyPrefType.Bool, "spkBassAntiPop", true, "bass", "antiPop"),
+        "bassMonoEnabled" to groupPref(LegacyPrefType.Bool, "spkBassMonoEnabled", false, "bassMono", "enable"),
+        "bassMonoMode" to groupPref(LegacyPrefType.Int, "spkBassMonoMode", 0, "bassMono", "mode"),
+        "bassMonoFrequency" to groupPref(LegacyPrefType.Int, "spkBassMonoFrequency", 55, "bassMono", "frequency", min = 0, max = 135),
+        "bassMonoGain" to groupPref(LegacyPrefType.Int, "spkBassMonoGain", 50, "bassMono", "gain", min = 50, max = 1000),
+        "bassMonoAntiPop" to groupPref(LegacyPrefType.Bool, "spkBassMonoAntiPop", true, "bassMono", "antiPop"),
+        "clarityEnabled" to groupPref(LegacyPrefType.Bool, "spkClarityEnabled", false, "clarity", "enable"),
+        "clarityMode" to groupPref(LegacyPrefType.Int, "spkClarityMode", 0, "clarity", "mode"),
+        "clarityGain" to groupPref(LegacyPrefType.Int, "spkClarityGain", 50, "clarity", "gain", min = 0, max = 450),
+        "cureEnabled" to groupPref(LegacyPrefType.Bool, "spkCureEnabled", false, "cure", "enable"),
+        "cureStrength" to groupPref(LegacyPrefType.Int, "spkCureStrength", 0, "cure", "crossfeedPreset"),
+        "analogxEnabled" to groupPref(LegacyPrefType.Bool, "spkAnalogxEnabled", false, "analogX", "enable"),
+        "analogxMode" to groupPref(LegacyPrefType.Int, "spkAnalogxMode", 0, "analogX", "mode"),
+        "speakerOptEnabled" to groupPref(LegacyPrefType.Bool, "speakerOptEnabled", false, "speakerCorrection", "enable"),
+    )
+
+internal val LEGACY_XML_BOOL_IDS: Map<String, String> =
+    mapOf(
+        "36868" to "masterEnabled",
+        "65565" to "agcEnabled",
+        "65610" to "fetEnabled",
+        "65614" to "fetAutoKnee",
+        "65616" to "fetAutoGain",
+        "65618" to "fetAutoAttack",
+        "65620" to "fetAutoRelease",
+        "65626" to "fetNoClip",
+        "65546" to "ddcEnabled",
+        "65548" to "vseEnabled",
+        "65551" to "eqEnabled",
+        "65538" to "convolverEnabled",
+        "65553" to "fieldSurroundEnabled",
+        "65557" to "diffSurroundEnabled",
+        "65544" to "vheEnabled",
+        "65559" to "reverbEnabled",
+        "65569" to "dynamicSystemEnabled",
+        "65583" to "tubeSimulatorEnabled",
+        "65574" to "bassEnabled",
+        "65578" to "clarityEnabled",
+        "65581" to "cureEnabled",
+        "65584" to "analogxEnabled",
+        "65603" to "speakerOptEnabled",
+    )
+
+internal val LEGACY_XML_INT_IDS: Map<String, String> =
+    mapOf(
+        "65611" to "fetThreshold",
+        "65612" to "fetRatio",
+        "65613" to "fetKnee",
+        "65615" to "fetGain",
+        "65617" to "fetAttack",
+        "65619" to "fetRelease",
+        "65621" to "fetKneeMulti",
+        "65622" to "fetMaxAttack",
+        "65623" to "fetMaxRelease",
+        "65624" to "fetCrest",
+        "65625" to "fetAdapt",
+        "65543" to "convolverCrossChannel",
+        "65555" to "fieldSurroundMidImage",
+        "65554;65556" to "fieldSurroundWidening",
+        "65558" to "diffSurroundDelay",
+        "65545" to "vheQuality",
+        "65560" to "reverbRoomSize",
+        "65561" to "reverbWidth",
+        "65562" to "reverbDampening",
+        "65563" to "reverbWet",
+        "65564" to "reverbDry",
+        "65573" to "dynamicSystemStrength",
+        "65576" to "bassFrequency",
+        "65582" to "cureStrength",
+        "65585" to "analogxMode",
+    )
+
+internal val LEGACY_XML_STRING_IDS: Map<String, String> =
+    mapOf(
+        "65552" to "eqBands",
+        "65547" to "ddcDevice",
+        "65540;65541;65542" to "convolverKernel",
+    )
+
+internal val LEGACY_XML_MODE_IDS: Map<String, String> =
+    mapOf(
+        "65575" to "bassMode",
+        "65579" to "clarityMode",
+    )

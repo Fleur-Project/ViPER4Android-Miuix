@@ -50,8 +50,10 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonColors
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Error1
+import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -84,6 +86,7 @@ fun PresetImportReviewScreen(
         blockedKeys: Set<String>,
     ) -> Unit = { _, _, _ -> },
     onPreviewEndedReasonConsumed: () -> Unit = {},
+    onNamespaceSelected: (PresetImportNamespace) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val candidate = reviewState.candidate
@@ -114,7 +117,10 @@ fun PresetImportReviewScreen(
 
         ViperGlassScaffold(
             title = stringResource(R.string.preset_import_review_title),
-            subtitle = candidate?.displayName ?: reviewState.failure?.fileName.orEmpty(),
+            subtitle =
+                candidate?.displayName
+                    ?: reviewState.namespaceOptions?.headphone?.displayName
+                    ?: reviewState.failure?.fileName.orEmpty(),
             isContentScrolled = listState.canScrollBackward,
             navigationIcon = { MiuixBackButton(onClick = onCancel) },
             bottomBar = {
@@ -180,7 +186,35 @@ fun PresetImportReviewScreen(
                         }
                     }
 
+                    candidate == null && reviewState.namespaceOptions != null -> {
+                        item(key = "import_namespace", contentType = "namespace_choice") {
+                            ImportNamespaceChooser(
+                                selectedNamespace = null,
+                                enabled = !reviewState.saving,
+                                onNamespaceSelected = onNamespaceSelected,
+                                modifier =
+                                    Modifier
+                                        .widthIn(max = contentMaxWidth)
+                                        .padding(bottom = UiDimens.Large),
+                            )
+                        }
+                    }
+
                     candidate != null && liveDiff != null -> {
+                        if (reviewState.namespaceOptions != null) {
+                            item(key = "import_namespace", contentType = "namespace_choice") {
+                                ImportNamespaceChooser(
+                                    selectedNamespace = reviewState.selectedNamespace,
+                                    enabled = !reviewState.saving,
+                                    onNamespaceSelected = onNamespaceSelected,
+                                    modifier =
+                                        Modifier
+                                            .widthIn(max = contentMaxWidth)
+                                            .padding(bottom = UiDimens.Large),
+                                )
+                            }
+                        }
+
                         item(key = "import_summary", contentType = "summary") {
                             ImportSummaryCard(
                                 candidate = candidate,
@@ -188,6 +222,22 @@ fun PresetImportReviewScreen(
                                 missingAssetsCount = missingAssetsCount,
                                 modifier = Modifier.widthIn(max = contentMaxWidth).padding(bottom = UiDimens.Large),
                             )
+                        }
+
+                        if (candidate.unsupportedFields.isNotEmpty()) {
+                            item(key = "import_unsupported", contentType = "info_note") {
+                                PresetInfoNoteCard(
+                                    message =
+                                        stringResource(
+                                            R.string.preset_import_review_unsupported_fields_message,
+                                            candidate.unsupportedFields.joinToString(", "),
+                                        ),
+                                    modifier =
+                                        Modifier
+                                            .widthIn(max = contentMaxWidth)
+                                            .padding(bottom = UiDimens.Large),
+                                )
+                            }
                         }
 
                         if (candidate.inspection.requiredAssets.isNotEmpty()) {
@@ -298,9 +348,21 @@ private fun ImportSummaryCard(
         )
         RowDivider()
         InfoRow(
+            label = stringResource(R.string.preset_import_review_source_format),
+            value = importSourceFormatLabel(candidate.sourceFormat),
+        )
+        RowDivider()
+        InfoRow(
             label = stringResource(R.string.preset_import_review_format),
             value = candidate.schemaLabel ?: stringResource(R.string.preset_import_review_unknown_format),
         )
+        candidate.namespace?.let { namespace ->
+            RowDivider()
+            InfoRow(
+                label = stringResource(R.string.preset_import_review_namespace_title),
+                value = importNamespaceLabel(namespace),
+            )
+        }
         RowDivider()
         InfoRow(
             label = stringResource(R.string.preset_import_review_active_effects),
@@ -334,6 +396,58 @@ private fun ImportSummaryCard(
         }
     }
 }
+
+@Composable
+private fun ImportNamespaceChooser(
+    selectedNamespace: PresetImportNamespace?,
+    enabled: Boolean,
+    onNamespaceSelected: (PresetImportNamespace) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        DialogSectionLabel(label = stringResource(R.string.preset_import_review_namespace_title))
+        if (selectedNamespace == null) {
+            PresetInfoNoteCard(
+                message = stringResource(R.string.preset_import_review_namespace_hint),
+                modifier = Modifier.fillMaxWidth().padding(bottom = UiDimens.Medium),
+            )
+        }
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            RadioButtonPreference(
+                title = stringResource(R.string.preset_import_namespace_headphone),
+                selected = selectedNamespace == PresetImportNamespace.Headphone,
+                enabled = enabled,
+                onClick = { onNamespaceSelected(PresetImportNamespace.Headphone) },
+            )
+            RowDivider()
+            RadioButtonPreference(
+                title = stringResource(R.string.preset_import_namespace_speaker),
+                selected = selectedNamespace == PresetImportNamespace.Speaker,
+                enabled = enabled,
+                onClick = { onNamespaceSelected(PresetImportNamespace.Speaker) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun importSourceFormatLabel(sourceFormat: PresetImportSourceFormat): String =
+    stringResource(
+        when (sourceFormat) {
+            PresetImportSourceFormat.GroupedJson -> R.string.preset_import_source_grouped_json
+            PresetImportSourceFormat.V1Json -> R.string.preset_import_source_v1_json
+            PresetImportSourceFormat.LegacyXml -> R.string.preset_import_source_legacy_xml
+        },
+    )
+
+@Composable
+private fun importNamespaceLabel(namespace: PresetImportNamespace): String =
+    stringResource(
+        when (namespace) {
+            PresetImportNamespace.Headphone -> R.string.preset_import_namespace_headphone
+            PresetImportNamespace.Speaker -> R.string.preset_import_namespace_speaker
+        },
+    )
 
 @Composable
 private fun ImportReviewBottomBar(
@@ -441,8 +555,31 @@ private fun ReviewActionButton(
 @Composable
 internal fun formatImportFailureMessage(failure: PresetImportFailure): String =
     when (failure.reason) {
-        PresetImportFailureReason.UNSUPPORTED_EXTENSION -> stringResource(R.string.preset_import_review_error_unsupported)
-        PresetImportFailureReason.READ_FAILED -> stringResource(R.string.preset_import_review_error_read)
-        PresetImportFailureReason.INVALID_JSON -> stringResource(R.string.preset_import_review_error_invalid)
-        PresetImportFailureReason.EMPTY_NAME -> stringResource(R.string.preset_import_review_error_empty_name)
+        PresetImportFailureReason.UNSUPPORTED_EXTENSION -> {
+            stringResource(R.string.preset_import_review_error_unsupported)
+        }
+
+        PresetImportFailureReason.READ_FAILED -> {
+            stringResource(R.string.preset_import_review_error_read)
+        }
+
+        PresetImportFailureReason.INVALID_JSON -> {
+            stringResource(R.string.preset_import_review_error_invalid)
+        }
+
+        PresetImportFailureReason.INVALID_XML -> {
+            stringResource(R.string.preset_import_review_error_invalid_xml)
+        }
+
+        PresetImportFailureReason.UNRECOGNIZED_PRESET -> {
+            stringResource(R.string.preset_import_review_error_unrecognized)
+        }
+
+        PresetImportFailureReason.AMBIGUOUS_NAMESPACE -> {
+            stringResource(R.string.preset_import_review_error_ambiguous)
+        }
+
+        PresetImportFailureReason.EMPTY_NAME -> {
+            stringResource(R.string.preset_import_review_error_empty_name)
+        }
     }
