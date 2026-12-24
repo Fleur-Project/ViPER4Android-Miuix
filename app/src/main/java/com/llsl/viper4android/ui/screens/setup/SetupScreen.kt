@@ -213,7 +213,11 @@ fun SetupScreen(
         onMasterEnabledChanged = onMasterEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenCloudPresets = onOpenCloudPresets,
-        onImportPreset = { importPresetLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream")) },
+        onImportPreset = {
+            importPresetLauncher.launch(
+                arrayOf("application/json", "application/xml", "text/xml", "application/zip", "application/octet-stream"),
+            )
+        },
         onRequestNotifications = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (!notificationPromptAttempted) {

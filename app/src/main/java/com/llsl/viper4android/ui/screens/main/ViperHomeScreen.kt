@@ -1431,7 +1431,11 @@ private fun SettingsPage(
         onBlurEnabledChanged = onBlurEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
-        onImportPreset = { importPresetLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream")) },
+        onImportPreset = {
+            importPresetLauncher.launch(
+                arrayOf("application/json", "application/xml", "text/xml", "application/zip", "application/octet-stream"),
+            )
+        },
         onImportKernel = {
             importKernelLauncher.launch(
                 arrayOf(

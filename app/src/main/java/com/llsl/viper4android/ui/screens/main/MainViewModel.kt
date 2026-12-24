@@ -108,6 +108,8 @@ import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
 import com.llsl.viper4android.ui.screens.preset.PresetImportCandidate
 import com.llsl.viper4android.ui.screens.preset.PresetImportFailure
 import com.llsl.viper4android.ui.screens.preset.PresetImportFailureReason
+import com.llsl.viper4android.ui.screens.preset.PresetImportNamespace
+import com.llsl.viper4android.ui.screens.preset.PresetImportNamespaceOptions
 import com.llsl.viper4android.ui.screens.preset.PresetImportParseResult
 import com.llsl.viper4android.ui.screens.preset.PresetImportReviewState
 import com.llsl.viper4android.ui.screens.preset.PresetPackImportFailure
@@ -115,7 +117,8 @@ import com.llsl.viper4android.ui.screens.preset.PresetPackImportPreview
 import com.llsl.viper4android.ui.screens.preset.PresetPackImportState
 import com.llsl.viper4android.ui.screens.preset.RawPresetImportFile
 import com.llsl.viper4android.ui.screens.preset.importPresetBatch
-import com.llsl.viper4android.ui.screens.preset.parsePresetImportJson
+import com.llsl.viper4android.ui.screens.preset.parsePresetImportContent
+import com.llsl.viper4android.ui.screens.preset.presetImportCopyFileName
 import com.llsl.viper4android.ui.screens.preset.saveReviewedPresetImport
 import com.llsl.viper4android.ui.screens.setup.AppSetupState
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
@@ -2206,7 +2209,9 @@ class MainViewModel
                 val rawFiles =
                     uris.mapIndexed { index, uri ->
                         val fileName = queryDisplayName(uri) ?: "import_$index.json"
-                        val allowed = fileName.endsWith(".json", ignoreCase = true)
+                        val allowed =
+                            fileName.endsWith(".json", ignoreCase = true) ||
+                                fileName.endsWith(".xml", ignoreCase = true)
                         val text = if (allowed) readUriText(uri) else null
                         RawPresetImportFile(
                             fileName = fileName,
@@ -2222,7 +2227,7 @@ class MainViewModel
                         baseState = baseState,
                         savePreset = repository::savePreset,
                         saveCandidate = { candidate, _ ->
-                            val safeName = File(candidate.sourceFileName).name.ifBlank { "${candidate.displayName}.json" }
+                            val safeName = presetImportCopyFileName(candidate)
                             runCatching {
                                 File(destDir, safeName).writeText(candidate.settingsJson)
                             }.onFailure { FileLogger.e("ViewModel", "Failed to write preset copy", it) }
@@ -2300,7 +2305,8 @@ class MainViewModel
                 }
                 val reviewState =
                     when {
-                        !fileName.endsWith(".json", ignoreCase = true) -> {
+                        !fileName.endsWith(".json", ignoreCase = true) &&
+                            !fileName.endsWith(".xml", ignoreCase = true) -> {
                             PresetImportReviewState(
                                 failure = PresetImportFailure(fileName, PresetImportFailureReason.UNSUPPORTED_EXTENSION),
                             )
@@ -2315,8 +2321,8 @@ class MainViewModel
                             } else {
                                 when (
                                     val parsed =
-                                        parsePresetImportJson(
-                                            rawJson = rawText,
+                                        parsePresetImportContent(
+                                            rawText = rawText,
                                             sourceFileName = fileName,
                                             installedVdcFiles = vdcFileList.value,
                                             installedKernelFiles = kernelFileList.value,
@@ -2325,6 +2331,16 @@ class MainViewModel
                                 ) {
                                     is PresetImportParseResult.Success -> {
                                         PresetImportReviewState(candidate = parsed.candidate)
+                                    }
+
+                                    is PresetImportParseResult.NeedsNamespaceChoice -> {
+                                        PresetImportReviewState(
+                                            namespaceOptions =
+                                                PresetImportNamespaceOptions(
+                                                    headphone = parsed.headphone,
+                                                    speaker = parsed.speaker,
+                                                ),
+                                        )
                                     }
 
                                     is PresetImportParseResult.Failure -> {
@@ -2606,7 +2622,7 @@ class MainViewModel
                                 }.join()
                             },
                         )
-                        val safeName = File(candidate.sourceFileName).name.ifBlank { "${candidate.displayName}.json" }
+                        val safeName = presetImportCopyFileName(candidate)
                         runCatching {
                             File(getFilesDir("Preset"), safeName).writeText(candidate.settingsJson)
                         }.onFailure { FileLogger.e("ViewModel", "Failed to write reviewed preset copy", it) }
@@ -2622,6 +2638,26 @@ class MainViewModel
                     }
                     onComplete(saved)
                 }
+            }
+        }
+
+        fun selectPresetImportNamespace(namespace: PresetImportNamespace) {
+            val state = presetImportReviewState.value
+            if (state.saving || state.selectedNamespace == namespace) return
+            val options = state.namespaceOptions ?: return
+            if (abPreviewState.value.active) {
+                cancelAbPreview(AbPreviewEndReason.CANCELLED)
+            }
+            val candidate =
+                when (namespace) {
+                    PresetImportNamespace.Headphone -> options.headphone
+                    PresetImportNamespace.Speaker -> options.speaker
+                }
+            presetImportReviewState.update {
+                it.copy(
+                    candidate = candidate,
+                    selectedNamespace = namespace,
+                )
             }
         }
 

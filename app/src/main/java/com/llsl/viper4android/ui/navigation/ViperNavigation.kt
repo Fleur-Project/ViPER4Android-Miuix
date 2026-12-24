@@ -361,6 +361,7 @@ fun ViperNavigation(
                     onPreviewSlotChanged = viewModel::setAbPreviewSlot,
                     onPreviewSelectionChanged = viewModel::updateAbPreviewSelection,
                     onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
+                    onNamespaceSelected = viewModel::selectPresetImportNamespace,
                     onSaveOnly = { candidate ->
                         viewModel.saveReviewedImport(candidate, applyAfterSave = false) { ok ->
                             pendingImportSnackbarResState.value =
