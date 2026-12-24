@@ -45,8 +45,8 @@ import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -256,17 +256,6 @@ internal fun AutoEqImportDialog(
         onDismissFinished = onDismissFinished,
     ) {
         ScrollableDialogBody(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(
-                    text = stringResource(R.string.eq_autoeq_load_file),
-                    onClick = {
-                        importLauncher.launch(arrayOf("text/plain", "text/*"))
-                    },
-                )
-            }
             GlassTextField(
                 state = textState,
                 label = stringResource(R.string.eq_autoeq_field_label),
@@ -286,6 +275,18 @@ internal fun AutoEqImportDialog(
                         ),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Spacer(modifier = Modifier.height(UiDimens.Medium))
+            Button(
+                onClick = {
+                    importLauncher.launch(arrayOf("text/plain", "text/*"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.eq_autoeq_load_file),
+                    style = MiuixTheme.textStyles.button,
                 )
             }
             Spacer(modifier = Modifier.height(UiDimens.Medium))
