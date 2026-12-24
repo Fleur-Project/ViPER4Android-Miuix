@@ -76,6 +76,7 @@ import com.llsl.viper4android.ui.screens.home.QuickControlsCustomizeSheet
 import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
 import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSheet
 import com.llsl.viper4android.ui.screens.preset.PresetBatchImportSummary
+import com.llsl.viper4android.ui.screens.preset.PresetPackShareSheet
 import com.llsl.viper4android.ui.screens.preset.PresetSearchOverlay
 import com.llsl.viper4android.ui.screens.preset.PresetsTabContent
 import com.llsl.viper4android.ui.screens.preset.PresetsTabDialogs
@@ -172,6 +173,8 @@ fun ViperHomeScreen(
     var mountResetAllConfirm by remember { mutableStateOf(false) }
     var showBackupRestoreSheet by remember { mutableStateOf(false) }
     var mountBackupRestoreSheet by remember { mutableStateOf(false) }
+    var showPresetPackSheet by remember { mutableStateOf(false) }
+    var mountPresetPackSheet by remember { mutableStateOf(false) }
     val searchBarAlpha = rememberGlassSearchBarAlpha(presetSearchExpanded)
 
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
@@ -210,6 +213,7 @@ fun ViperHomeScreen(
                 !showClearAllPresetsConfirm &&
                 !showResetAllConfirm &&
                 !showBackupRestoreSheet &&
+                !showPresetPackSheet &&
                 updateState.release == null &&
                 !driverDownloadState.dialogOpen &&
                 pagerCoordinator.selectedPage != TAB_HOME,
@@ -335,6 +339,7 @@ fun ViperHomeScreen(
     val cloudPresetsLabel = stringResource(R.string.cloud_presets_title)
     val savePresetLabel = stringResource(R.string.preset_save_current)
     val clearAllPresetsLabel = stringResource(R.string.preset_clear_all)
+    val presetPackLabel = stringResource(R.string.preset_pack_share_title)
     val driverStatusLabel = stringResource(R.string.menu_driver_status)
     val resetAllEffectsLabel = stringResource(R.string.tune_reset_all)
     val resetAllDoneLabel = stringResource(R.string.tune_reset_all_done)
@@ -365,7 +370,7 @@ fun ViperHomeScreen(
             )
         }
     val presetsMoreEntries =
-        remember(savePresetLabel, clearAllPresetsLabel) {
+        remember(savePresetLabel, clearAllPresetsLabel, presetPackLabel) {
             listOf(
                 DropdownEntry(
                     items =
@@ -375,6 +380,14 @@ fun ViperHomeScreen(
                                 onClick = {
                                     showPresetsMoreMenu = false
                                     showSavePresetInput = true
+                                },
+                            ),
+                            DropdownItem(
+                                text = presetPackLabel,
+                                onClick = {
+                                    showPresetsMoreMenu = false
+                                    mountPresetPackSheet = true
+                                    showPresetPackSheet = true
                                 },
                             ),
                             DropdownItem(
@@ -549,6 +562,17 @@ fun ViperHomeScreen(
                     )
                 }
 
+                if (mountPresetPackSheet) {
+                    HomePresetPackShareSheet(
+                        viewModel = viewModel,
+                        show = showPresetPackSheet,
+                        onDismissRequest = { showPresetPackSheet = false },
+                        onDismissFinished = {
+                            if (!showPresetPackSheet) mountPresetPackSheet = false
+                        },
+                    )
+                }
+
                 if (mountBackupRestoreSheet) {
                     BackupRestoreSheet(
                         show = showBackupRestoreSheet,
@@ -574,6 +598,7 @@ fun ViperHomeScreen(
                         !showClearAllPresetsConfirm &&
                         !showResetAllConfirm &&
                         !showBackupRestoreSheet &&
+                        !showPresetPackSheet &&
                         !driverDownloadState.dialogOpen
                 LaunchedEffect(updateOverlayActive, updateState.release) {
                     if (updateOverlayActive && updateState.release != null) {
@@ -603,6 +628,7 @@ fun ViperHomeScreen(
                             !showClearAllPresetsConfirm &&
                             !showResetAllConfirm &&
                             !showBackupRestoreSheet &&
+                            !showPresetPackSheet &&
                             (driverDownloadState.dialogOpen || updateState.release == null),
                 )
 
@@ -1069,6 +1095,28 @@ private fun HomePresetsOverlay(
 }
 
 @Composable
+private fun HomePresetPackShareSheet(
+    viewModel: MainViewModel,
+    show: Boolean,
+    onDismissRequest: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val presets by viewModel.presetList.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = LocalViperSnackbarHostState.current
+
+    PresetPackShareSheet(
+        show = show,
+        presets = presets.orEmpty(),
+        onSharePack = viewModel::preparePresetPackShareUri,
+        onExportPack = viewModel::exportPresetPackToUri,
+        onNotify = { message -> coroutineScope.showViperSnackbar(snackbarHostState, message) },
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished,
+    )
+}
+
+@Composable
 private fun HomeDriverDownloadOverlay(
     viewModel: MainViewModel,
     driverDownloadState: DriverDownloadState,
@@ -1383,7 +1431,7 @@ private fun SettingsPage(
         onBlurEnabledChanged = onBlurEnabledChanged,
         onOpenAppFilter = onOpenAppFilter,
         onOpenSetup = onOpenSetup,
-        onImportPreset = { importPresetLauncher.launch(arrayOf("application/json")) },
+        onImportPreset = { importPresetLauncher.launch(arrayOf("application/json", "application/zip", "application/octet-stream")) },
         onImportKernel = {
             importKernelLauncher.launch(
                 arrayOf(

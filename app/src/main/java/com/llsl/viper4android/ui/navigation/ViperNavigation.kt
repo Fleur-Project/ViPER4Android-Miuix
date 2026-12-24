@@ -33,6 +33,7 @@ import com.llsl.viper4android.ui.screens.preset.CloudPresetsScreen
 import com.llsl.viper4android.ui.screens.preset.PresetCompareScreen
 import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.preset.PresetImportReviewScreen
+import com.llsl.viper4android.ui.screens.preset.PresetPackImportReviewScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
 import com.llsl.viper4android.ui.screens.setup.SetupScreen
 import kotlinx.serialization.Serializable
@@ -325,52 +326,75 @@ fun ViperNavigation(
 
         entry<ViperRoute.PresetImportReview>(swipeDismiss = NavSwipeDirection.None) {
             val reviewState by viewModel.presetImportReviewState.collectAsStateWithLifecycle()
-            val currentState by viewModel.uiState.collectAsStateWithLifecycle()
-            val abPreviewState by viewModel.abPreviewState.collectAsStateWithLifecycle()
-            AbPreviewLifecycleGuard(
-                onBackgrounded = { viewModel.cancelAbPreview(AbPreviewEndReason.BACKGROUNDED) },
-                onDisposed = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
-            )
-            PresetImportReviewScreen(
-                reviewState = reviewState,
-                currentState = currentState,
-                abPreviewState = abPreviewState,
-                onPreviewSlotChanged = viewModel::setAbPreviewSlot,
-                onPreviewSelectionChanged = viewModel::updateAbPreviewSelection,
-                onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
-                onSaveOnly = { candidate ->
-                    viewModel.saveReviewedImport(candidate, applyAfterSave = false) { ok ->
-                        pendingImportSnackbarResState.value =
-                            if (ok) {
-                                com.llsl.viper4android.R.string.preset_import_review_saved
-                            } else {
-                                com.llsl.viper4android.R.string.preset_import_review_save_failed
-                            }
+            val packState by viewModel.presetPackImportState.collectAsStateWithLifecycle()
+            if (packState.hasContent) {
+                PresetPackImportReviewScreen(
+                    state = packState,
+                    onImport = { presetPolicy, assetPolicy ->
+                        viewModel.applyPresetPackImport(presetPolicy, assetPolicy) { ok ->
+                            pendingImportSnackbarResState.value =
+                                if (ok) {
+                                    com.llsl.viper4android.R.string.preset_pack_import_success
+                                } else {
+                                    com.llsl.viper4android.R.string.preset_pack_import_failed
+                                }
+                            viewModel.dismissPresetPackImport()
+                            popRoute()
+                        }
+                    },
+                    onCancel = {
+                        viewModel.dismissPresetPackImport()
                         popRoute()
-                    }
-                },
-                onSaveAndApply = { candidate, selectedKeys, blockedKeys ->
-                    viewModel.saveReviewedImport(
-                        candidate = candidate,
-                        applyAfterSave = true,
-                        selectedKeys = selectedKeys,
-                        blockedKeys = blockedKeys,
-                    ) { ok ->
-                        pendingImportSnackbarResState.value =
-                            if (ok) {
-                                com.llsl.viper4android.R.string.preset_import_review_saved_applied
-                            } else {
-                                com.llsl.viper4android.R.string.preset_import_review_save_failed
-                            }
+                    },
+                )
+            } else {
+                val currentState by viewModel.uiState.collectAsStateWithLifecycle()
+                val abPreviewState by viewModel.abPreviewState.collectAsStateWithLifecycle()
+                AbPreviewLifecycleGuard(
+                    onBackgrounded = { viewModel.cancelAbPreview(AbPreviewEndReason.BACKGROUNDED) },
+                    onDisposed = { viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED) },
+                )
+                PresetImportReviewScreen(
+                    reviewState = reviewState,
+                    currentState = currentState,
+                    abPreviewState = abPreviewState,
+                    onPreviewSlotChanged = viewModel::setAbPreviewSlot,
+                    onPreviewSelectionChanged = viewModel::updateAbPreviewSelection,
+                    onPreviewEndedReasonConsumed = viewModel::consumeAbPreviewEndedReason,
+                    onSaveOnly = { candidate ->
+                        viewModel.saveReviewedImport(candidate, applyAfterSave = false) { ok ->
+                            pendingImportSnackbarResState.value =
+                                if (ok) {
+                                    com.llsl.viper4android.R.string.preset_import_review_saved
+                                } else {
+                                    com.llsl.viper4android.R.string.preset_import_review_save_failed
+                                }
+                            popRoute()
+                        }
+                    },
+                    onSaveAndApply = { candidate, selectedKeys, blockedKeys ->
+                        viewModel.saveReviewedImport(
+                            candidate = candidate,
+                            applyAfterSave = true,
+                            selectedKeys = selectedKeys,
+                            blockedKeys = blockedKeys,
+                        ) { ok ->
+                            pendingImportSnackbarResState.value =
+                                if (ok) {
+                                    com.llsl.viper4android.R.string.preset_import_review_saved_applied
+                                } else {
+                                    com.llsl.viper4android.R.string.preset_import_review_save_failed
+                                }
+                            popRoute()
+                        }
+                    },
+                    onCancel = {
+                        viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED)
+                        viewModel.dismissPresetImportReview()
                         popRoute()
-                    }
-                },
-                onCancel = {
-                    viewModel.cancelAbPreview(AbPreviewEndReason.CANCELLED)
-                    viewModel.dismissPresetImportReview()
-                    popRoute()
-                },
-            )
+                    },
+                )
+            }
         }
 
         entry<ViperRoute.CloudPresets>(swipeDismiss = NavSwipeDirection.None) {
