@@ -185,5 +185,100 @@ class BackupArchiveTest {
                 .single()
                 .isFavorite,
         )
+        assertEquals(
+            0L,
+            parsed.payload.presets
+                .single()
+                .id,
+        )
+        assertTrue(parsed.payload.favoriteOrders.isEmpty())
+    }
+
+    @Test
+    fun roundTripsPresetIdsAndFavoriteOrders() {
+        val payload =
+            BackupPayload(
+                appVersion = "2.1.2",
+                presets =
+                    listOf(
+                        Preset(id = 11L, name = "A", settingsJson = "{}", isFavorite = true),
+                        Preset(id = 22L, name = "B", settingsJson = "{}", isFavorite = true),
+                    ),
+                favoriteOrders =
+                    mapOf(
+                        "speaker" to listOf(22L, 11L),
+                        "AA:BB:CC:DD:EE:FF" to listOf(11L, 22L),
+                    ),
+            )
+
+        val out = ByteArrayOutputStream()
+        val manifest = BackupArchive.writeArchive(out, payload, BackupSelection(presets = true, deviceProfiles = true))
+        assertEquals(2, manifest.favoriteOrderCount)
+
+        val parsed = BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).getOrThrow()
+        assertEquals(listOf(11L, 22L), parsed.payload.presets.map { it.id })
+        assertEquals(listOf(22L, 11L), parsed.payload.favoriteOrders["speaker"])
+        assertEquals(listOf(11L, 22L), parsed.payload.favoriteOrders["AA:BB:CC:DD:EE:FF"])
+    }
+
+    @Test
+    fun omitsHardwareFavoriteOrdersWhenDeviceProfilesExcluded() {
+        val payload =
+            BackupPayload(
+                appVersion = "2.1.2",
+                presets =
+                    listOf(
+                        Preset(id = 1L, name = "A", settingsJson = "{}", isFavorite = true),
+                        Preset(id = 2L, name = "B", settingsJson = "{}", isFavorite = true),
+                    ),
+                favoriteOrders =
+                    mapOf(
+                        "speaker" to listOf(2L, 1L),
+                        "wired_headphone" to listOf(1L, 2L),
+                        "android_auto" to listOf(2L, 1L),
+                        "AA:BB:CC:DD:EE:FF" to listOf(1L, 2L),
+                        "usb:product:Qudelix-5K" to listOf(2L, 1L),
+                    ),
+            )
+
+        val out = ByteArrayOutputStream()
+        val manifest =
+            BackupArchive.writeArchive(
+                out,
+                payload,
+                BackupSelection(presets = true, deviceProfiles = false),
+            )
+        assertEquals(3, manifest.favoriteOrderCount)
+
+        val parsed = BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).getOrThrow()
+        assertEquals(
+            setOf("speaker", "wired_headphone", "android_auto"),
+            parsed.payload.favoriteOrders.keys,
+        )
+    }
+
+    @Test
+    fun readsLegacyVersion2ArchiveWithoutIdsOrFavoriteOrders() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(ENTRY_MANIFEST))
+            zip.write("""{"version":2,"presetCount":1}""".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(ENTRY_PRESETS))
+            zip.write(
+                """[{"name":"OldV2","settingsJson":"{\"schemaVersion\":2.1}","createdAt":1,"updatedAt":2,"isFavorite":true}]"""
+                    .toByteArray(),
+            )
+            zip.closeEntry()
+        }
+
+        val parsed = BackupArchive.readArchive(ByteArrayInputStream(out.toByteArray())).getOrThrow()
+        assertEquals(BACKUP_ARCHIVE_VERSION, parsed.manifest.version)
+        assertEquals(0, parsed.manifest.favoriteOrderCount)
+        val preset = parsed.payload.presets.single()
+        assertEquals(0L, preset.id)
+        assertEquals("OldV2", preset.name)
+        assertTrue(preset.isFavorite)
+        assertTrue(parsed.payload.favoriteOrders.isEmpty())
     }
 }

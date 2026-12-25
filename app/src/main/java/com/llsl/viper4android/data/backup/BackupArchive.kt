@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
+import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -22,6 +23,7 @@ const val ENTRY_PRESETS = "presets.json"
 const val ENTRY_EQ_PRESETS = "eq_presets.json"
 const val ENTRY_DS_PRESETS = "ds_presets.json"
 const val ENTRY_DEVICE_PROFILES = "device_profiles.json"
+const val ENTRY_FAVORITE_ORDERS = "favorite_orders.json"
 const val ENTRY_PREFERENCES = "preferences.json"
 const val DIR_DDC = "ddc/"
 const val DIR_KERNELS = "kernels/"
@@ -87,6 +89,7 @@ data class BackupManifest(
     val eqPresetCount: Int = 0,
     val dsPresetCount: Int = 0,
     val deviceProfileCount: Int = 0,
+    val favoriteOrderCount: Int = 0,
     val hasPreferences: Boolean = false,
     val ddcFileCount: Int = 0,
     val kernelFileCount: Int = 0,
@@ -99,6 +102,7 @@ private data class BackupPresetDto(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val isFavorite: Boolean? = null,
+    val id: Long? = null,
 )
 
 @Serializable
@@ -135,6 +139,7 @@ data class BackupPayload(
     val eqPresets: List<EqPreset> = emptyList(),
     val dsPresets: List<DsPreset> = emptyList(),
     val deviceProfiles: List<DeviceSettings> = emptyList(),
+    val favoriteOrders: Map<String, List<Long>> = emptyMap(),
     val preferences: BackupPreferencesSnapshot? = null,
     val ddcFiles: Map<String, ByteArray> = emptyMap(),
     val kernelFiles: Map<String, ByteArray> = emptyMap(),
@@ -174,6 +179,20 @@ object BackupArchive {
         val customDs = payload.dsPresets.filter { it.nameKey == null }
         val safeDdc = payload.ddcFiles.filterKeys { isSafeAssetFileName(it) }
         val safeKernels = payload.kernelFiles.filterKeys { isSafeAssetFileName(it) }
+        val exportedFavoriteOrders =
+            if (selection.presets) {
+                payload.favoriteOrders
+                    .asSequence()
+                    .filter { (deviceId, ids) ->
+                        deviceId.isNotBlank() &&
+                            ids.isNotEmpty() &&
+                            (selection.deviceProfiles || deviceId in FavoriteRotation.BUILTIN_OUTPUT_IDS)
+                    }.associate { (deviceId, ids) ->
+                        deviceId to FavoriteRotation.sanitizeIds(ids)
+                    }.filterValues { it.isNotEmpty() }
+            } else {
+                emptyMap()
+            }
 
         val manifest =
             BackupManifest(
@@ -184,6 +203,7 @@ object BackupArchive {
                 eqPresetCount = if (selection.eqPresets) customEq.size else 0,
                 dsPresetCount = if (selection.dsPresets) customDs.size else 0,
                 deviceProfileCount = if (selection.deviceProfiles) payload.deviceProfiles.size else 0,
+                favoriteOrderCount = exportedFavoriteOrders.size,
                 hasPreferences = selection.preferences && payload.preferences != null,
                 ddcFileCount = if (selection.assets) safeDdc.size else 0,
                 kernelFileCount = if (selection.assets) safeKernels.size else 0,
@@ -193,6 +213,7 @@ object BackupArchive {
             (
                 1 +
                     (if (selection.presets) 1 else 0) +
+                    (if (exportedFavoriteOrders.isNotEmpty()) 1 else 0) +
                     (if (selection.eqPresets) 1 else 0) +
                     (if (selection.dsPresets) 1 else 0) +
                     (if (selection.deviceProfiles) 1 else 0) +
@@ -217,9 +238,19 @@ object BackupArchive {
             if (selection.presets) {
                 val dtos =
                     payload.presets.map {
-                        BackupPresetDto(it.name, it.settingsJson, it.createdAt, it.updatedAt, it.isFavorite)
+                        BackupPresetDto(
+                            name = it.name,
+                            settingsJson = it.settingsJson,
+                            createdAt = it.createdAt,
+                            updatedAt = it.updatedAt,
+                            isFavorite = it.isFavorite,
+                            id = it.id.takeIf { id -> id > 0L },
+                        )
                     }
                 writeTextEntry(ENTRY_PRESETS, backupJson.encodeToString(dtos))
+            }
+            if (exportedFavoriteOrders.isNotEmpty()) {
+                writeTextEntry(ENTRY_FAVORITE_ORDERS, backupJson.encodeToString(exportedFavoriteOrders))
             }
             if (selection.eqPresets) {
                 val dtos = customEq.map { BackupEqPresetDto(it.name, it.bandCount, it.bands) }
@@ -272,6 +303,7 @@ object BackupArchive {
             var eqPresets: List<EqPreset> = emptyList()
             var dsPresets: List<DsPreset> = emptyList()
             var deviceProfiles: List<DeviceSettings> = emptyList()
+            var favoriteOrders: Map<String, List<Long>> = emptyMap()
             var preferences: BackupPreferencesSnapshot? = null
             val ddcFiles = mutableMapOf<String, ByteArray>()
             val kernelFiles = mutableMapOf<String, ByteArray>()
@@ -305,6 +337,7 @@ object BackupArchive {
                                     .filter { it.name.isNotBlank() && it.settingsJson.isNotEmpty() }
                                     .map {
                                         Preset(
+                                            id = it.id?.takeIf { id -> id > 0L } ?: 0L,
                                             name = it.name.trim(),
                                             settingsJson = it.settingsJson,
                                             createdAt = if (it.createdAt > 0L) it.createdAt else System.currentTimeMillis(),
@@ -360,6 +393,16 @@ object BackupArchive {
                                     }
                         }
 
+                        name == ENTRY_FAVORITE_ORDERS -> {
+                            val text = readEntryBytes(zip, MAX_JSON_ENTRY_BYTES).toString(Charsets.UTF_8)
+                            favoriteOrders =
+                                backupJson
+                                    .decodeFromString<Map<String, List<Long>>>(text)
+                                    .filterKeys { it.isNotBlank() }
+                                    .mapValues { (_, ids) -> FavoriteRotation.sanitizeIds(ids) }
+                                    .filterValues { it.isNotEmpty() }
+                        }
+
                         name == ENTRY_PREFERENCES -> {
                             val text = readEntryBytes(zip, MAX_JSON_ENTRY_BYTES).toString(Charsets.UTF_8)
                             preferences = backupJson.decodeFromString<BackupPreferencesSnapshot>(text)
@@ -395,6 +438,7 @@ object BackupArchive {
                         eqPresets = eqPresets,
                         dsPresets = dsPresets,
                         deviceProfiles = deviceProfiles,
+                        favoriteOrders = favoriteOrders,
                         preferences = preferences,
                         ddcFiles = ddcFiles,
                         kernelFiles = kernelFiles,

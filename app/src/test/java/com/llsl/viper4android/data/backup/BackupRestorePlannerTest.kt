@@ -152,4 +152,89 @@ class BackupRestorePlannerTest {
             replaceItems.map { it.action },
         )
     }
+
+    @Test
+    fun remapsFavoriteOrdersForAddedReplacedAndSkippedPresets() {
+        val existing = mapOf("Daily" to BackupExistingPreset(id = 5L, isFavorite = true))
+        val incoming =
+            listOf(
+                Preset(id = 10L, name = "Daily", settingsJson = "{}", isFavorite = true),
+                Preset(id = 20L, name = "Rock", settingsJson = "{}", isFavorite = true),
+            )
+        val incomingOrders = mapOf("speaker" to listOf(20L, 999L, 10L))
+        val existingOrders = mapOf("speaker" to listOf(5L, 7L))
+
+        val keepPlan =
+            BackupRestorePlanner.planPresets(
+                incoming = incoming,
+                existing = existing,
+                mode = BackupRestoreMode.Merge,
+                conflictPolicy = BackupRestoreConflictPolicy.KeepLocal,
+                archiveVersion = BACKUP_ARCHIVE_VERSION,
+            )
+        val keepIdMap = BackupRestorePlanner.buildPresetIdMap(keepPlan, insertedIds = listOf(42L))
+        assertEquals(mapOf(10L to 5L, 20L to 42L), keepIdMap)
+        val keepOrders =
+            BackupRestorePlanner.planFavoriteOrders(
+                incomingOrders = incomingOrders,
+                existingOrders = existingOrders,
+                presetIdMap = keepIdMap,
+                mode = BackupRestoreMode.Merge,
+                conflictPolicy = BackupRestoreConflictPolicy.KeepLocal,
+            )
+        assertEquals(listOf(5L, 7L, 42L), keepOrders["speaker"])
+
+        val useBackupPlan =
+            BackupRestorePlanner.planPresets(
+                incoming = incoming,
+                existing = existing,
+                mode = BackupRestoreMode.Merge,
+                conflictPolicy = BackupRestoreConflictPolicy.UseBackup,
+                archiveVersion = BACKUP_ARCHIVE_VERSION,
+            )
+        val useBackupIdMap = BackupRestorePlanner.buildPresetIdMap(useBackupPlan, insertedIds = listOf(43L))
+        assertEquals(mapOf(10L to 5L, 20L to 43L), useBackupIdMap)
+        val useBackupOrders =
+            BackupRestorePlanner.planFavoriteOrders(
+                incomingOrders = incomingOrders,
+                existingOrders = existingOrders,
+                presetIdMap = useBackupIdMap,
+                mode = BackupRestoreMode.Merge,
+                conflictPolicy = BackupRestoreConflictPolicy.UseBackup,
+            )
+        assertEquals(listOf(43L, 5L, 7L), useBackupOrders["speaker"])
+
+        val replacePlan =
+            BackupRestorePlanner.planPresets(
+                incoming = incoming,
+                existing = existing,
+                mode = BackupRestoreMode.Replace,
+                conflictPolicy = BackupRestoreConflictPolicy.KeepLocal,
+                archiveVersion = BACKUP_ARCHIVE_VERSION,
+            )
+        val replaceIdMap = BackupRestorePlanner.buildPresetIdMap(replacePlan, insertedIds = listOf(100L, 101L))
+        assertEquals(mapOf(10L to 100L, 20L to 101L), replaceIdMap)
+        val replaceOrders =
+            BackupRestorePlanner.planFavoriteOrders(
+                incomingOrders = incomingOrders,
+                existingOrders = existingOrders,
+                presetIdMap = replaceIdMap,
+                mode = BackupRestoreMode.Replace,
+                conflictPolicy = BackupRestoreConflictPolicy.KeepLocal,
+            )
+        assertEquals(listOf(101L, 100L), replaceOrders["speaker"])
+    }
+
+    @Test
+    fun emptyIncomingOrdersReturnEmptyPlan() {
+        val result =
+            BackupRestorePlanner.planFavoriteOrders(
+                incomingOrders = emptyMap(),
+                existingOrders = mapOf("speaker" to listOf(5L)),
+                presetIdMap = mapOf(10L to 5L),
+                mode = BackupRestoreMode.Merge,
+                conflictPolicy = BackupRestoreConflictPolicy.KeepLocal,
+            )
+        assertTrue(result.isEmpty())
+    }
 }
