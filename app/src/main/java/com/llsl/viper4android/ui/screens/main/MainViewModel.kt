@@ -34,6 +34,7 @@ import com.llsl.viper4android.data.backup.ParsedBackupArchive
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
+import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.data.presetpack.PRESET_PACK_EXTENSION
 import com.llsl.viper4android.data.presetpack.ParsedPresetPack
@@ -257,8 +258,19 @@ class MainViewModel
         val presetList: StateFlow<List<Preset>?> =
             repository.getAllPresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+        val favoriteOrders: StateFlow<Map<String, List<Long>>> =
+            repository
+                .getAllFavoriteOrders()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
         val favoritePresets: StateFlow<List<Preset>> =
-            repository.getFavoritePresets().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+            combine(
+                repository.getFavoritePresets(),
+                activeDeviceId,
+                favoriteOrders,
+            ) { favorites, deviceId, orders ->
+                FavoriteRotation.resolve(favorites, orders[deviceId].orEmpty())
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
         val deviceSettingsList: StateFlow<List<DeviceSettings>?> =
             repository.getAllDeviceSettings().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -715,8 +727,22 @@ class MainViewModel
             StartupPrefsCache.writeSetupCompleted(getApplication(), loadedSetupCompleted)
             val rawQuickControls = repository.getStringPreference(PREF_HOME_QUICK_CONTROLS, "").first()
             quickControlKeys.value = QuickControlsCatalog.deserializeKeys(rawQuickControls)
-            val rawLastPresetId = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "").first()
-            lastLoadedPresetId.value = rawLastPresetId.toLongOrNull()
+            viewModelScope.launch {
+                repository
+                    .getStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                    .distinctUntilChanged()
+                    .collect { raw ->
+                        lastLoadedPresetId.value = raw.toLongOrNull()
+                    }
+            }
+            viewModelScope.launch {
+                repository
+                    .getStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
+                    .distinctUntilChanged()
+                    .collect { raw ->
+                        lastLoadedName.value = raw.ifBlank { null }
+                    }
+            }
             aidlModeEnabled.value = repository.aidlMode
             viewModelScope.launch {
                 repository.getStringSetPreference(PREF_EXCLUDED_APPS).collect { excludedApps.value = it }
@@ -771,6 +797,7 @@ class MainViewModel
                 lastLoadedName.value = null
                 lastLoadedPresetId.value = null
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                 viperService?.resetAllEffects(resetState)
             }
         }
@@ -2885,7 +2912,9 @@ class MainViewModel
                 repository.deletePresetById(id)
                 if (lastLoadedPresetId.value == id) {
                     lastLoadedPresetId.value = null
+                    lastLoadedName.value = null
                     repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                    repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                 }
                 try {
                     File(getFilesDir("Preset"), "${preset.name}.json").delete()
@@ -2915,7 +2944,9 @@ class MainViewModel
                 }
                 repository.deleteAllPresets()
                 lastLoadedPresetId.value = null
+                lastLoadedName.value = null
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                 if (showProgress) {
                     completeBulkProgress(NOTIFY_ID_PRESET_CLEAR, notificationTitle, "$successStr: $deleted / $total")
                 }
@@ -2958,6 +2989,10 @@ class MainViewModel
             viewModelScope.launch {
                 val preset = repository.getPresetById(id) ?: return@launch
                 repository.updatePreset(preset.copy(name = newName))
+                if (lastLoadedPresetId.value == id) {
+                    lastLoadedName.value = newName
+                    repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, newName)
+                }
                 try {
                     val dir = getFilesDir("Preset")
                     val oldFile = File(dir, "${preset.name}.json")
@@ -3192,6 +3227,7 @@ class MainViewModel
                                 eqPresets = if (selection.eqPresets) repository.getAllEqPresetsList() else emptyList(),
                                 dsPresets = if (selection.dsPresets) repository.getAllDsPresetsList() else emptyList(),
                                 deviceProfiles = if (selection.deviceProfiles) repository.getAllDeviceSettings().first() else emptyList(),
+                                favoriteOrders = if (selection.presets) repository.getAllFavoriteOrdersMap() else emptyMap(),
                                 preferences = prefs,
                                 ddcFiles = if (selection.assets) BackupArchive.collectDirectoryBytes(getFilesDir("DDC")) else emptyMap(),
                                 kernelFiles =
@@ -3294,10 +3330,28 @@ class MainViewModel
                             if (plan.deleteAll) {
                                 repository.deleteAllPresets()
                                 lastLoadedPresetId.value = null
+                                lastLoadedName.value = null
                                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
+                                repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                             }
-                            repository.upsertPresetBatch(plan.toInsert, plan.toUpdate)
+                            val insertedIds = repository.upsertPresetBatch(plan.toInsert, plan.toUpdate)
+                            if (p.favoriteOrders.isNotEmpty()) {
+                                val existingOrders =
+                                    if (plan.deleteAll) emptyMap() else repository.getAllFavoriteOrdersMap()
+                                val idMap = BackupRestorePlanner.buildPresetIdMap(plan, insertedIds)
+                                val plannedOrders =
+                                    BackupRestorePlanner.planFavoriteOrders(
+                                        incomingOrders = p.favoriteOrders,
+                                        existingOrders = existingOrders,
+                                        presetIdMap = idMap,
+                                        mode = mode,
+                                        conflictPolicy = conflictPolicy,
+                                    )
+                                repository.saveFavoriteOrders(plannedOrders)
+                            }
                             presetsCount = plan.restoredCount
+                        } else if (selection.presets && mode == BackupRestoreMode.Replace) {
+                            repository.clearFavoriteOrders()
                         }
                         step()
 
@@ -3545,6 +3599,10 @@ class MainViewModel
             quickControlKeys.value = sanitized
             val encoded = QuickControlsCatalog.serializeKeys(sanitized)
             viewModelScope.launch { repository.setStringPreference(PREF_HOME_QUICK_CONTROLS, encoded) }
+        }
+
+        fun saveFavoriteOrders(orders: Map<String, List<Long>>) {
+            viewModelScope.launch { repository.saveFavoriteOrders(orders) }
         }
 
         fun resetQuickControls() {

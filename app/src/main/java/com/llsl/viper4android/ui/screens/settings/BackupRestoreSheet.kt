@@ -286,6 +286,12 @@ fun BackupRestoreSheet(
                 GlassCard {
                     CheckboxPreference(
                         title = stringResource(R.string.backup_item_presets_count, manifest.presetCount),
+                        summary =
+                            if (manifest.favoriteOrderCount > 0) {
+                                stringResource(R.string.backup_item_presets_with_orders, manifest.favoriteOrderCount)
+                            } else {
+                                null
+                            },
                         checked = restoreSelection.presets,
                         enabled = !busy && manifest.presetCount > 0,
                         onCheckedChange = { restoreSelection = restoreSelection.copy(presets = it) },

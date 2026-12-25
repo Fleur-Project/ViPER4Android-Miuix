@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.llsl.viper4android.R
+import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
@@ -108,6 +109,7 @@ fun HomePage(
     onOpenDriverStatus: () -> Unit = {},
     favoritePresets: List<Preset> = emptyList(),
     onLoadPreset: (Long) -> Unit = {},
+    onOrderFavorites: () -> Unit = {},
 ) {
     val quickControlItems =
         remember(quickControlKeys) {
@@ -159,9 +161,9 @@ fun HomePage(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            DialogSectionLabel(
-                                label = stringResource(R.string.menu_presets),
-                                modifier = Modifier,
+                            PresetsHeader(
+                                canOrder = favoritePresets.size >= 2,
+                                onOrderFavorites = onOrderFavorites,
                             )
                             PresetsCard(
                                 lastLoaded = lastLoaded,
@@ -230,9 +232,9 @@ fun HomePage(
                 }
 
                 item(key = "presets_title", contentType = "section_title") {
-                    DialogSectionLabel(
-                        label = stringResource(R.string.menu_presets),
-                        modifier = Modifier,
+                    PresetsHeader(
+                        canOrder = favoritePresets.size >= 2,
+                        onOrderFavorites = onOrderFavorites,
                     )
                 }
                 item(key = "presets", contentType = "section_card") {
@@ -327,11 +329,26 @@ private fun PresetsCard(
 ) {
     val visibleFavorites = remember(favoritePresets) { favoritePresets.take(MAX_HOME_FAVORITES) }
     val hiddenFavoritesCount = (favoritePresets.size - visibleFavorites.size).coerceAtLeast(0)
+    val nextFavorite =
+        remember(favoritePresets, lastLoadedPresetId) {
+            if (favoritePresets.size >= 2) {
+                FavoriteRotation.nextPreset(favoritePresets, lastLoadedPresetId)
+            } else {
+                null
+            }
+        }
     DialogCard(modifier = modifier) {
         InfoRow(
             label = stringResource(R.string.home_last_loaded),
             value = lastLoaded ?: stringResource(R.string.home_none_loaded),
         )
+        if (nextFavorite != null) {
+            RowDivider()
+            InfoRow(
+                label = stringResource(R.string.home_favorite_next),
+                value = nextFavorite.name,
+            )
+        }
         visibleFavorites.forEach { favorite ->
             RowDivider()
             NavRow(
@@ -364,6 +381,39 @@ private fun PresetsCard(
                 },
             leadingSymbol = MiuixIcons.Symbol.Playlist,
             onClick = onOpenPresets,
+        )
+    }
+}
+
+@Composable
+private fun PresetsHeader(
+    canOrder: Boolean,
+    onOrderFavorites: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SmallTitle(
+            text = stringResource(R.string.menu_presets),
+            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            text = stringResource(R.string.home_favorites_order_action),
+            onClick = onOrderFavorites,
+            enabled = canOrder,
+            colors =
+                ButtonDefaults.textButtonColors(
+                    color = Color.Transparent,
+                    disabledColor = Color.Transparent,
+                    textColor = MiuixTheme.colorScheme.primary,
+                    disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                ),
+            minWidth = UiDimens.None,
+            minHeight = UiDimens.MinTouchTarget,
+            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
+            textStyle = MiuixTheme.textStyles.footnote1,
         )
     }
 }

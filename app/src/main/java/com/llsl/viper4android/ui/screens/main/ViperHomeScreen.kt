@@ -71,6 +71,7 @@ import com.llsl.viper4android.ui.components.isWideScreenWindow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
+import com.llsl.viper4android.ui.screens.home.FavoriteOrderSheet
 import com.llsl.viper4android.ui.screens.home.HomePage
 import com.llsl.viper4android.ui.screens.home.QuickControlsCustomizeSheet
 import com.llsl.viper4android.ui.screens.main.sections.asEffectActions
@@ -181,9 +182,17 @@ fun ViperHomeScreen(
     val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
     val batchImportSummary by viewModel.presetBatchImportSummary.collectAsStateWithLifecycle()
     val quickControlKeys by viewModel.quickControlKeys.collectAsStateWithLifecycle()
+    val favoritePresets by viewModel.favoritePresets.collectAsStateWithLifecycle()
+    val favoriteOrders by viewModel.favoriteOrders.collectAsStateWithLifecycle()
+    val activeDeviceId by viewModel.activeDeviceId.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
+    val deviceSettingsList by viewModel.deviceSettingsList.collectAsStateWithLifecycle()
     var showCustomizeQuickControls by remember { mutableStateOf(false) }
     var mountCustomizeQuickControls by remember { mutableStateOf(false) }
     var customizeQuickControlsSession by remember { mutableIntStateOf(0) }
+    var showFavoriteOrderSheet by remember { mutableStateOf(false) }
+    var mountFavoriteOrderSheet by remember { mutableStateOf(false) }
+    var favoriteOrderSheetSession by remember { mutableIntStateOf(0) }
     var mountBatchImportSheet by remember { mutableStateOf(false) }
     var lastBatchImportSummary by remember { mutableStateOf(PresetBatchImportSummary()) }
     var batchImportSheetSession by remember { mutableIntStateOf(0) }
@@ -207,6 +216,7 @@ fun ViperHomeScreen(
             isTopRoute &&
                 !presetSearchExpanded &&
                 !showCustomizeQuickControls &&
+                !showFavoriteOrderSheet &&
                 !batchImportSummary.show &&
                 !showDriverStatusDialog &&
                 !showSavePresetInput &&
@@ -593,6 +603,7 @@ fun ViperHomeScreen(
                     isTopRoute &&
                         !presetSearchExpanded &&
                         !showCustomizeQuickControls &&
+                        !showFavoriteOrderSheet &&
                         !showDriverStatusDialog &&
                         !showSavePresetInput &&
                         !showClearAllPresetsConfirm &&
@@ -623,6 +634,7 @@ fun ViperHomeScreen(
                         isTopRoute &&
                             !presetSearchExpanded &&
                             !showCustomizeQuickControls &&
+                            !showFavoriteOrderSheet &&
                             !showDriverStatusDialog &&
                             !showSavePresetInput &&
                             !showClearAllPresetsConfirm &&
@@ -642,6 +654,25 @@ fun ViperHomeScreen(
                         onDismissFinished = {
                             if (!showCustomizeQuickControls && customizeQuickControlsSession == activeSession) {
                                 mountCustomizeQuickControls = false
+                            }
+                        },
+                    )
+                }
+
+                if (mountFavoriteOrderSheet) {
+                    val activeSession = favoriteOrderSheetSession
+                    FavoriteOrderSheet(
+                        show = showFavoriteOrderSheet,
+                        activeDeviceId = activeDeviceId,
+                        activeDeviceName = activeDeviceName,
+                        devices = deviceSettingsList.orEmpty(),
+                        favorites = favoritePresets,
+                        initialOrders = favoriteOrders,
+                        onConfirm = viewModel::saveFavoriteOrders,
+                        onDismissRequest = { showFavoriteOrderSheet = false },
+                        onDismissFinished = {
+                            if (!showFavoriteOrderSheet && favoriteOrderSheetSession == activeSession) {
+                                mountFavoriteOrderSheet = false
                             }
                         },
                     )
@@ -804,6 +835,11 @@ fun ViperHomeScreen(
                                     customizeQuickControlsSession++
                                     mountCustomizeQuickControls = true
                                     showCustomizeQuickControls = true
+                                },
+                                onOrderFavorites = {
+                                    favoriteOrderSheetSession++
+                                    mountFavoriteOrderSheet = true
+                                    showFavoriteOrderSheet = true
                                 },
                                 onOpenTuneCategory = { category ->
                                     selectTuneCategory(category)
@@ -1146,6 +1182,7 @@ private fun HomeTabSlot(
     listState: LazyListState,
     contentPadding: PaddingValues,
     onCustomizeQuickControls: () -> Unit,
+    onOrderFavorites: () -> Unit,
     onOpenTuneCategory: (TuneCategory) -> Unit,
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
@@ -1196,6 +1233,7 @@ private fun HomeTabSlot(
         onOpenDriverStatus = onOpenDriverStatus,
         favoritePresets = favoritePresets,
         onLoadPreset = viewModel::loadPreset,
+        onOrderFavorites = onOrderFavorites,
         modifier = modifier,
     )
 }

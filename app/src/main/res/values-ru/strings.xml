@@ -30,6 +30,13 @@
     <string name="home_open_presets">Open presets</string>
     <string name="home_open_presets_desc">Browse and load saved presets</string>
     <string name="home_open_presets_more_favorites">%1$d more favorites · Browse saved presets</string>
+    <string name="home_favorite_next">Next in rotation</string>
+    <string name="home_favorites_order_action">Order</string>
+    <string name="home_favorites_order_title">Favorite order</string>
+    <string name="home_favorites_order_default">Alphabetical order (default)</string>
+    <string name="home_favorites_order_custom">Custom order for this output</string>
+    <string name="home_favorites_order_hint">Applies to Home and the Quick Settings preset tile.</string>
+    <string name="home_favorites_order_min_hint">Favorite at least two presets to reorder.</string>
     <string name="home_quick_controls">Quick controls</string>
     <string name="home_quick_controls_customize_title">Customize Quick controls</string>
     <string name="home_quick_controls_selected">Shown on Home</string>
@@ -731,6 +738,7 @@
     <string name="backup_mode_replace">Replace existing data</string>
     <string name="backup_item_presets">Presets</string>
     <string name="backup_item_presets_count">Presets (%1$d)</string>
+    <string name="backup_item_presets_with_orders">Includes favorite orders for %1$d outputs</string>
     <string name="backup_item_eq_presets">Custom EQ presets</string>
     <string name="backup_item_eq_presets_count">Custom EQ presets (%1$d)</string>
     <string name="backup_item_ds_presets">Custom Dynamic System presets</string>
