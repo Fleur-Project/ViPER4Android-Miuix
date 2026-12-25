@@ -1191,6 +1191,7 @@ private fun HomeTabSlot(
     modifier: Modifier = Modifier,
 ) {
     val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+    val bypassed by viewModel.bypassed.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
     val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
@@ -1223,6 +1224,8 @@ private fun HomeTabSlot(
         listState = listState,
         contentPadding = contentPadding,
         onToggleMaster = viewModel::setMasterEnabled,
+        bypassed = bypassed,
+        onToggleBypass = viewModel::setBypassed,
         onToggleQuickControl = viewModel::setQuickControlEnabled,
         onCustomizeQuickControls = onCustomizeQuickControls,
         onOpenTuneCategory = onOpenTuneCategory,

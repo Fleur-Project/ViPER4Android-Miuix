@@ -138,6 +138,7 @@ import com.llsl.viper4android.utils.UpdateChecker
 import com.llsl.viper4android.utils.UpdateResult
 import com.llsl.viper4android.utils.WavDecoder
 import com.llsl.viper4android.viper.ParamValue
+import com.llsl.viper4android.widget.ViperWidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -246,6 +247,11 @@ class MainViewModel
             field: MutableStateFlow<EffectState> = MutableStateFlow(EffectState())
 
         val masterEnable: StateFlow<Boolean> = uiStateSlice { it.masterEnable }
+        val bypassed: StateFlow<Boolean> =
+            repository
+                .getBooleanPreference(ViperRepository.PREF_BYPASS, false)
+                .distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.Eagerly, false)
         val activeDeviceName: StateFlow<String> = uiStateSlice { it.activeDeviceName }
         val activeDeviceId: StateFlow<String> = uiStateSlice { it.activeDeviceId }
 
@@ -520,6 +526,7 @@ class MainViewModel
                         val deviceName = repository.getDeviceSettings(device)?.deviceName ?: device.name
                         uiState.update { it.copy(activeDeviceName = deviceName, activeDeviceId = device.id) }
                         loadDeviceSettings(device)
+                        ViperWidgetUpdater.requestUpdate(getApplication())
                     }
                     ensureDeviceEntry(device)
                 }
@@ -799,6 +806,7 @@ class MainViewModel
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                 viperService?.resetAllEffects(resetState)
+                ViperWidgetUpdater.requestUpdate(getApplication())
             }
         }
 
@@ -806,6 +814,20 @@ class MainViewModel
             FileLogger.i("ViewModel", "Master: ${if (enabled) "ON" else "OFF"}")
             applyPref(Effects.masterEnable, enabled)
             dispatchFullState()
+            viewModelScope.launch {
+                repository.setBooleanPreference(PREF_MASTER_ENABLE, enabled)
+                ViperWidgetUpdater.requestUpdate(getApplication())
+            }
+        }
+
+        fun setBypassed(enabled: Boolean) {
+            if (!uiState.value.masterEnable) return
+            FileLogger.i("ViewModel", "Bypass: ${if (enabled) "ON" else "OFF"}")
+            viewModelScope.launch {
+                repository.setBooleanPreference(ViperRepository.PREF_BYPASS, enabled)
+                ViperService.setBypass(getApplication(), enabled)
+                ViperWidgetUpdater.requestUpdate(getApplication())
+            }
         }
 
         fun setConvolverKernel(fileName: String) {
@@ -2894,6 +2916,7 @@ class MainViewModel
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, preset.id.toString())
                 dispatchFullState()
+                ViperWidgetUpdater.requestUpdate(getApplication())
             }
         }
 
@@ -2903,6 +2926,7 @@ class MainViewModel
         ) {
             viewModelScope.launch {
                 repository.setPresetFavorite(id, favorite)
+                ViperWidgetUpdater.requestUpdate(getApplication())
             }
         }
 
@@ -2916,6 +2940,7 @@ class MainViewModel
                     repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                     repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
                 }
+                ViperWidgetUpdater.requestUpdate(getApplication())
                 try {
                     File(getFilesDir("Preset"), "${preset.name}.json").delete()
                 } catch (e: Exception) {
@@ -2947,6 +2972,7 @@ class MainViewModel
                 lastLoadedName.value = null
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, "")
                 repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, "")
+                ViperWidgetUpdater.requestUpdate(getApplication())
                 if (showProgress) {
                     completeBulkProgress(NOTIFY_ID_PRESET_CLEAR, notificationTitle, "$successStr: $deleted / $total")
                 }
@@ -2993,6 +3019,7 @@ class MainViewModel
                     lastLoadedName.value = newName
                     repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, newName)
                 }
+                ViperWidgetUpdater.requestUpdate(getApplication())
                 try {
                     val dir = getFilesDir("Preset")
                     val oldFile = File(dir, "${preset.name}.json")
@@ -3478,6 +3505,7 @@ class MainViewModel
                         }
                         step()
                         pendingRestoreArchive = null
+                        ViperWidgetUpdater.requestUpdate(getApplication())
                         BackupRestoreSummary(
                             presetsRestored = presetsCount,
                             eqPresetsRestored = eqCount,
@@ -3602,7 +3630,10 @@ class MainViewModel
         }
 
         fun saveFavoriteOrders(orders: Map<String, List<Long>>) {
-            viewModelScope.launch { repository.saveFavoriteOrders(orders) }
+            viewModelScope.launch {
+                repository.saveFavoriteOrders(orders)
+                ViperWidgetUpdater.requestUpdate(getApplication())
+            }
         }
 
         fun resetQuickControls() {

@@ -103,6 +103,8 @@ fun HomePage(
     onSaveCurrent: () -> Unit,
     onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
+    bypassed: Boolean = false,
+    onToggleBypass: (Boolean) -> Unit = {},
     lastLoadedPresetId: Long? = null,
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
@@ -145,9 +147,11 @@ fun HomePage(
                             }
                             MasterHero(
                                 masterOn = state.masterEnable,
+                                bypassed = bypassed,
                                 driverStatus = driverStatus,
                                 deviceName = activeDeviceName,
                                 onToggle = { onToggleMaster(!state.masterEnable) },
+                                onToggleBypass = onToggleBypass,
                                 onOpenDriverStatus = onOpenDriverStatus,
                                 modifier = Modifier.padding(bottom = UiDimens.Large),
                             )
@@ -209,9 +213,11 @@ fun HomePage(
                 item(key = "master_hero", contentType = "hero") {
                     MasterHero(
                         masterOn = state.masterEnable,
+                        bypassed = bypassed,
                         driverStatus = driverStatus,
                         deviceName = activeDeviceName,
                         onToggle = { onToggleMaster(!state.masterEnable) },
+                        onToggleBypass = onToggleBypass,
                         onOpenDriverStatus = onOpenDriverStatus,
                         modifier = Modifier.padding(bottom = UiDimens.Large),
                     )
@@ -464,9 +470,11 @@ private fun QuickControlsPrerequisiteHint() {
 @Composable
 private fun MasterHero(
     masterOn: Boolean,
+    bypassed: Boolean,
     driverStatus: DriverStatus,
     deviceName: String,
     onToggle: () -> Unit,
+    onToggleBypass: (Boolean) -> Unit,
     onOpenDriverStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -475,7 +483,11 @@ private fun MasterHero(
     val canToggleMaster = !driverStatus.probed || driverStatus.installed || masterOn
     val stateDesc =
         stringResource(
-            if (masterOn) R.string.status_active else R.string.status_inactive,
+            when {
+                !masterOn -> R.string.status_inactive
+                bypassed -> R.string.qs_tile_bypass_on
+                else -> R.string.status_active
+            },
         )
     val stateColor by
         animateColorAsState(
@@ -586,6 +598,13 @@ private fun MasterHero(
                 )
             }
         }
+        RowDivider()
+        ToggleRow(
+            label = stringResource(R.string.home_bypass),
+            checked = bypassed,
+            enabled = masterOn,
+            onCheckedChange = onToggleBypass,
+        )
         RowDivider()
         NavRow(
             label = driverSummaryText(driverStatus),
