@@ -9,11 +9,16 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.llsl.viper4android.R
 import com.llsl.viper4android.ui.components.LocalViperBlurEnabled
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
 enum class ViperThemeMode(
     val key: String,
@@ -64,11 +69,39 @@ fun ViperTheme(
     themeMode: ViperThemeMode = ViperThemeMode.System,
     dynamicColorEnabled: Boolean = false,
     blurEnabled: Boolean = true,
+    keyColorKey: String = ViperKeyColors.KEY_DEFAULT,
+    paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
+    colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2021,
+    squircleEnabled: Boolean = true,
+    densityScale: Float = DEFAULT_DENSITY_SCALE,
     onResolvedDarkThemeChanged: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val mode = themeMode.toColorSchemeMode(dynamicColorEnabled && isDynamicColorSupported())
-    val controller = remember(mode) { ThemeController(mode) }
+    val resolvedKeyColor = ViperKeyColors.resolveColor(keyColorKey)
+    val useMonet = dynamicColorEnabled && (resolvedKeyColor != null || isDynamicColorSupported())
+    val mode = themeMode.toColorSchemeMode(useMonet)
+    val controller =
+        remember(mode, resolvedKeyColor, paletteStyle, colorSpec) {
+            ThemeController(
+                colorSchemeMode = mode,
+                keyColor = resolvedKeyColor,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
+            )
+        }
+    val currentDensity = LocalDensity.current
+    val normalizedScale = normalizeDensityScale(densityScale)
+    val scaledDensity =
+        remember(currentDensity, normalizedScale) {
+            if (normalizedScale == DEFAULT_DENSITY_SCALE) {
+                currentDensity
+            } else {
+                Density(
+                    density = currentDensity.density * normalizedScale,
+                    fontScale = currentDensity.fontScale,
+                )
+            }
+        }
 
     MiuixTheme(controller = controller) {
         val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -81,6 +114,8 @@ fun ViperTheme(
         CompositionLocalProvider(
             LocalViperSemanticColors provides semanticColors,
             LocalViperBlurEnabled provides blurEnabled,
+            LocalSquircleEnabled provides squircleEnabled,
+            LocalDensity provides scaledDensity,
             content = content,
         )
     }
