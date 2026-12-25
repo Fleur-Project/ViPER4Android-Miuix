@@ -175,6 +175,8 @@ data class DriverStatus(
     val architecture: String = "",
     val streaming: Boolean = false,
     val samplingRate: Int = 0,
+    val processedFrames: Long = -1L,
+    val driverEnabled: Boolean = false,
 )
 
 data class UpdateState(
@@ -283,6 +285,9 @@ class MainViewModel
 
         val driverStatus: StateFlow<DriverStatus>
             field: MutableStateFlow<DriverStatus> = MutableStateFlow(DriverStatus())
+
+        val activeSessionsSnapshot: StateFlow<ActiveSessionsSnapshot>
+            field: MutableStateFlow<ActiveSessionsSnapshot> = MutableStateFlow(ActiveSessionsSnapshot())
 
         val vdcFileList: StateFlow<List<String>>
             field: MutableStateFlow<List<String>> = MutableStateFlow(emptyList())
@@ -3539,6 +3544,7 @@ class MainViewModel
 
         fun queryDriverStatus() {
             val service = viperService ?: return
+            activeSessionsSnapshot.value = service.getActiveSessionsSnapshot()
             val status = service.probeDriverStatus()
             if (status == null || status.versionCode <= 0) {
                 if (driverStatus.value.installed) return
@@ -3556,6 +3562,8 @@ class MainViewModel
                     architecture = status.arch,
                     streaming = streaming,
                     samplingRate = status.sampleRate,
+                    processedFrames = status.processedFrames,
+                    driverEnabled = status.enabled,
                 )
         }
 
