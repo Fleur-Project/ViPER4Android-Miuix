@@ -68,6 +68,7 @@ import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperLayeredScaffold
 import com.llsl.viper4android.ui.components.ViperTopBarIconButton
 import com.llsl.viper4android.ui.components.isWideScreenWindow
+import com.llsl.viper4android.ui.components.liquid.LiquidBottomTabs
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.components.viperPageScroll
 import com.llsl.viper4android.ui.screens.device.DevicesTabContent
@@ -126,6 +127,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.Symbol
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -134,6 +136,8 @@ import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 import kotlin.time.Duration.Companion.milliseconds
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 
 private const val TAB_HOME = 0
 private const val TAB_TUNE = 1
@@ -423,9 +427,25 @@ fun ViperHomeScreen(
     val railState = rememberGlassNavigationRailState(initialExpanded = true)
     val navRailExpandStr = stringResource(R.string.nav_rail_expand)
     val navRailCollapseStr = stringResource(R.string.nav_rail_collapse)
+    val liquidBottomBarEnabled by viewModel.liquidBottomBarEnabled.collectAsStateWithLifecycle()
+    val blurEnabled = LocalViperBlurEnabled.current
+    val shaderSupported = remember { isRuntimeShaderSupported() }
+    val surfaceColor = MiuixTheme.colorScheme.surface
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideWindow = isWideScreenWindow(maxWidth, maxHeight)
+        val useLiquidBottomBar = !isWideWindow && liquidBottomBarEnabled && blurEnabled && shaderSupported
+        val liquidBackdrop =
+            if (useLiquidBottomBar) {
+                rememberLiquidLayerBackdrop(
+                    onDraw = {
+                        drawRect(surfaceColor)
+                        drawContent()
+                    },
+                )
+            } else {
+                null
+            }
         val railClearanceModifier = Modifier.railStartClearance(railState = railState, enabled = isWideWindow)
 
         ViperLayeredScaffold(
@@ -455,17 +475,29 @@ fun ViperHomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        GlassNavigationBar(
-                            items = navItems,
-                            selectedIndex = pagerCoordinator.selectedPage,
-                            onSelect = pagerCoordinator::select,
-                            backdrop = contentBackdrop,
-                            visible = !presetSearchExpanded,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = UiDimens.NavBarHorizontalPadding)
-                                    .widthIn(max = UiDimens.NavBarMaxContentWidth),
-                        )
+                        val navModifier =
+                            Modifier
+                                .padding(horizontal = UiDimens.NavBarHorizontalPadding)
+                                .widthIn(max = UiDimens.NavBarMaxContentWidth)
+                        if (useLiquidBottomBar) {
+                            LiquidBottomTabs(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = liquidBackdrop,
+                                visible = !presetSearchExpanded,
+                                modifier = navModifier,
+                            )
+                        } else {
+                            GlassNavigationBar(
+                                items = navItems,
+                                selectedIndex = pagerCoordinator.selectedPage,
+                                onSelect = pagerCoordinator::select,
+                                backdrop = contentBackdrop,
+                                visible = !presetSearchExpanded,
+                                modifier = navModifier,
+                            )
+                        }
                     }
                 }
             },
@@ -711,6 +743,7 @@ fun ViperHomeScreen(
                 modifier =
                     railClearanceModifier
                         .fillMaxSize()
+                        .then(if (liquidBackdrop != null) Modifier.liquidLayerBackdrop(liquidBackdrop) else Modifier)
                         .pagerGestureOverride(
                             pagerState = pagerState,
                             flingBehavior = pagerFlingBehavior,
