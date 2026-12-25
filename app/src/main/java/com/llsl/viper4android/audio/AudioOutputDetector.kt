@@ -93,6 +93,11 @@ class AudioOutputDetector(
                 AudioDeviceInfo.TYPE_BUS,
             )
 
+        fun detectActiveDevice(context: Context): AudioDevice {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            return detectActiveDevice(audioManager)
+        }
+
         private fun checkHeadphoneConnected(audioManager: AudioManager): Boolean =
             audioManager
                 .getDevices(AudioManager.GET_DEVICES_OUTPUTS)

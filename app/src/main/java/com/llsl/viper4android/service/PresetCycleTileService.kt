@@ -4,6 +4,8 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.llsl.viper4android.R
+import com.llsl.viper4android.audio.AudioOutputDetector
+import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.repository.ViperRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -24,23 +26,26 @@ class PresetCycleTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         scope.launch {
-            val favorites = repository.getFavoritePresetsList()
-            val lastLoaded = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_NAME).first()
-            render(hasFavorites = favorites.isNotEmpty(), activeName = lastLoaded.ifBlank { null })
+            val device = AudioOutputDetector.detectActiveDevice(this@PresetCycleTileService)
+            val favorites = repository.getOrderedFavoritePresetsList(device.id)
+            val currentId = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_ID).first().toLongOrNull()
+            val activeName = favorites.firstOrNull { it.id == currentId }?.name
+            render(hasFavorites = favorites.isNotEmpty(), activeName = activeName)
         }
     }
 
     override fun onClick() {
         super.onClick()
         scope.launch {
-            val favorites = repository.getFavoritePresetsList()
+            val device = AudioOutputDetector.detectActiveDevice(this@PresetCycleTileService)
+            val favorites = repository.getOrderedFavoritePresetsList(device.id)
             if (favorites.isEmpty()) {
                 render(hasFavorites = false, activeName = null)
                 return@launch
             }
-            val currentName = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_NAME).first()
-            val currentIndex = favorites.indexOfFirst { it.name == currentName }
-            val next = favorites[(currentIndex + 1) % favorites.size]
+            val currentId = repository.getStringPreference(ViperRepository.PREF_LAST_PRESET_ID).first().toLongOrNull()
+            val next = FavoriteRotation.nextPreset(favorites, currentId) ?: return@launch
+            repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, next.id.toString())
             repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, next.name)
             ViperService.loadPresetById(this@PresetCycleTileService, next.id)
             render(hasFavorites = true, activeName = next.name)

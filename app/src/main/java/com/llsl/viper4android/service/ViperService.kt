@@ -409,6 +409,7 @@ class ViperService : LifecycleService() {
                         val preset = repository.getPresetById(presetId) ?: return@launch
                         val parsed = deserializeEffectPrefs(JSONObject(preset.settingsJson), currentDeviceState())
                         saveEffectPrefs(repository, parsed)
+                        repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, preset.id.toString())
                         repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
                         lastUiState = parsed
                         applyState(parsed, masterEnabled)
