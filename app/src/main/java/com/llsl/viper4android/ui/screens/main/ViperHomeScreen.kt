@@ -119,7 +119,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
-import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.Log1
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
@@ -754,10 +753,6 @@ fun ViperHomeScreen(
                             TAB_HOME -> {
                                 HomeTopActions(
                                     viewModel = viewModel,
-                                    onOpenDriverStatus = {
-                                        mountDriverStatusDialog = true
-                                        showDriverStatusDialog = true
-                                    },
                                     onOpenDebugLog = onOpenDebugLog,
                                 )
                             }
@@ -920,23 +915,15 @@ fun ViperHomeScreen(
 @Composable
 private fun HomeTopActions(
     viewModel: MainViewModel,
-    onOpenDriverStatus: () -> Unit,
     onOpenDebugLog: () -> Unit,
 ) {
     val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
-    Row(horizontalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+    if (debugMode) {
         ViperTopBarIconButton(
-            symbol = MiuixIcons.Symbol.Info,
-            contentDescription = stringResource(R.string.menu_driver_status),
-            onClick = onOpenDriverStatus,
+            symbol = MiuixIcons.Symbol.Log1,
+            contentDescription = stringResource(R.string.debug_log_title),
+            onClick = onOpenDebugLog,
         )
-        if (debugMode) {
-            ViperTopBarIconButton(
-                symbol = MiuixIcons.Symbol.Log1,
-                contentDescription = stringResource(R.string.debug_log_title),
-                onClick = onOpenDebugLog,
-            )
-        }
     }
 }
 
