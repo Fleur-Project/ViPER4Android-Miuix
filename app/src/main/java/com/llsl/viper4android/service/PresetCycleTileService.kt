@@ -5,8 +5,10 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.llsl.viper4android.R
 import com.llsl.viper4android.audio.AudioOutputDetector
+import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.repository.ViperRepository
+import com.llsl.viper4android.widget.ViperWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +49,16 @@ class PresetCycleTileService : TileService() {
             val next = FavoriteRotation.nextPreset(favorites, currentId) ?: return@launch
             repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, next.id.toString())
             repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, next.name)
+            val existing = repository.getDeviceSettings(device)
+            repository.saveDeviceSettings(
+                DeviceSettings(
+                    deviceId = device.id,
+                    deviceName = existing?.deviceName ?: device.name,
+                    isHeadphone = existing?.isHeadphone ?: device.isHeadphone,
+                    settingsJson = next.settingsJson,
+                ),
+            )
+            ViperWidgetUpdater.requestUpdate(this@PresetCycleTileService)
             ViperService.loadPresetById(this@PresetCycleTileService, next.id)
             render(hasFavorites = true, activeName = next.name)
         }

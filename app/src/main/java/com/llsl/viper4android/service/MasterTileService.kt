@@ -3,6 +3,7 @@ package com.llsl.viper4android.service
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.llsl.viper4android.data.repository.ViperRepository
+import com.llsl.viper4android.widget.ViperWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class MasterTileService : TileService() {
         render(next)
         scope.launch {
             repository.setBooleanPreference(ViperRepository.PREF_MASTER_ENABLE, next)
+            ViperWidgetUpdater.requestUpdate(this@MasterTileService)
             ViperService.toggleMaster(this@MasterTileService, next)
         }
     }

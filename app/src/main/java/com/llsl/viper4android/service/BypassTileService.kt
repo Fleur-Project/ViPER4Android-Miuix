@@ -5,6 +5,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.repository.ViperRepository
+import com.llsl.viper4android.widget.ViperWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ class BypassTileService : TileService() {
             val next = !repository.getBooleanPreference(ViperRepository.PREF_BYPASS).first()
             render(masterOn = true, bypassed = next)
             repository.setBooleanPreference(ViperRepository.PREF_BYPASS, next)
+            ViperWidgetUpdater.requestUpdate(this@BypassTileService)
             ViperService.setBypass(this@BypassTileService, next)
         }
     }

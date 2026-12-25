@@ -32,6 +32,7 @@ import com.llsl.viper4android.viper.HidlTransport
 import com.llsl.viper4android.viper.ParamValue
 import com.llsl.viper4android.viper.ViperParams
 import com.llsl.viper4android.viper.ViperTransport
+import com.llsl.viper4android.widget.ViperWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -308,6 +309,7 @@ class ViperService : LifecycleService() {
                     currentServiceDeviceId = device.id
                     lastUiState = null
                     reapplyForDevice(device)
+                    ViperWidgetUpdater.requestUpdate(this@ViperService)
                 }
             }
         }
@@ -383,10 +385,12 @@ class ViperService : LifecycleService() {
                 lifecycleScope.launch {
                     ensureConfigLoaded()
                     bootMasterEnabled = next
+                    repository.setBooleanPreference(ViperRepository.PREF_MASTER_ENABLE, next)
                     val state = currentDeviceState()
                     stateProvider = null
                     lastUiState = state
                     applyState(state, next)
+                    ViperWidgetUpdater.requestUpdate(this@ViperService)
                 }
             }
 
@@ -394,10 +398,13 @@ class ViperService : LifecycleService() {
                 val nextBypass = intent.getBooleanExtra(EXTRA_BYPASS, false)
                 lifecycleScope.launch {
                     ensureConfigLoaded()
+                    if (!masterEnabled) return@launch
                     bypassed = nextBypass
+                    repository.setBooleanPreference(ViperRepository.PREF_BYPASS, nextBypass)
                     val state = currentDeviceState()
                     lastUiState = state
                     applyState(state, masterEnabled)
+                    ViperWidgetUpdater.requestUpdate(this@ViperService)
                 }
             }
 
@@ -407,12 +414,23 @@ class ViperService : LifecycleService() {
                     lifecycleScope.launch {
                         ensureConfigLoaded()
                         val preset = repository.getPresetById(presetId) ?: return@launch
+                        val device = AudioOutputDetector.detectActiveDevice(this@ViperService)
                         val parsed = deserializeEffectPrefs(JSONObject(preset.settingsJson), currentDeviceState())
                         saveEffectPrefs(repository, parsed)
+                        val existing = repository.getDeviceSettings(device)
+                        repository.saveDeviceSettings(
+                            DeviceSettings(
+                                deviceId = device.id,
+                                deviceName = existing?.deviceName ?: device.name,
+                                isHeadphone = existing?.isHeadphone ?: device.isHeadphone,
+                                settingsJson = serializeEffectPrefs(parsed).toString(),
+                            ),
+                        )
                         repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_ID, preset.id.toString())
                         repository.setStringPreference(ViperRepository.PREF_LAST_PRESET_NAME, preset.name)
                         lastUiState = parsed
                         applyState(parsed, masterEnabled)
+                        ViperWidgetUpdater.requestUpdate(this@ViperService)
                     }
                 }
             }
