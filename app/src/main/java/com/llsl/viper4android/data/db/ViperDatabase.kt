@@ -4,11 +4,13 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.llsl.viper4android.data.dao.CloudPresetSourceDao
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
 import com.llsl.viper4android.data.dao.FavoriteOrderDao
 import com.llsl.viper4android.data.dao.PresetDao
+import com.llsl.viper4android.data.model.CloudPresetSource
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
@@ -21,8 +23,15 @@ import com.llsl.viper4android.effect.serializeEffectPrefs
 import org.json.JSONObject
 
 @Database(
-    entities = [Preset::class, EqPreset::class, DsPreset::class, DeviceSettings::class, FavoriteOrder::class],
-    version = 9,
+    entities = [
+        Preset::class,
+        EqPreset::class,
+        DsPreset::class,
+        DeviceSettings::class,
+        FavoriteOrder::class,
+        CloudPresetSource::class,
+    ],
+    version = 10,
     exportSchema = true,
 )
 abstract class ViperDatabase : RoomDatabase() {
@@ -35,6 +44,8 @@ abstract class ViperDatabase : RoomDatabase() {
     abstract fun deviceSettingsDao(): DeviceSettingsDao
 
     abstract fun favoriteOrderDao(): FavoriteOrderDao
+
+    abstract fun cloudPresetSourceDao(): CloudPresetSourceDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -239,6 +250,25 @@ abstract class ViperDatabase : RoomDatabase() {
                             "`device_id` TEXT NOT NULL, " +
                             "`preset_ids_json` TEXT NOT NULL, " +
                             "PRIMARY KEY(`device_id`))",
+                    )
+                }
+            }
+
+        val MIGRATION_9_10 =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `cloud_preset_sources` (" +
+                            "`preset_id` INTEGER NOT NULL, " +
+                            "`source_path` TEXT NOT NULL, " +
+                            "`source_revision` TEXT NOT NULL, " +
+                            "`last_imported_json` TEXT NOT NULL, " +
+                            "`updated_at` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`preset_id`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_cloud_preset_sources_source_path` " +
+                            "ON `cloud_preset_sources` (`source_path`)",
                     )
                 }
             }

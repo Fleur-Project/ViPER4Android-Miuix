@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.llsl.viper4android.data.dao.CloudPresetSourceDao
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
@@ -56,6 +57,7 @@ object AppModule {
                     ViperDatabase.MIGRATION_6_7,
                     ViperDatabase.MIGRATION_7_8,
                     ViperDatabase.MIGRATION_8_9,
+                    ViperDatabase.MIGRATION_9_10,
                 ).addCallback(
                     object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
@@ -144,6 +146,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideFavoriteOrderDao(database: ViperDatabase): FavoriteOrderDao = database.favoriteOrderDao()
+
+    @Provides
+    @Singleton
+    fun provideCloudPresetSourceDao(database: ViperDatabase): CloudPresetSourceDao = database.cloudPresetSourceDao()
 
     @Provides
     @Singleton

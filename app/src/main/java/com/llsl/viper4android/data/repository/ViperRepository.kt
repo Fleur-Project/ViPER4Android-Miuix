@@ -10,12 +10,14 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.llsl.viper4android.audio.AudioDevice
+import com.llsl.viper4android.data.dao.CloudPresetSourceDao
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
 import com.llsl.viper4android.data.dao.FavoriteOrderDao
 import com.llsl.viper4android.data.dao.PresetDao
 import com.llsl.viper4android.data.dao.PresetMeta
+import com.llsl.viper4android.data.model.CloudPresetSource
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
@@ -42,6 +44,7 @@ class ViperRepository
         private val dsPresetDao: DsPresetDao,
         private val deviceSettingsDao: DeviceSettingsDao,
         private val favoriteOrderDao: FavoriteOrderDao,
+        private val cloudPresetSourceDao: CloudPresetSourceDao,
         private val dataStore: DataStore<Preferences>,
     ) {
         fun getAllPresets(): Flow<List<Preset>> = presetDao.getAll()
@@ -100,6 +103,21 @@ class ViperRepository
 
         suspend fun clearFavoriteOrders() = favoriteOrderDao.deleteAll()
 
+        fun getAllCloudPresetSources(): Flow<List<CloudPresetSource>> = cloudPresetSourceDao.getAll()
+
+        suspend fun getAllCloudPresetSourcesList(): List<CloudPresetSource> = cloudPresetSourceDao.getAllList()
+
+        suspend fun getCloudPresetSource(presetId: Long): CloudPresetSource? = cloudPresetSourceDao.getByPresetId(presetId)
+
+        suspend fun getCloudPresetSourcesByPath(sourcePath: String): List<CloudPresetSource> =
+            cloudPresetSourceDao.getBySourcePath(sourcePath)
+
+        suspend fun saveCloudPresetSource(source: CloudPresetSource) = cloudPresetSourceDao.upsert(source)
+
+        suspend fun saveCloudPresetSources(sources: List<CloudPresetSource>) {
+            if (sources.isNotEmpty()) cloudPresetSourceDao.upsertAll(sources)
+        }
+
         suspend fun setPresetFavorite(
             id: Long,
             favorite: Boolean,
@@ -123,11 +141,13 @@ class ViperRepository
         suspend fun deletePresetById(id: Long) {
             presetDao.deleteById(id)
             removePresetFromFavoriteOrders(id)
+            cloudPresetSourceDao.deleteByPresetId(id)
         }
 
         suspend fun deleteAllPresets() {
             presetDao.deleteAll()
             favoriteOrderDao.deleteAll()
+            cloudPresetSourceDao.deleteAll()
         }
 
         private suspend fun removePresetFromFavoriteOrders(presetId: Long) {

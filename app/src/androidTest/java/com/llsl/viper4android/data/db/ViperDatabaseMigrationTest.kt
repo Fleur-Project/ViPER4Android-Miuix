@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.llsl.viper4android.data.model.CloudPresetSource
 import com.llsl.viper4android.data.model.FavoriteOrder
 import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
@@ -28,14 +29,14 @@ class ViperDatabaseMigrationTest {
     }
 
     @Test
-    fun migratesVersion8ToVersion9AndPreservesExistingData() =
+    fun migratesVersion8ThroughVersion10AndPreservesExistingData() =
         runBlocking {
             createVersion8Database()
 
             val db =
                 Room
                     .databaseBuilder(context, ViperDatabase::class.java, dbName)
-                    .addMigrations(ViperDatabase.MIGRATION_8_9)
+                    .addMigrations(ViperDatabase.MIGRATION_8_9, ViperDatabase.MIGRATION_9_10)
                     .build()
             try {
                 val favorites = db.presetDao().getFavoritesList()
@@ -74,6 +75,21 @@ class ViperDatabaseMigrationTest {
                 assertTrue(insertedIds.all { it > 0L })
                 assertEquals("Rock", db.presetDao().getById(insertedIds[0])?.name)
                 assertEquals("Jazz", db.presetDao().getById(insertedIds[1])?.name)
+
+                val sourceDao = db.cloudPresetSourceDao()
+                val source =
+                    CloudPresetSource(
+                        presetId = insertedIds[0],
+                        sourcePath = "Preset/Rock.json",
+                        sourceRevision = "abc1234",
+                        lastImportedJson = "{}",
+                        updatedAt = 500L,
+                    )
+                sourceDao.upsert(source)
+                assertEquals("abc1234", sourceDao.getByPresetId(insertedIds[0])?.sourceRevision)
+                assertEquals(1, sourceDao.getBySourcePath("Preset/Rock.json").size)
+                sourceDao.deleteByPresetId(insertedIds[0])
+                assertNull(sourceDao.getByPresetId(insertedIds[0]))
             } finally {
                 db.close()
             }
