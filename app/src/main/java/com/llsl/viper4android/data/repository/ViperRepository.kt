@@ -13,11 +13,14 @@ import com.llsl.viper4android.audio.AudioDevice
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
+import com.llsl.viper4android.data.dao.FavoriteOrderDao
 import com.llsl.viper4android.data.dao.PresetDao
 import com.llsl.viper4android.data.dao.PresetMeta
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
+import com.llsl.viper4android.data.model.FavoriteOrder
+import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -38,6 +41,7 @@ class ViperRepository
         private val eqPresetDao: EqPresetDao,
         private val dsPresetDao: DsPresetDao,
         private val deviceSettingsDao: DeviceSettingsDao,
+        private val favoriteOrderDao: FavoriteOrderDao,
         private val dataStore: DataStore<Preferences>,
     ) {
         fun getAllPresets(): Flow<List<Preset>> = presetDao.getAll()
@@ -45,6 +49,56 @@ class ViperRepository
         fun getFavoritePresets(): Flow<List<Preset>> = presetDao.getFavorites()
 
         suspend fun getFavoritePresetsList(): List<Preset> = presetDao.getFavoritesList()
+
+        fun getAllFavoriteOrders(): Flow<Map<String, List<Long>>> =
+            favoriteOrderDao.getAll().map { rows ->
+                rows.associate { it.deviceId to FavoriteRotation.decodeIds(it.presetIdsJson) }
+            }
+
+        suspend fun getAllFavoriteOrdersMap(): Map<String, List<Long>> =
+            favoriteOrderDao
+                .getAllList()
+                .associate { it.deviceId to FavoriteRotation.decodeIds(it.presetIdsJson) }
+                .filterValues { it.isNotEmpty() }
+
+        suspend fun getFavoriteOrderIds(deviceId: String): List<Long> =
+            if (deviceId.isBlank()) {
+                emptyList()
+            } else {
+                FavoriteRotation.decodeIds(favoriteOrderDao.getByDeviceId(deviceId)?.presetIdsJson)
+            }
+
+        suspend fun getOrderedFavoritePresetsList(deviceId: String): List<Preset> {
+            val favorites = presetDao.getFavoritesList()
+            val savedOrder = getFavoriteOrderIds(deviceId)
+            return FavoriteRotation.resolve(favorites, savedOrder)
+        }
+
+        suspend fun saveFavoriteOrder(
+            deviceId: String,
+            orderedIds: List<Long>,
+        ) {
+            if (deviceId.isBlank()) return
+            val sanitized = FavoriteRotation.sanitizeIds(orderedIds)
+            if (sanitized.isEmpty()) {
+                favoriteOrderDao.deleteByDeviceId(deviceId)
+            } else {
+                favoriteOrderDao.upsert(
+                    FavoriteOrder(
+                        deviceId = deviceId,
+                        presetIdsJson = FavoriteRotation.encodeIds(sanitized),
+                    ),
+                )
+            }
+        }
+
+        suspend fun saveFavoriteOrders(orders: Map<String, List<Long>>) {
+            orders.forEach { (deviceId, ids) ->
+                saveFavoriteOrder(deviceId, ids)
+            }
+        }
+
+        suspend fun clearFavoriteOrders() = favoriteOrderDao.deleteAll()
 
         suspend fun setPresetFavorite(
             id: Long,
@@ -64,11 +118,31 @@ class ViperRepository
         suspend fun upsertPresetBatch(
             toInsert: List<Preset>,
             toUpdate: List<Preset>,
-        ) = presetDao.upsertBatch(toInsert, toUpdate)
+        ): List<Long> = presetDao.upsertBatch(toInsert, toUpdate)
 
-        suspend fun deletePresetById(id: Long) = presetDao.deleteById(id)
+        suspend fun deletePresetById(id: Long) {
+            presetDao.deleteById(id)
+            removePresetFromFavoriteOrders(id)
+        }
 
-        suspend fun deleteAllPresets() = presetDao.deleteAll()
+        suspend fun deleteAllPresets() {
+            presetDao.deleteAll()
+            favoriteOrderDao.deleteAll()
+        }
+
+        private suspend fun removePresetFromFavoriteOrders(presetId: Long) {
+            val rows = favoriteOrderDao.getAllList()
+            for (row in rows) {
+                val decoded = FavoriteRotation.decodeIds(row.presetIdsJson)
+                if (presetId !in decoded) continue
+                val updated = FavoriteRotation.removePresetId(decoded, presetId)
+                if (updated.isEmpty()) {
+                    favoriteOrderDao.deleteByDeviceId(row.deviceId)
+                } else {
+                    favoriteOrderDao.upsert(row.copy(presetIdsJson = FavoriteRotation.encodeIds(updated)))
+                }
+            }
+        }
 
         fun getEqPresetsByBandCount(bandCount: Int): Flow<List<EqPreset>> = eqPresetDao.getByBandCount(bandCount)
 
@@ -104,7 +178,10 @@ class ViperRepository
             if (saved != null || legacyId == null) return saved
 
             // Carry forward a legacy profile only when its saved name matches the USB product.
-            deviceSettingsDao.migrateUsbProfile(legacyId, device.id, device.name)
+            val migrated = deviceSettingsDao.migrateUsbProfile(legacyId, device.id, device.name)
+            if (migrated > 0) {
+                favoriteOrderDao.migrateDeviceId(legacyId, device.id)
+            }
             return getDeviceSettings(device.id)
         }
 
@@ -117,9 +194,15 @@ class ViperRepository
             name: String,
         ) = deviceSettingsDao.rename(deviceId, name)
 
-        suspend fun deleteDeviceSettings(deviceId: String) = deviceSettingsDao.deleteByDeviceId(deviceId)
+        suspend fun deleteDeviceSettings(deviceId: String) {
+            deviceSettingsDao.deleteByDeviceId(deviceId)
+            favoriteOrderDao.deleteByDeviceId(deviceId)
+        }
 
-        suspend fun deleteAllDeviceSettings() = deviceSettingsDao.deleteAll()
+        suspend fun deleteAllDeviceSettings() {
+            deviceSettingsDao.deleteAll()
+            favoriteOrderDao.deleteAll()
+        }
 
         suspend fun updateDeviceLastConnected(deviceId: String) =
             deviceSettingsDao.updateLastConnected(deviceId, System.currentTimeMillis())

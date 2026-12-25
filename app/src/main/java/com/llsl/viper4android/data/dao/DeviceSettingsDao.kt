@@ -25,7 +25,7 @@ interface DeviceSettingsDao {
         legacyId: String,
         deviceId: String,
         productName: String,
-    )
+    ): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(settings: DeviceSettings)

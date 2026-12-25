@@ -7,10 +7,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
+import com.llsl.viper4android.data.dao.FavoriteOrderDao
 import com.llsl.viper4android.data.dao.PresetDao
 import com.llsl.viper4android.data.model.DeviceSettings
 import com.llsl.viper4android.data.model.DsPreset
 import com.llsl.viper4android.data.model.EqPreset
+import com.llsl.viper4android.data.model.FavoriteOrder
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.PRESET_SCHEMA_VERSION
@@ -19,8 +21,8 @@ import com.llsl.viper4android.effect.serializeEffectPrefs
 import org.json.JSONObject
 
 @Database(
-    entities = [Preset::class, EqPreset::class, DsPreset::class, DeviceSettings::class],
-    version = 8,
+    entities = [Preset::class, EqPreset::class, DsPreset::class, DeviceSettings::class, FavoriteOrder::class],
+    version = 9,
     exportSchema = true,
 )
 abstract class ViperDatabase : RoomDatabase() {
@@ -31,6 +33,8 @@ abstract class ViperDatabase : RoomDatabase() {
     abstract fun dsPresetDao(): DsPresetDao
 
     abstract fun deviceSettingsDao(): DeviceSettingsDao
+
+    abstract fun favoriteOrderDao(): FavoriteOrderDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -223,6 +227,18 @@ abstract class ViperDatabase : RoomDatabase() {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
                         "ALTER TABLE `presets` ADD COLUMN `is_favorite` INTEGER NOT NULL DEFAULT 0",
+                    )
+                }
+            }
+
+        val MIGRATION_8_9 =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `favorite_orders` (" +
+                            "`device_id` TEXT NOT NULL, " +
+                            "`preset_ids_json` TEXT NOT NULL, " +
+                            "PRIMARY KEY(`device_id`))",
                     )
                 }
             }

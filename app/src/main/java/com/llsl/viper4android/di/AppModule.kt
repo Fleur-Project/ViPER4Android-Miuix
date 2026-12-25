@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.llsl.viper4android.data.dao.DeviceSettingsDao
 import com.llsl.viper4android.data.dao.DsPresetDao
 import com.llsl.viper4android.data.dao.EqPresetDao
+import com.llsl.viper4android.data.dao.FavoriteOrderDao
 import com.llsl.viper4android.data.dao.PresetDao
 import com.llsl.viper4android.data.db.ViperDatabase
 import com.llsl.viper4android.data.model.DsPreset
@@ -54,6 +55,7 @@ object AppModule {
                     ViperDatabase.MIGRATION_5_6,
                     ViperDatabase.MIGRATION_6_7,
                     ViperDatabase.MIGRATION_7_8,
+                    ViperDatabase.MIGRATION_8_9,
                 ).addCallback(
                     object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
@@ -138,6 +140,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDeviceSettingsDao(database: ViperDatabase): DeviceSettingsDao = database.deviceSettingsDao()
+
+    @Provides
+    @Singleton
+    fun provideFavoriteOrderDao(database: ViperDatabase): FavoriteOrderDao = database.favoriteOrderDao()
 
     @Provides
     @Singleton

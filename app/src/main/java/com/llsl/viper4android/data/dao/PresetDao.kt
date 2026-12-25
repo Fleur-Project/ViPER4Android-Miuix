@@ -62,9 +62,10 @@ interface PresetDao {
     suspend fun upsertBatch(
         toInsert: List<Preset>,
         toUpdate: List<Preset>,
-    ) {
-        if (toInsert.isNotEmpty()) insertAll(toInsert)
+    ): List<Long> {
+        val insertedIds = if (toInsert.isNotEmpty()) insertAll(toInsert) else emptyList()
         if (toUpdate.isNotEmpty()) updateAll(toUpdate)
+        return insertedIds
     }
 
     @Delete
