@@ -61,7 +61,9 @@ import com.llsl.viper4android.ui.screens.settings.openUrlOrCopy
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
+import com.llsl.viper4android.ui.screens.status.DiagnosticInput
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import com.llsl.viper4android.ui.screens.status.ProcessingDiagnosis
 import com.llsl.viper4android.utils.ReleaseInfo
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -148,6 +150,8 @@ fun AboutScreen(
     includeRcUpdates: Boolean,
     updateState: UpdateState,
     driverDownloadState: DriverDownloadState = DriverDownloadState(),
+    diagnosis: ProcessingDiagnosis? = null,
+    diagnosticInput: DiagnosticInput? = null,
     isTopRoute: Boolean = true,
     onRefreshDriverStatus: () -> Unit,
     onDebugUnlocked: () -> Unit,
@@ -263,6 +267,8 @@ fun AboutScreen(
                     show = showDriverStatusDialog,
                     driverUpdateTag = driverUpdateTag,
                     onDownloadDriver = onOpenDriverDownload,
+                    diagnosis = diagnosis,
+                    diagnosticInput = diagnosticInput,
                     onDismiss = { showDriverStatusDialog = false },
                     onDismissFinished = {
                         if (!showDriverStatusDialog) mountDriverStatusDialog = false

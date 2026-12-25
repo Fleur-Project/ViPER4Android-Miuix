@@ -61,6 +61,10 @@ import com.llsl.viper4android.ui.screens.main.TuneCategory
 import com.llsl.viper4android.ui.screens.main.activeCount
 import com.llsl.viper4android.ui.screens.main.signalStages
 import com.llsl.viper4android.ui.screens.main.totalCount
+import com.llsl.viper4android.ui.screens.status.ProcessingDiagnosis
+import com.llsl.viper4android.ui.screens.status.ProcessingDiagnosisCode
+import com.llsl.viper4android.ui.screens.status.diagnosisAccentColor
+import com.llsl.viper4android.ui.screens.status.diagnosisTitleRes
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -105,6 +109,7 @@ fun HomePage(
     modifier: Modifier = Modifier,
     bypassed: Boolean = false,
     onToggleBypass: (Boolean) -> Unit = {},
+    diagnosis: ProcessingDiagnosis? = null,
     lastLoadedPresetId: Long? = null,
     setupBannerRes: Int? = null,
     onOpenSetup: () -> Unit = {},
@@ -149,6 +154,7 @@ fun HomePage(
                                 masterOn = state.masterEnable,
                                 bypassed = bypassed,
                                 driverStatus = driverStatus,
+                                diagnosis = diagnosis,
                                 deviceName = activeDeviceName,
                                 onToggle = { onToggleMaster(!state.masterEnable) },
                                 onToggleBypass = onToggleBypass,
@@ -215,6 +221,7 @@ fun HomePage(
                         masterOn = state.masterEnable,
                         bypassed = bypassed,
                         driverStatus = driverStatus,
+                        diagnosis = diagnosis,
                         deviceName = activeDeviceName,
                         onToggle = { onToggleMaster(!state.masterEnable) },
                         onToggleBypass = onToggleBypass,
@@ -472,6 +479,7 @@ private fun MasterHero(
     masterOn: Boolean,
     bypassed: Boolean,
     driverStatus: DriverStatus,
+    diagnosis: ProcessingDiagnosis?,
     deviceName: String,
     onToggle: () -> Unit,
     onToggleBypass: (Boolean) -> Unit,
@@ -479,8 +487,17 @@ private fun MasterHero(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val semanticColors = ViperThemeTokens.semanticColors
     val canToggleMaster = !driverStatus.probed || driverStatus.installed || masterOn
+    val resolvedCode =
+        diagnosis?.code
+            ?: when {
+                !driverStatus.probed -> ProcessingDiagnosisCode.CheckingDriver
+                !driverStatus.installed -> ProcessingDiagnosisCode.DriverMissing
+                !masterOn -> ProcessingDiagnosisCode.MasterOff
+                bypassed -> ProcessingDiagnosisCode.Bypassed
+                driverStatus.streaming -> ProcessingDiagnosisCode.Processing
+                else -> ProcessingDiagnosisCode.WaitingForPlayback
+            }
     val stateDesc =
         stringResource(
             when {
@@ -519,13 +536,7 @@ private fun MasterHero(
                 },
             label = "masterPowerContent",
         )
-    val driverStatusColor =
-        when {
-            !driverStatus.probed -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-            !driverStatus.installed -> MiuixTheme.colorScheme.error
-            driverStatus.streaming -> semanticColors.statusActiveGreen
-            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-        }
+    val driverStatusColor = diagnosisAccentColor(resolvedCode)
     val toggleInteractionSource = remember { MutableInteractionSource() }
     Card(
         insideMargin = PaddingValues(UiDimens.None),
@@ -609,7 +620,7 @@ private fun MasterHero(
         }
         RowDivider()
         NavRow(
-            label = driverSummaryText(driverStatus),
+            label = diagnosisSummaryText(resolvedCode, driverStatus),
             statusColor = driverStatusColor,
             onClick = onOpenDriverStatus,
         )
@@ -617,24 +628,19 @@ private fun MasterHero(
 }
 
 @Composable
-private fun driverSummaryText(driverStatus: DriverStatus): String {
-    if (!driverStatus.probed) {
-        return stringResource(R.string.setup_checking_driver)
+private fun diagnosisSummaryText(
+    code: ProcessingDiagnosisCode,
+    driverStatus: DriverStatus,
+): String {
+    val title = stringResource(diagnosisTitleRes(code))
+    val showRate =
+        (code == ProcessingDiagnosisCode.Processing || code == ProcessingDiagnosisCode.WaitingForPlayback) &&
+            driverStatus.samplingRate > 0
+    return if (showRate) {
+        "$title · ${stringResource(R.string.home_sampling_rate, driverStatus.samplingRate)}"
+    } else {
+        title
     }
-    if (!driverStatus.installed) {
-        return stringResource(R.string.driver_not_found)
-    }
-    val rate =
-        if (driverStatus.samplingRate > 0) {
-            stringResource(R.string.home_sampling_rate, driverStatus.samplingRate)
-        } else {
-            null
-        }
-    val streaming =
-        stringResource(
-            if (driverStatus.streaming) R.string.driver_streaming else R.string.home_driver_idle,
-        )
-    return listOfNotNull(streaming, rate).joinToString(" · ")
 }
 
 private fun TuneCategory.symbol(): VariableSymbol =

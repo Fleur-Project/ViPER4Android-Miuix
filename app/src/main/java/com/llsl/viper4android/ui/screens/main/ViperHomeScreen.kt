@@ -87,7 +87,10 @@ import com.llsl.viper4android.ui.screens.settings.SettingsUpdateDialogs
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadDialogHost
 import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
+import com.llsl.viper4android.ui.screens.status.DiagnosticInput
 import com.llsl.viper4android.ui.screens.status.DriverStatusDialog
+import com.llsl.viper4android.ui.screens.status.classifyOutputKind
+import com.llsl.viper4android.ui.screens.status.diagnoseProcessing
 import com.llsl.viper4android.ui.theme.ViperThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1064,7 +1067,40 @@ private fun HomeDriverStatusOverlay(
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val appVersionName = remember(context) { readAppVersionInfo(context).versionName }
+    val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+    val bypassed by viewModel.bypassed.collectAsStateWithLifecycle()
+    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+    val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
+    val sessions by viewModel.activeSessionsSnapshot.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+    val diagnosticInput =
+        remember(effectState, driverStatus, bypassed, globalMode, appFilterMode, aidlMode, sessions, appVersionName) {
+            DiagnosticInput(
+                driverStatus = driverStatus,
+                masterEnable = effectState.masterEnable,
+                bypassed = bypassed,
+                globalMode = globalMode,
+                appFilterMode = appFilterMode,
+                sessions = sessions,
+                outputKind = classifyOutputKind(effectState.activeDeviceId),
+                ddcEnabled = effectState.ddc.enable,
+                convolverEnabled = effectState.convolver.enable,
+                ddcReference = effectState.ddc.device,
+                convolverKernelReference = effectState.convolver.kernelFile,
+                deviceLabel = effectState.activeDeviceName,
+                deviceId = effectState.activeDeviceId,
+                appVersion = appVersionName,
+                androidRelease =
+                    android.os.Build.VERSION.RELEASE
+                        .orEmpty(),
+                apiLevel = android.os.Build.VERSION.SDK_INT,
+                aidlMode = aidlMode,
+            )
+        }
+    val diagnosis = remember(diagnosticInput) { diagnoseProcessing(diagnosticInput) }
     val driverUpdateTag =
         driverDownloadState.release?.tagName?.takeIf {
             driverDownloadState.isUpdateFor(driverStatus.installed, driverStatus.versionName)
@@ -1074,6 +1110,8 @@ private fun HomeDriverStatusOverlay(
         show = show,
         driverUpdateTag = driverUpdateTag,
         onDownloadDriver = viewModel::openDriverDownloadDialog,
+        diagnosis = diagnosis,
+        diagnosticInput = diagnosticInput,
         onDismiss = onDismiss,
         onDismissFinished = onDismissFinished,
     )
@@ -1192,7 +1230,24 @@ private fun HomeTabSlot(
 ) {
     val effectState by viewModel.uiState.collectAsStateWithLifecycle()
     val bypassed by viewModel.bypassed.collectAsStateWithLifecycle()
+    val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+    val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+    val sessions by viewModel.activeSessionsSnapshot.collectAsStateWithLifecycle()
     val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
+    val homeDiagnosis =
+        remember(effectState.masterEnable, effectState.activeDeviceId, bypassed, globalMode, appFilterMode, sessions, driverStatus) {
+            diagnoseProcessing(
+                DiagnosticInput(
+                    driverStatus = driverStatus,
+                    masterEnable = effectState.masterEnable,
+                    bypassed = bypassed,
+                    globalMode = globalMode,
+                    appFilterMode = appFilterMode,
+                    sessions = sessions,
+                    outputKind = classifyOutputKind(effectState.activeDeviceId),
+                ),
+            )
+        }
     val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val lastLoadedName by viewModel.lastLoadedName.collectAsStateWithLifecycle()
     val lastLoadedPresetId by viewModel.lastLoadedPresetId.collectAsStateWithLifecycle()
@@ -1226,6 +1281,7 @@ private fun HomeTabSlot(
         onToggleMaster = viewModel::setMasterEnabled,
         bypassed = bypassed,
         onToggleBypass = viewModel::setBypassed,
+        diagnosis = homeDiagnosis,
         onToggleQuickControl = viewModel::setQuickControlEnabled,
         onCustomizeQuickControls = onCustomizeQuickControls,
         onOpenTuneCategory = onOpenTuneCategory,

@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,11 @@ import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.preset.PresetImportReviewScreen
 import com.llsl.viper4android.ui.screens.preset.PresetPackImportReviewScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
+import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.SetupScreen
+import com.llsl.viper4android.ui.screens.status.DiagnosticInput
+import com.llsl.viper4android.ui.screens.status.classifyOutputKind
+import com.llsl.viper4android.ui.screens.status.diagnoseProcessing
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -443,6 +448,13 @@ fun ViperNavigation(
         }
 
         entry<ViperRoute.About>(swipeDismiss = swipeDismissDirection) {
+            val context = LocalContext.current
+            val appVersionName = remember(context) { readAppVersionInfo(context).versionName }
+            val effectState by viewModel.uiState.collectAsStateWithLifecycle()
+            val bypassed by viewModel.bypassed.collectAsStateWithLifecycle()
+            val globalMode by viewModel.globalModeEnabled.collectAsStateWithLifecycle()
+            val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
+            val sessions by viewModel.activeSessionsSnapshot.collectAsStateWithLifecycle()
             val driverStatus by viewModel.driverStatus.collectAsStateWithLifecycle()
             val aidlMode by viewModel.aidlModeEnabled.collectAsStateWithLifecycle()
             val debugMode by viewModel.debugModeEnabled.collectAsStateWithLifecycle()
@@ -450,6 +462,31 @@ fun ViperNavigation(
             val includeRcUpdates by viewModel.includeRcUpdates.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
             val driverDownloadState by viewModel.driverDownloadState.collectAsStateWithLifecycle()
+            val diagnosticInput =
+                remember(effectState, driverStatus, bypassed, globalMode, appFilterMode, aidlMode, sessions, appVersionName) {
+                    DiagnosticInput(
+                        driverStatus = driverStatus,
+                        masterEnable = effectState.masterEnable,
+                        bypassed = bypassed,
+                        globalMode = globalMode,
+                        appFilterMode = appFilterMode,
+                        sessions = sessions,
+                        outputKind = classifyOutputKind(effectState.activeDeviceId),
+                        ddcEnabled = effectState.ddc.enable,
+                        convolverEnabled = effectState.convolver.enable,
+                        ddcReference = effectState.ddc.device,
+                        convolverKernelReference = effectState.convolver.kernelFile,
+                        deviceLabel = effectState.activeDeviceName,
+                        deviceId = effectState.activeDeviceId,
+                        appVersion = appVersionName,
+                        androidRelease =
+                            android.os.Build.VERSION.RELEASE
+                                .orEmpty(),
+                        apiLevel = android.os.Build.VERSION.SDK_INT,
+                        aidlMode = aidlMode,
+                    )
+                }
+            val diagnosis = remember(diagnosticInput) { diagnoseProcessing(diagnosticInput) }
 
             AboutScreen(
                 driverStatus = driverStatus,
@@ -459,6 +496,8 @@ fun ViperNavigation(
                 includeRcUpdates = includeRcUpdates,
                 updateState = updateState,
                 driverDownloadState = driverDownloadState,
+                diagnosis = diagnosis,
+                diagnosticInput = diagnosticInput,
                 isTopRoute = backStack.lastOrNull() == ViperRoute.About,
                 onRefreshDriverStatus = viewModel::queryDriverStatus,
                 onDebugUnlocked = viewModel::enableDebugMode,
