@@ -56,15 +56,21 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_APP
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_CHECK_UPDATES
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_AUTO_START
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_BLUR_ENABLED
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_COLOR_SPEC
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DEBUG_MODE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DENSITY_SCALE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_DYNAMIC_COLOR
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_EXCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_GLOBAL_MODE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_HOME_QUICK_CONTROLS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDED_APPS
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_INCLUDE_RC_UPDATES
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_KEY_COLOR
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_LIQUID_BOTTOM_BAR
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_PALETTE_STYLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SETUP_COMPLETED
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SQUIRCLE_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
 import com.llsl.viper4android.effect.AbPreviewEndReason
 import com.llsl.viper4android.effect.AbPreviewSlot
@@ -126,7 +132,12 @@ import com.llsl.viper4android.ui.screens.setup.DriverDownloadState
 import com.llsl.viper4android.ui.screens.setup.isIgnoringBatteryOptimizations
 import com.llsl.viper4android.ui.screens.setup.isModifyAudioRoutingGranted
 import com.llsl.viper4android.ui.screens.setup.isNotificationPermissionGranted
+import com.llsl.viper4android.ui.theme.DEFAULT_DENSITY_SCALE
+import com.llsl.viper4android.ui.theme.ViperKeyColors
 import com.llsl.viper4android.ui.theme.ViperThemeMode
+import com.llsl.viper4android.ui.theme.normalizeDensityScale
+import com.llsl.viper4android.ui.theme.parseColorSpec
+import com.llsl.viper4android.ui.theme.parsePaletteStyle
 import com.llsl.viper4android.utils.DriverDownloader
 import com.llsl.viper4android.utils.DriverHalProbe
 import com.llsl.viper4android.utils.DriverReleaseInfo
@@ -157,6 +168,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -354,6 +367,30 @@ class MainViewModel
         val blurEnabled: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> =
             MutableStateFlow(StartupPrefsCache.readBlurEnabled(application))
+
+        val keyColorKey: StateFlow<String>
+            field: MutableStateFlow<String> =
+            MutableStateFlow(StartupPrefsCache.readKeyColorKey(application))
+
+        val paletteStyle: StateFlow<ThemePaletteStyle>
+            field: MutableStateFlow<ThemePaletteStyle> =
+            MutableStateFlow(StartupPrefsCache.readPaletteStyle(application))
+
+        val colorSpec: StateFlow<ThemeColorSpec>
+            field: MutableStateFlow<ThemeColorSpec> =
+            MutableStateFlow(StartupPrefsCache.readColorSpec(application))
+
+        val squircleEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> =
+            MutableStateFlow(StartupPrefsCache.readSquircleEnabled(application))
+
+        val liquidBottomBarEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> =
+            MutableStateFlow(StartupPrefsCache.readLiquidBottomBarEnabled(application))
+
+        val densityScale: StateFlow<Float>
+            field: MutableStateFlow<Float> =
+            MutableStateFlow(StartupPrefsCache.readDensityScale(application))
 
         val setupCompleted: StateFlow<Boolean?>
             field: MutableStateFlow<Boolean?> =
@@ -733,6 +770,34 @@ class MainViewModel
             val loadedBlurEnabled = repository.getBooleanPreference(PREF_BLUR_ENABLED, true).first()
             blurEnabled.value = loadedBlurEnabled
             StartupPrefsCache.writeBlurEnabled(getApplication(), loadedBlurEnabled)
+
+            val loadedKeyColor =
+                ViperKeyColors.fromKey(repository.getStringPreference(PREF_KEY_COLOR, ViperKeyColors.KEY_DEFAULT).first()).key
+            keyColorKey.value = loadedKeyColor
+            StartupPrefsCache.writeKeyColorKey(getApplication(), loadedKeyColor)
+
+            val loadedPaletteStyle =
+                parsePaletteStyle(repository.getStringPreference(PREF_PALETTE_STYLE, ThemePaletteStyle.TonalSpot.name).first())
+            paletteStyle.value = loadedPaletteStyle
+            StartupPrefsCache.writePaletteStyle(getApplication(), loadedPaletteStyle)
+
+            val loadedColorSpec =
+                parseColorSpec(repository.getStringPreference(PREF_COLOR_SPEC, ThemeColorSpec.Spec2021.name).first())
+            colorSpec.value = loadedColorSpec
+            StartupPrefsCache.writeColorSpec(getApplication(), loadedColorSpec)
+
+            val loadedSquircle = repository.getBooleanPreference(PREF_SQUIRCLE_ENABLED, true).first()
+            squircleEnabled.value = loadedSquircle
+            StartupPrefsCache.writeSquircleEnabled(getApplication(), loadedSquircle)
+
+            val loadedLiquidBottomBar = repository.getBooleanPreference(PREF_LIQUID_BOTTOM_BAR, false).first()
+            liquidBottomBarEnabled.value = loadedLiquidBottomBar
+            StartupPrefsCache.writeLiquidBottomBarEnabled(getApplication(), loadedLiquidBottomBar)
+
+            val loadedDensityScale =
+                normalizeDensityScale(repository.getFloatPreference(PREF_DENSITY_SCALE, DEFAULT_DENSITY_SCALE).first())
+            densityScale.value = loadedDensityScale
+            StartupPrefsCache.writeDensityScale(getApplication(), loadedDensityScale)
 
             val loadedSetupCompleted = repository.getBooleanPreference(PREF_SETUP_COMPLETED, false).first()
             setupCompleted.value = loadedSetupCompleted
@@ -3241,6 +3306,12 @@ class MainViewModel
                                     themeMode = themeMode.value.key,
                                     dynamicColor = dynamicColorEnabled.value,
                                     blurEnabled = blurEnabled.value,
+                                    keyColor = keyColorKey.value,
+                                    paletteStyle = paletteStyle.value.name,
+                                    colorSpec = colorSpec.value.name,
+                                    squircleEnabled = squircleEnabled.value,
+                                    liquidBottomBar = liquidBottomBarEnabled.value,
+                                    densityScale = densityScale.value,
                                     autoStart = autoStartEnabled.value,
                                     globalMode = globalModeEnabled.value,
                                     appFilterMode = appFilterMode.value,
@@ -3454,6 +3525,12 @@ class MainViewModel
                             }
                             prefs.dynamicColor?.let { toggleDynamicColor(it) }
                             prefs.blurEnabled?.let { toggleBlurEnabled(it) }
+                            prefs.keyColor?.let { setKeyColor(it) }
+                            prefs.paletteStyle?.let { setPaletteStyle(parsePaletteStyle(it)) }
+                            prefs.colorSpec?.let { setColorSpec(parseColorSpec(it)) }
+                            prefs.squircleEnabled?.let { toggleSquircleEnabled(it) }
+                            prefs.liquidBottomBar?.let { toggleLiquidBottomBar(it) }
+                            prefs.densityScale?.let { setDensityScale(it) }
                             prefs.autoStart?.let { toggleAutoStart(it) }
                             prefs.globalMode?.let { toggleGlobalMode(it) }
                             prefs.appFilterMode?.let { setAppFilterMode(it) }
@@ -3622,6 +3699,44 @@ class MainViewModel
             blurEnabled.value = enabled
             StartupPrefsCache.writeBlurEnabled(getApplication(), enabled)
             viewModelScope.launch { repository.setBooleanPreference(PREF_BLUR_ENABLED, enabled) }
+        }
+
+        fun setKeyColor(key: String) {
+            val sanitized = ViperKeyColors.fromKey(key).key
+            keyColorKey.value = sanitized
+            StartupPrefsCache.writeKeyColorKey(getApplication(), sanitized)
+            viewModelScope.launch { repository.setStringPreference(PREF_KEY_COLOR, sanitized) }
+        }
+
+        fun setPaletteStyle(style: ThemePaletteStyle) {
+            paletteStyle.value = style
+            StartupPrefsCache.writePaletteStyle(getApplication(), style)
+            viewModelScope.launch { repository.setStringPreference(PREF_PALETTE_STYLE, style.name) }
+        }
+
+        fun setColorSpec(spec: ThemeColorSpec) {
+            colorSpec.value = spec
+            StartupPrefsCache.writeColorSpec(getApplication(), spec)
+            viewModelScope.launch { repository.setStringPreference(PREF_COLOR_SPEC, spec.name) }
+        }
+
+        fun toggleSquircleEnabled(enabled: Boolean) {
+            squircleEnabled.value = enabled
+            StartupPrefsCache.writeSquircleEnabled(getApplication(), enabled)
+            viewModelScope.launch { repository.setBooleanPreference(PREF_SQUIRCLE_ENABLED, enabled) }
+        }
+
+        fun toggleLiquidBottomBar(enabled: Boolean) {
+            liquidBottomBarEnabled.value = enabled
+            StartupPrefsCache.writeLiquidBottomBarEnabled(getApplication(), enabled)
+            viewModelScope.launch { repository.setBooleanPreference(PREF_LIQUID_BOTTOM_BAR, enabled) }
+        }
+
+        fun setDensityScale(scale: Float) {
+            val normalized = normalizeDensityScale(scale)
+            densityScale.value = normalized
+            StartupPrefsCache.writeDensityScale(getApplication(), normalized)
+            viewModelScope.launch { repository.setFloatPreference(PREF_DENSITY_SCALE, normalized) }
         }
 
         fun completeSetup() {

@@ -408,6 +408,12 @@ class ViperRepository
             const val PREF_THEME_MODE = "theme_mode"
             const val PREF_DYNAMIC_COLOR = "dynamic_color"
             const val PREF_BLUR_ENABLED = "blur_enabled"
+            const val PREF_KEY_COLOR = "theme_key_color"
+            const val PREF_PALETTE_STYLE = "theme_palette_style"
+            const val PREF_COLOR_SPEC = "theme_color_spec"
+            const val PREF_SQUIRCLE_ENABLED = "squircle_enabled"
+            const val PREF_LIQUID_BOTTOM_BAR = "liquid_bottom_bar"
+            const val PREF_DENSITY_SCALE = "density_scale"
             const val PREF_SETUP_COMPLETED = "setup_completed"
             const val PREF_HOME_QUICK_CONTROLS = "home_quick_controls"
 

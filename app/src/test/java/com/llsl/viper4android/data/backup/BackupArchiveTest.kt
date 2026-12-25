@@ -75,6 +75,12 @@ class BackupArchiveTest {
                         themeMode = "dark",
                         dynamicColor = false,
                         blurEnabled = true,
+                        keyColor = "blue",
+                        paletteStyle = "Vibrant",
+                        colorSpec = "Spec2025",
+                        squircleEnabled = false,
+                        liquidBottomBar = true,
+                        densityScale = 0.95f,
                         autoStart = true,
                         globalMode = false,
                         appFilterMode = "exclude",
@@ -126,8 +132,39 @@ class BackupArchiveTest {
                 .deviceName,
         )
         assertEquals(listOf("eq", "bass"), parsed.payload.preferences?.quickControls)
+        assertEquals("blue", parsed.payload.preferences?.keyColor)
+        assertEquals("Vibrant", parsed.payload.preferences?.paletteStyle)
+        assertEquals("Spec2025", parsed.payload.preferences?.colorSpec)
+        assertEquals(false, parsed.payload.preferences?.squircleEnabled)
+        assertEquals(true, parsed.payload.preferences?.liquidBottomBar)
+        assertEquals(0.95f, parsed.payload.preferences?.densityScale ?: 0f, 0.0001f)
         assertEquals(setOf("com.example.a"), parsed.payload.preferences?.excludedApps)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4), parsed.payload.kernelFiles["room.irs"])
+    }
+
+    @Test
+    fun readLegacyPreferencesDefaultsNewAppearanceFieldsToNull() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(ENTRY_MANIFEST))
+            zip.write("""{"version":2,"hasPreferences":true}""".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("preferences.json"))
+            zip.write("""{"themeMode":"dark","blurEnabled":true}""".toByteArray())
+            zip.closeEntry()
+        }
+        val prefs =
+            BackupArchive
+                .readArchive(ByteArrayInputStream(out.toByteArray()))
+                .getOrThrow()
+                .payload.preferences
+        assertEquals(true, prefs?.blurEnabled)
+        assertEquals(null, prefs?.keyColor)
+        assertEquals(null, prefs?.paletteStyle)
+        assertEquals(null, prefs?.colorSpec)
+        assertEquals(null, prefs?.squircleEnabled)
+        assertEquals(null, prefs?.liquidBottomBar)
+        assertEquals(null, prefs?.densityScale)
     }
 
     @Test

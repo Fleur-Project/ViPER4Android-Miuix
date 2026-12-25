@@ -37,6 +37,11 @@ class MainActivity : ComponentActivity() {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
             val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+            val keyColorKey by viewModel.keyColorKey.collectAsStateWithLifecycle()
+            val paletteStyle by viewModel.paletteStyle.collectAsStateWithLifecycle()
+            val colorSpec by viewModel.colorSpec.collectAsStateWithLifecycle()
+            val squircleEnabled by viewModel.squircleEnabled.collectAsStateWithLifecycle()
+            val densityScale by viewModel.densityScale.collectAsStateWithLifecycle()
             val favoritePresets by viewModel.favoritePresets.collectAsStateWithLifecycle()
             LaunchedEffect(favoritePresets) {
                 LauncherShortcuts.updateDynamicShortcuts(this@MainActivity, favoritePresets)
@@ -45,6 +50,11 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeMode,
                 dynamicColorEnabled = dynamicColorEnabled,
                 blurEnabled = blurEnabled,
+                keyColorKey = keyColorKey,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
+                squircleEnabled = squircleEnabled,
+                densityScale = densityScale,
                 onResolvedDarkThemeChanged = ::updateEdgeToEdge,
             ) {
                 ViperNavigation(
