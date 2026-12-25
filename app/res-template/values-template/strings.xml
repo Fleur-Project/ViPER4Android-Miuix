@@ -59,6 +59,7 @@
     <string name="home_bypass">Bypass</string>
     <string name="home_driver_idle">Idle</string>
     <string name="home_sampling_rate">%1$d Hz</string>
+    <string name="home_status_with_rate">%1$s · %2$s</string>
 
     <!-- Tune categories -->
     <string name="tune_category_all">All</string>

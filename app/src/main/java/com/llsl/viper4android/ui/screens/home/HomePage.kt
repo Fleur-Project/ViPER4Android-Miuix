@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,7 +49,6 @@ import com.llsl.viper4android.data.model.FavoriteRotation
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.ui.components.DialogCard
-import com.llsl.viper4android.ui.components.DialogSectionLabel
 import com.llsl.viper4android.ui.components.GroupedCardRow
 import com.llsl.viper4android.ui.components.InfoRow
 import com.llsl.viper4android.ui.components.NavRow
@@ -65,7 +65,7 @@ import com.llsl.viper4android.ui.screens.status.ProcessingDiagnosis
 import com.llsl.viper4android.ui.screens.status.ProcessingDiagnosisCode
 import com.llsl.viper4android.ui.screens.status.diagnosisAccentColor
 import com.llsl.viper4android.ui.screens.status.diagnosisTitleRes
-import com.llsl.viper4android.ui.theme.ViperThemeTokens
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -133,6 +133,33 @@ fun HomePage(
             modifier = modifier,
         ) {
             if (isWideWindow) {
+                item(key = "home_wide_hero", contentType = "wide_hero") {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = HomeWideMaxContentWidth),
+                    ) {
+                        if (setupBannerRes != null) {
+                            SetupAttentionBanner(
+                                message = stringResource(setupBannerRes),
+                                onClick = onOpenSetup,
+                                modifier = Modifier.padding(bottom = UiDimens.Large),
+                            )
+                        }
+                        MasterHero(
+                            masterOn = state.masterEnable,
+                            bypassed = bypassed,
+                            driverStatus = driverStatus,
+                            diagnosis = diagnosis,
+                            deviceName = activeDeviceName,
+                            onToggle = { onToggleMaster(!state.masterEnable) },
+                            onToggleBypass = onToggleBypass,
+                            onOpenDriverStatus = onOpenDriverStatus,
+                            modifier = Modifier.padding(bottom = UiDimens.Large),
+                        )
+                    }
+                }
                 item(key = "home_wide_columns", contentType = "wide_columns") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
@@ -143,37 +170,17 @@ fun HomePage(
                                 .widthIn(max = HomeWideMaxContentWidth),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            if (setupBannerRes != null) {
-                                SetupAttentionBanner(
-                                    message = stringResource(setupBannerRes),
-                                    onClick = onOpenSetup,
-                                    modifier = Modifier.padding(bottom = UiDimens.Large),
-                                )
-                            }
-                            MasterHero(
-                                masterOn = state.masterEnable,
-                                bypassed = bypassed,
-                                driverStatus = driverStatus,
-                                diagnosis = diagnosis,
-                                deviceName = activeDeviceName,
-                                onToggle = { onToggleMaster(!state.masterEnable) },
-                                onToggleBypass = onToggleBypass,
-                                onOpenDriverStatus = onOpenDriverStatus,
-                                modifier = Modifier.padding(bottom = UiDimens.Large),
-                            )
-                            DialogSectionLabel(
-                                label = stringResource(R.string.home_signal_path),
-                                modifier = Modifier,
-                            )
+                            HomeSectionHeader(label = stringResource(R.string.home_signal_path))
                             SignalPathCard(
                                 state = state,
                                 onOpenTuneCategory = onOpenTuneCategory,
+                                modifier = Modifier.padding(bottom = UiDimens.Large),
                             )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            PresetsHeader(
-                                canOrder = favoritePresets.size >= 2,
-                                onOrderFavorites = onOrderFavorites,
+                            HomeSectionHeader(
+                                label = stringResource(R.string.menu_presets),
+                                actionLabel = stringResource(R.string.home_favorites_order_action),
+                                actionEnabled = favoritePresets.size >= 2,
+                                onAction = onOrderFavorites,
                             )
                             PresetsCard(
                                 lastLoaded = lastLoaded,
@@ -182,10 +189,13 @@ fun HomePage(
                                 onLoadPreset = onLoadPreset,
                                 onSaveCurrent = onSaveCurrent,
                                 onOpenPresets = onOpenPresets,
-                                modifier = Modifier.padding(bottom = UiDimens.Large),
                             )
-                            QuickControlsHeader(
-                                onCustomizeQuickControls = onCustomizeQuickControls,
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            HomeSectionHeader(
+                                label = stringResource(R.string.home_quick_controls),
+                                actionLabel = stringResource(R.string.action_customize),
+                                onAction = onCustomizeQuickControls,
                             )
                             if (!state.masterEnable) {
                                 QuickControlsPrerequisiteHint()
@@ -231,10 +241,7 @@ fun HomePage(
                 }
 
                 item(key = "signal_path_title", contentType = "section_title") {
-                    DialogSectionLabel(
-                        label = stringResource(R.string.home_signal_path),
-                        modifier = Modifier,
-                    )
+                    HomeSectionHeader(label = stringResource(R.string.home_signal_path))
                 }
                 item(key = "signal_path", contentType = "section_card") {
                     SignalPathCard(
@@ -245,9 +252,11 @@ fun HomePage(
                 }
 
                 item(key = "presets_title", contentType = "section_title") {
-                    PresetsHeader(
-                        canOrder = favoritePresets.size >= 2,
-                        onOrderFavorites = onOrderFavorites,
+                    HomeSectionHeader(
+                        label = stringResource(R.string.menu_presets),
+                        actionLabel = stringResource(R.string.home_favorites_order_action),
+                        actionEnabled = favoritePresets.size >= 2,
+                        onAction = onOrderFavorites,
                     )
                 }
                 item(key = "presets", contentType = "section_card") {
@@ -263,7 +272,11 @@ fun HomePage(
                 }
 
                 item(key = "quick_controls_title", contentType = "section_title") {
-                    QuickControlsHeader(onCustomizeQuickControls = onCustomizeQuickControls)
+                    HomeSectionHeader(
+                        label = stringResource(R.string.home_quick_controls),
+                        actionLabel = stringResource(R.string.action_customize),
+                        onAction = onCustomizeQuickControls,
+                    )
                 }
                 if (!state.masterEnable) {
                     item(key = "quick_controls_hint", contentType = "section_hint") {
@@ -350,37 +363,53 @@ private fun PresetsCard(
                 null
             }
         }
+    val nextIsHidden = nextFavorite != null && visibleFavorites.none { it.id == nextFavorite.id }
+    val activeLabel = stringResource(R.string.status_active)
+    val nextLabel = stringResource(R.string.home_favorite_next)
+
     DialogCard(modifier = modifier) {
         InfoRow(
             label = stringResource(R.string.home_last_loaded),
             value = lastLoaded ?: stringResource(R.string.home_none_loaded),
         )
-        if (nextFavorite != null) {
+        if (nextIsHidden) {
             RowDivider()
             InfoRow(
-                label = stringResource(R.string.home_favorite_next),
+                label = nextLabel,
                 value = nextFavorite.name,
+                onClick = { onLoadPreset(nextFavorite.id) },
             )
         }
         visibleFavorites.forEach { favorite ->
+            val isActive = lastLoadedPresetId != null && favorite.id == lastLoadedPresetId
+            val isNext = nextFavorite != null && favorite.id == nextFavorite.id
+            val rowSubtitle =
+                when {
+                    isActive -> activeLabel
+                    isNext -> nextLabel
+                    else -> null
+                }
             RowDivider()
-            NavRow(
+            HomeActionRow(
                 label = favorite.name,
+                subtitle = rowSubtitle,
                 leadingSymbol = MiuixIcons.Symbol.FavoritesFill,
-                statusColor =
-                    if (lastLoadedPresetId != null && favorite.id == lastLoadedPresetId) {
+                iconTint =
+                    if (isActive) {
                         MiuixTheme.colorScheme.primary
                     } else {
-                        null
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
                     },
+                stateDesc = rowSubtitle,
                 onClick = { onLoadPreset(favorite.id) },
             )
         }
         RowDivider()
-        NavRow(
+        HomeActionRow(
             label = stringResource(R.string.home_save_current),
             subtitle = stringResource(R.string.home_save_current_desc),
             leadingSymbol = MiuixIcons.Symbol.Add,
+            iconTint = MiuixTheme.colorScheme.primary,
             onClick = onSaveCurrent,
         )
         RowDivider()
@@ -399,64 +428,73 @@ private fun PresetsCard(
 }
 
 @Composable
-private fun PresetsHeader(
-    canOrder: Boolean,
-    onOrderFavorites: () -> Unit,
+private fun HomeActionRow(
+    label: String,
+    leadingSymbol: VariableSymbol,
+    iconTint: Color,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    stateDesc: String? = null,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SmallTitle(
-            text = stringResource(R.string.menu_presets),
-            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall),
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(
-            text = stringResource(R.string.home_favorites_order_action),
-            onClick = onOrderFavorites,
-            enabled = canOrder,
-            colors =
-                ButtonDefaults.textButtonColors(
-                    color = Color.Transparent,
-                    disabledColor = Color.Transparent,
-                    textColor = MiuixTheme.colorScheme.primary,
-                    disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
-                ),
-            minWidth = UiDimens.None,
-            minHeight = UiDimens.MinTouchTarget,
-            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
-            textStyle = MiuixTheme.textStyles.footnote1,
-        )
-    }
+    BasicComponent(
+        title = label,
+        summary = subtitle,
+        startAction = {
+            Symbol(
+                symbol = leadingSymbol,
+                contentDescription = null,
+                weight = SymbolWeights.Regular,
+                tint = iconTint,
+                modifier = Modifier.size(UiDimens.IconLarge),
+            )
+        },
+        onClick = onClick,
+        modifier =
+            if (stateDesc != null) {
+                Modifier.semantics { stateDescription = stateDesc }
+            } else {
+                Modifier
+            },
+    )
 }
 
 @Composable
-private fun QuickControlsHeader(onCustomizeQuickControls: () -> Unit) {
+private fun HomeSectionHeader(
+    label: String,
+    actionLabel: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: (() -> Unit)? = null,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = UiDimens.MinTouchTarget),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SmallTitle(
-            text = stringResource(R.string.home_quick_controls),
-            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.XSmall),
+            text = label,
+            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Medium),
             modifier = Modifier.weight(1f),
         )
-        TextButton(
-            text = stringResource(R.string.action_customize),
-            onClick = onCustomizeQuickControls,
-            colors =
-                ButtonDefaults.textButtonColors(
-                    color = Color.Transparent,
-                    disabledColor = Color.Transparent,
-                    textColor = MiuixTheme.colorScheme.primary,
-                    disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
-                ),
-            minWidth = UiDimens.None,
-            minHeight = UiDimens.MinTouchTarget,
-            insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
-            textStyle = MiuixTheme.textStyles.footnote1,
-        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(
+                text = actionLabel,
+                onClick = onAction,
+                enabled = actionEnabled,
+                colors =
+                    ButtonDefaults.textButtonColors(
+                        color = Color.Transparent,
+                        disabledColor = Color.Transparent,
+                        textColor = MiuixTheme.colorScheme.primary,
+                        disabledTextColor = MiuixTheme.colorScheme.disabledOnSurface,
+                    ),
+                minWidth = UiDimens.None,
+                minHeight = UiDimens.MinTouchTarget,
+                insideMargin = PaddingValues(horizontal = UiDimens.Standard, vertical = UiDimens.Small),
+                textStyle = MiuixTheme.textStyles.footnote1,
+            )
+        }
     }
 }
 
@@ -637,7 +675,11 @@ private fun diagnosisSummaryText(
         (code == ProcessingDiagnosisCode.Processing || code == ProcessingDiagnosisCode.WaitingForPlayback) &&
             driverStatus.samplingRate > 0
     return if (showRate) {
-        "$title · ${stringResource(R.string.home_sampling_rate, driverStatus.samplingRate)}"
+        stringResource(
+            R.string.home_status_with_rate,
+            title,
+            stringResource(R.string.home_sampling_rate, driverStatus.samplingRate),
+        )
     } else {
         title
     }
