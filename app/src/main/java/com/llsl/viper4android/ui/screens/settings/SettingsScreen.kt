@@ -24,7 +24,6 @@ import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.ui.components.ActionRow
 import com.llsl.viper4android.ui.components.DialogCard
 import com.llsl.viper4android.ui.components.DialogSectionLabel
-import com.llsl.viper4android.ui.components.LocalViperBackdrop
 import com.llsl.viper4android.ui.components.LocalViperSnackbarHostState
 import com.llsl.viper4android.ui.components.NavRow
 import com.llsl.viper4android.ui.components.RowDivider
@@ -32,14 +31,11 @@ import com.llsl.viper4android.ui.components.ToggleRow
 import com.llsl.viper4android.ui.components.showViperSnackbar
 import com.llsl.viper4android.ui.screens.main.UpdateState
 import com.llsl.viper4android.ui.theme.ViperThemeMode
-import com.llsl.viper4android.ui.theme.isDynamicColorSupported
 import com.llsl.viper4android.utils.ReleaseInfo
 import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Info
-import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
 @Composable
 fun SettingsUpdateDialogs(
@@ -179,12 +175,18 @@ fun SettingsTabContent(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    liquidBottomBarEnabled: Boolean = false,
+    onOpenAppearance: () -> Unit = {},
 ) {
-    val themeModes = ViperThemeMode.entries
-    val themeModeLabels = themeModes.map { stringResource(it.labelRes) }
-    val dynamicColorSupported = remember { isDynamicColorSupported() }
-    val shaderSupported = remember { isRuntimeShaderSupported() }
-    val backdrop = LocalViperBackdrop.current
+    val themeLabel = stringResource(themeMode.labelRes)
+    val barLabel =
+        stringResource(
+            if (liquidBottomBarEnabled && blurEnabled) {
+                R.string.appearance_bar_liquid
+            } else {
+                R.string.appearance_bar_miuix
+            },
+        )
 
     LazyColumn(
         state = listState,
@@ -230,46 +232,11 @@ fun SettingsTabContent(
                     subtitle = stringResource(R.string.setup_settings_desc),
                     onClick = onOpenSetup,
                 )
-            }
-        }
-
-        item(key = "appearance", contentType = "section_card") {
-            DialogSectionLabel(label = stringResource(R.string.settings_appearance_section))
-            DialogCard {
-                GlassDropdownPreference(
-                    items = themeModeLabels,
-                    selectedIndex = themeModes.indexOf(themeMode).coerceAtLeast(0),
-                    title = stringResource(R.string.settings_theme_mode),
-                    backdrop = backdrop,
-                    onSelectedIndexChange = { index ->
-                        themeModes.getOrNull(index)?.let(onThemeModeChanged)
-                    },
-                )
                 RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.settings_dynamic_color),
-                    subtitle =
-                        stringResource(
-                            if (dynamicColorSupported) {
-                                R.string.settings_dynamic_color_desc
-                            } else {
-                                R.string.settings_dynamic_color_unsupported
-                            },
-                        ),
-                    checked = dynamicColorEnabled && dynamicColorSupported,
-                    enabled = dynamicColorSupported,
-                    onCheckedChange = onDynamicColorChanged,
-                )
-                RowDivider()
-                ToggleRow(
-                    label = stringResource(R.string.settings_blur_enabled),
-                    subtitle =
-                        stringResource(
-                            if (shaderSupported) R.string.settings_blur_enabled_desc else R.string.settings_blur_unsupported,
-                        ),
-                    checked = blurEnabled && shaderSupported,
-                    enabled = shaderSupported,
-                    onCheckedChange = onBlurEnabledChanged,
+                NavRow(
+                    label = stringResource(R.string.settings_appearance_section),
+                    subtitle = stringResource(R.string.settings_appearance_summary, themeLabel, barLabel),
+                    onClick = onOpenAppearance,
                 )
             }
         }

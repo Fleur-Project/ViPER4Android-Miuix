@@ -151,6 +151,7 @@ fun ViperHomeScreen(
     onOpenCloudPresets: () -> Unit,
     onOpenAudioAssets: () -> Unit = {},
     onOpenAppFilter: () -> Unit,
+    onOpenAppearance: () -> Unit = {},
     onOpenAbout: () -> Unit,
     onOpenDebugLog: () -> Unit,
     onOpenEqEditor: (Int) -> Unit,
@@ -901,6 +902,7 @@ fun ViperHomeScreen(
                                     showBackupRestoreSheet = true
                                 },
                                 onOpenAudioAssets = onOpenAudioAssets,
+                                onOpenAppearance = onOpenAppearance,
                                 onOpenAbout = onOpenAbout,
                                 modifier = pageScrollModifier,
                             )
@@ -1377,6 +1379,7 @@ private fun SettingsTabSlot(
     onOpenImportReview: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenAudioAssets: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1385,6 +1388,7 @@ private fun SettingsTabSlot(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
     val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+    val liquidBottomBarEnabled by viewModel.liquidBottomBarEnabled.collectAsStateWithLifecycle()
     val appFilterMode by viewModel.appFilterMode.collectAsStateWithLifecycle()
     val excludedApps by viewModel.excludedApps.collectAsStateWithLifecycle()
     val includedApps by viewModel.includedApps.collectAsStateWithLifecycle()
@@ -1395,6 +1399,7 @@ private fun SettingsTabSlot(
         themeMode = themeMode,
         dynamicColorEnabled = dynamicColorEnabled,
         blurEnabled = blurEnabled,
+        liquidBottomBarEnabled = liquidBottomBarEnabled,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedApps.size,
         includedAppsCount = includedApps.size,
@@ -1421,6 +1426,7 @@ private fun SettingsTabSlot(
         onOpenSetup = onOpenSetup,
         onOpenBackupRestore = onOpenBackupRestore,
         onOpenAudioAssets = onOpenAudioAssets,
+        onOpenAppearance = onOpenAppearance,
         onOpenAbout = onOpenAbout,
         modifier = modifier,
     )
@@ -1433,6 +1439,7 @@ private fun SettingsPage(
     themeMode: ViperThemeMode,
     dynamicColorEnabled: Boolean,
     blurEnabled: Boolean,
+    liquidBottomBarEnabled: Boolean,
     appFilterMode: String,
     excludedAppsCount: Int,
     includedAppsCount: Int,
@@ -1451,6 +1458,7 @@ private fun SettingsPage(
     onOpenSetup: () -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenAudioAssets: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1503,6 +1511,7 @@ private fun SettingsPage(
         themeMode = themeMode,
         dynamicColorEnabled = dynamicColorEnabled,
         blurEnabled = blurEnabled,
+        liquidBottomBarEnabled = liquidBottomBarEnabled,
         appFilterMode = appFilterMode,
         excludedAppsCount = excludedAppsCount,
         includedAppsCount = includedAppsCount,
@@ -1532,6 +1541,7 @@ private fun SettingsPage(
         onImportVdc = { importVdcLauncher.launch(arrayOf("*/*")) },
         onOpenBackupRestore = onOpenBackupRestore,
         onOpenAudioAssets = onOpenAudioAssets,
+        onOpenAppearance = onOpenAppearance,
         onOpenAbout = onOpenAbout,
         listState = listState,
         modifier = modifier,

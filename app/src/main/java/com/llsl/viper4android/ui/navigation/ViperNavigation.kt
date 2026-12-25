@@ -36,6 +36,7 @@ import com.llsl.viper4android.ui.screens.preset.PresetDetailScreen
 import com.llsl.viper4android.ui.screens.preset.PresetImportReviewScreen
 import com.llsl.viper4android.ui.screens.preset.PresetPackImportReviewScreen
 import com.llsl.viper4android.ui.screens.settings.AppFilterScreen
+import com.llsl.viper4android.ui.screens.settings.AppearanceScreen
 import com.llsl.viper4android.ui.screens.settings.readAppVersionInfo
 import com.llsl.viper4android.ui.screens.setup.SetupScreen
 import com.llsl.viper4android.ui.screens.status.DiagnosticInput
@@ -82,6 +83,9 @@ sealed interface ViperRoute : NavKey {
 
     @Serializable
     data object AppFilter : ViperRoute
+
+    @Serializable
+    data object Appearance : ViperRoute
 
     @Serializable
     data object About : ViperRoute
@@ -199,6 +203,7 @@ fun ViperNavigation(
                 onOpenCloudPresets = { pushRoute(ViperRoute.CloudPresets) },
                 onOpenAudioAssets = { pushRoute(ViperRoute.AudioAssets) },
                 onOpenAppFilter = { pushRoute(ViperRoute.AppFilter) },
+                onOpenAppearance = { pushRoute(ViperRoute.Appearance) },
                 onOpenAbout = { pushRoute(ViperRoute.About) },
                 onOpenDebugLog = { pushRoute(ViperRoute.DebugLog) },
                 onOpenEqEditor = { bandCount -> pushRoute(ViperRoute.EqEditor(bandCount)) },
@@ -519,6 +524,39 @@ fun ViperNavigation(
                 },
                 onCancelDriverDownload = viewModel::cancelDriverDownload,
                 onDismissDriverDownload = viewModel::dismissDriverDownloadDialog,
+                onBack = ::popRoute,
+            )
+        }
+
+        entry<ViperRoute.Appearance>(swipeDismiss = swipeDismissDirection) {
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
+            val keyColorKey by viewModel.keyColorKey.collectAsStateWithLifecycle()
+            val paletteStyle by viewModel.paletteStyle.collectAsStateWithLifecycle()
+            val colorSpec by viewModel.colorSpec.collectAsStateWithLifecycle()
+            val squircleEnabled by viewModel.squircleEnabled.collectAsStateWithLifecycle()
+            val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
+            val liquidBottomBarEnabled by viewModel.liquidBottomBarEnabled.collectAsStateWithLifecycle()
+            val densityScale by viewModel.densityScale.collectAsStateWithLifecycle()
+            AppearanceScreen(
+                themeMode = themeMode,
+                dynamicColorEnabled = dynamicColorEnabled,
+                keyColorKey = keyColorKey,
+                paletteStyle = paletteStyle,
+                colorSpec = colorSpec,
+                squircleEnabled = squircleEnabled,
+                blurEnabled = blurEnabled,
+                liquidBottomBarEnabled = liquidBottomBarEnabled,
+                densityScale = densityScale,
+                onThemeModeChanged = viewModel::setThemeMode,
+                onDynamicColorChanged = viewModel::toggleDynamicColor,
+                onKeyColorChanged = viewModel::setKeyColor,
+                onPaletteStyleChanged = viewModel::setPaletteStyle,
+                onColorSpecChanged = viewModel::setColorSpec,
+                onSquircleEnabledChanged = viewModel::toggleSquircleEnabled,
+                onBlurEnabledChanged = viewModel::toggleBlurEnabled,
+                onLiquidBottomBarChanged = viewModel::toggleLiquidBottomBar,
+                onDensityScaleChanged = viewModel::setDensityScale,
                 onBack = ::popRoute,
             )
         }
