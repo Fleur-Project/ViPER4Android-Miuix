@@ -598,13 +598,15 @@ private fun MasterHero(
                 )
             }
         }
-        RowDivider()
-        ToggleRow(
-            label = stringResource(R.string.home_bypass),
-            checked = bypassed,
-            enabled = masterOn,
-            onCheckedChange = onToggleBypass,
-        )
+        if (masterOn && bypassed) {
+            RowDivider()
+            ToggleRow(
+                label = stringResource(R.string.home_bypass),
+                checked = true,
+                enabled = true,
+                onCheckedChange = onToggleBypass,
+            )
+        }
         RowDivider()
         NavRow(
             label = driverSummaryText(driverStatus),
