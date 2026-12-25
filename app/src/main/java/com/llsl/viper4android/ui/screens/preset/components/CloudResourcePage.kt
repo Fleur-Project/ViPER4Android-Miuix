@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.remote.CloudPresetDeviceFilter
+import com.llsl.viper4android.data.remote.CloudPresetSyncStatus
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.ui.components.AlphabetFastScroller
@@ -49,6 +50,7 @@ import com.llsl.viper4android.ui.components.RowDivider
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.buildAlphabetIndex
 import com.llsl.viper4android.ui.components.centeredEmptyItem
+import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -118,6 +120,7 @@ internal fun CloudResourcePage(
     semanticErrorColor: Color,
     semanticSuccessColor: Color,
     modifier: Modifier = Modifier,
+    syncStatuses: Map<String, CloudPresetSyncStatus> = emptyMap(),
     onResetFilter: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -235,6 +238,7 @@ internal fun CloudResourcePage(
                         installedPresets = installedPresets,
                         installedDdcs = installedDdcs,
                         installedKernels = installedKernels,
+                        syncStatuses = syncStatuses,
                         semanticSuccessColor = semanticSuccessColor,
                         onItemClick = onItemClick,
                         onItemLongClick = onItemLongClick,
@@ -257,6 +261,7 @@ internal fun CloudResourcePage(
                         installedPresets = installedPresets,
                         installedDdcs = installedDdcs,
                         installedKernels = installedKernels,
+                        syncStatuses = syncStatuses,
                         semanticSuccessColor = semanticSuccessColor,
                         onItemClick = onItemClick,
                         onItemLongClick = onItemLongClick,
@@ -300,6 +305,7 @@ internal fun LazyListScope.cloudRepoItems(
     semanticSuccessColor: Color,
     onItemClick: (CloudRepoItem, Boolean) -> Unit,
     onItemLongClick: (CloudRepoItem) -> Unit,
+    syncStatuses: Map<String, CloudPresetSyncStatus> = emptyMap(),
 ) {
     itemsIndexed(
         items = items,
@@ -307,7 +313,10 @@ internal fun LazyListScope.cloudRepoItems(
         contentType = { _, _ -> "cloud_repo_item" },
     ) { index, item ->
         val isLast = index == items.lastIndex
-        val installed = isItemInstalled(item, installedPresets, installedDdcs, installedKernels)
+        val syncStatus = syncStatuses[item.path]
+        val installed =
+            isItemInstalled(item, installedPresets, installedDdcs, installedKernels) ||
+                (syncStatus != null && syncStatus != CloudPresetSyncStatus.NotInstalled)
         val isSelected = item.path in selectedPaths
         val isDownloading = item.path in downloadingPaths
         val formattedSize =
@@ -350,12 +359,25 @@ internal fun LazyListScope.cloudRepoItems(
                     )
                     Spacer(modifier = Modifier.height(UiDimens.Tiny))
                     if (installed) {
-                        val installedLabel = stringResource(R.string.cloud_installed_label)
+                        val (statusLabel, statusColor) =
+                            when (syncStatus) {
+                                CloudPresetSyncStatus.Conflict -> {
+                                    stringResource(R.string.cloud_status_conflict) to ViperThemeTokens.semanticColors.mdAlertWarning
+                                }
+
+                                CloudPresetSyncStatus.UpdateAvailable -> {
+                                    stringResource(R.string.cloud_status_update_available) to MiuixTheme.colorScheme.primary
+                                }
+
+                                else -> {
+                                    stringResource(R.string.cloud_installed_label) to semanticSuccessColor
+                                }
+                            }
                         Text(
-                            text = stringResource(R.string.cloud_item_installed_subtitle, formattedSize, installedLabel),
+                            text = stringResource(R.string.cloud_item_installed_subtitle, formattedSize, statusLabel),
                             style = MiuixTheme.textStyles.footnote1,
                             fontWeight = FontWeight.Medium,
-                            color = semanticSuccessColor,
+                            color = statusColor,
                         )
                     } else {
                         Text(

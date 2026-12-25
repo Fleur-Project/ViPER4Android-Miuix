@@ -52,7 +52,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.llsl.viper4android.R
+import com.llsl.viper4android.data.remote.CloudConflictResolution
 import com.llsl.viper4android.data.remote.CloudPresetDeviceFilter
+import com.llsl.viper4android.data.remote.CloudPresetSyncStatus
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
 import com.llsl.viper4android.data.remote.filterByPresetDevice
@@ -75,6 +77,7 @@ import com.llsl.viper4android.ui.screens.preset.components.CloudPresetActionDial
 import com.llsl.viper4android.ui.screens.preset.components.CloudResourcePage
 import com.llsl.viper4android.ui.screens.preset.components.CloudSelectionBottomBar
 import com.llsl.viper4android.ui.screens.preset.components.CloudTabCoordinator
+import com.llsl.viper4android.ui.screens.preset.components.CloudUpdateReviewDialog
 import com.llsl.viper4android.ui.screens.preset.components.buildCloudSectionData
 import com.llsl.viper4android.ui.screens.preset.components.cloudRepoItems
 import com.llsl.viper4android.ui.screens.preset.components.isItemInstalled
@@ -135,9 +138,11 @@ fun CloudPresetsScreen(
     val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
     val batchProgress by viewModel.batchProgress.collectAsStateWithLifecycle()
     val installedPresets by viewModel.installedPresetNames.collectAsStateWithLifecycle()
+    val presetSyncStatuses by viewModel.presetSyncStatuses.collectAsStateWithLifecycle()
     val installedDdcs by viewModel.installedDdcNames.collectAsStateWithLifecycle()
     val installedKernels by viewModel.installedKernelNames.collectAsStateWithLifecycle()
     val presetPreviewState by viewModel.presetPreviewState.collectAsStateWithLifecycle()
+    val presetReviewState by viewModel.presetReviewState.collectAsStateWithLifecycle()
     val batchPreviewState by viewModel.batchPreviewState.collectAsStateWithLifecycle()
 
     val pagerState = rememberPagerState(pageCount = { CLOUD_PAGE_COUNT })
@@ -241,12 +246,15 @@ fun CloudPresetsScreen(
         }
 
     val presetSections =
-        remember(readyCatalog, presetDeviceFilter, itemComparator, installedPresets, installedDdcs, installedKernels) {
+        remember(readyCatalog, presetDeviceFilter, itemComparator, installedPresets, installedDdcs, installedKernels, presetSyncStatuses) {
             readyCatalog?.presets?.let { items ->
                 buildCloudSectionData(
                     items = items.filterByPresetDevice(presetDeviceFilter),
                     comparator = itemComparator,
-                    isSaved = { isItemInstalled(it, installedPresets, installedDdcs, installedKernels) },
+                    isSaved = {
+                        isItemInstalled(it, installedPresets, installedDdcs, installedKernels) ||
+                            presetSyncStatuses.containsKey(it.path)
+                    },
                 )
             }
         }
@@ -328,8 +336,16 @@ fun CloudPresetsScreen(
 
             item.kind == CloudResourceKind.PRESET -> {
                 if (fromSearch) searchExpanded = false
-                openOverlay { sessionId -> CloudActiveOverlay.PresetAction(sessionId, item, installed) }
-                viewModel.inspectPreset(item)
+                val syncStatus = presetSyncStatuses[item.path]
+                if (syncStatus == CloudPresetSyncStatus.Conflict ||
+                    syncStatus == CloudPresetSyncStatus.UpdateAvailable
+                ) {
+                    openOverlay { sessionId -> CloudActiveOverlay.UpdateReview(sessionId, item) }
+                    viewModel.openUpdateReview(item)
+                } else {
+                    openOverlay { sessionId -> CloudActiveOverlay.PresetAction(sessionId, item, installed) }
+                    viewModel.inspectPreset(item)
+                }
             }
 
             installed -> {
@@ -729,6 +745,31 @@ fun CloudPresetsScreen(
                     )
                 }
 
+                is CloudActiveOverlay.UpdateReview -> {
+                    CloudUpdateReviewDialog(
+                        item = currentOverlay.item,
+                        reviewState = presetReviewState,
+                        show = activeOverlay == currentOverlay,
+                        onResolve = { resolution ->
+                            activeOverlay = null
+                            viewModel.resolveUpdate(
+                                item = currentOverlay.item,
+                                resolution = resolution,
+                                onLocalFilesChanged = onLocalFilesChanged,
+                            )
+                        },
+                        onDismiss = { activeOverlay = null },
+                        onDismissFinished = {
+                            if (activeOverlay?.sessionId != currentOverlay.sessionId) {
+                                if (retainedOverlay?.sessionId == currentOverlay.sessionId) {
+                                    retainedOverlay = null
+                                }
+                                viewModel.clearUpdateReview()
+                            }
+                        },
+                    )
+                }
+
                 null -> {}
             }
         },
@@ -810,6 +851,7 @@ fun CloudPresetsScreen(
                             installedPresets = installedPresets,
                             installedDdcs = installedDdcs,
                             installedKernels = installedKernels,
+                            syncStatuses = presetSyncStatuses,
                             semanticSuccessColor = semanticColors.statusActiveGreen,
                             onItemClick = { item, installed ->
                                 handleItemClick(item, installed, fromSearch = true)
@@ -863,42 +905,65 @@ fun CloudPresetsScreen(
                             }
                         }
 
+                        is CloudUiEvent.UpdateResolved -> {
+                            val result = event.result
+                            when (result.resolution) {
+                                CloudConflictResolution.KeepLocal -> {
+                                    resources.getString(R.string.cloud_update_kept_local, result.originalName)
+                                }
+
+                                CloudConflictResolution.ReplaceLocal -> {
+                                    resources.getString(R.string.cloud_update_replaced_local, result.savedName)
+                                }
+
+                                CloudConflictResolution.SaveSeparate -> {
+                                    resources.getString(R.string.cloud_update_saved_separate, result.savedName)
+                                }
+                            }
+                        }
+
                         is CloudUiEvent.BatchFinished -> {
                             val summary = event.summary
                             val sizeLabel = Formatter.formatShortFileSize(context, summary.totalDownloadedBytes)
-                            when {
-                                summary.succeededCount == 0 && summary.failedCount > 0 -> {
-                                    resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
-                                }
+                            val baseMsg =
+                                when {
+                                    summary.succeededCount == 0 && summary.failedCount > 0 -> {
+                                        resources.getString(R.string.cloud_batch_all_failed, summary.requestedCount)
+                                    }
 
-                                summary.failedCount > 0 -> {
-                                    resources.getString(
-                                        R.string.cloud_batch_partial_failed,
-                                        summary.succeededCount,
-                                        summary.requestedCount,
-                                        sizeLabel,
-                                        summary.failedCount,
-                                    )
-                                }
+                                    summary.failedCount > 0 -> {
+                                        resources.getString(
+                                            R.string.cloud_batch_partial_failed,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                            summary.failedCount,
+                                        )
+                                    }
 
-                                summary.companionCount > 0 -> {
-                                    resources.getString(
-                                        R.string.cloud_batch_done_companions,
-                                        summary.succeededCount,
-                                        summary.requestedCount,
-                                        sizeLabel,
-                                        summary.companionCount,
-                                    )
-                                }
+                                    summary.companionCount > 0 -> {
+                                        resources.getString(
+                                            R.string.cloud_batch_done_companions,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                            summary.companionCount,
+                                        )
+                                    }
 
-                                else -> {
-                                    resources.getString(
-                                        R.string.cloud_batch_done,
-                                        summary.succeededCount,
-                                        summary.requestedCount,
-                                        sizeLabel,
-                                    )
+                                    else -> {
+                                        resources.getString(
+                                            R.string.cloud_batch_done,
+                                            summary.succeededCount,
+                                            summary.requestedCount,
+                                            sizeLabel,
+                                        )
+                                    }
                                 }
+                            if (summary.skippedConflictCount > 0) {
+                                "$baseMsg · ${resources.getString(R.string.cloud_batch_skipped_conflicts, summary.skippedConflictCount)}"
+                            } else {
+                                baseMsg
                             }
                         }
 
@@ -1091,6 +1156,7 @@ fun CloudPresetsScreen(
                                     onItemLongClick = ::handleItemLongClick,
                                     semanticErrorColor = semanticColors.logLevelError,
                                     semanticSuccessColor = semanticColors.statusActiveGreen,
+                                    syncStatuses = presetSyncStatuses,
                                     onResetFilter =
                                         if (isPresetTabWithItems && filterActive) {
                                             { presetDeviceFilter = CloudPresetDeviceFilter.ALL }

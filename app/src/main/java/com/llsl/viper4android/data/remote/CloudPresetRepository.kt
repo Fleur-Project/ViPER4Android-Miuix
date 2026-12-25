@@ -3,11 +3,14 @@ package com.llsl.viper4android.data.remote
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.llsl.viper4android.data.dao.PresetMeta
+import com.llsl.viper4android.data.model.CloudPresetSource
 import com.llsl.viper4android.data.model.Preset
 import com.llsl.viper4android.data.repository.ViperRepository
 import com.llsl.viper4android.effect.EffectState
 import com.llsl.viper4android.effect.deserializeEffectPrefs
 import com.llsl.viper4android.effect.serializeEffectPrefs
+import com.llsl.viper4android.ui.screens.preset.PresetDiffResult
+import com.llsl.viper4android.ui.screens.preset.diffEffectStates
 import com.llsl.viper4android.utils.FileLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -19,6 +22,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -208,6 +212,24 @@ data class CloudBatchDownloadSummary(
     val totalDownloadedBytes: Long = 0L,
     val failedCount: Int,
     val failedPaths: Set<String> = emptySet(),
+    val skippedConflictCount: Int = 0,
+)
+
+@Immutable
+data class CloudPresetReviewData(
+    val item: CloudRepoItem,
+    val localPreset: Preset,
+    val source: CloudPresetSource?,
+    val status: CloudPresetSyncStatus,
+    val diff: PresetDiffResult,
+)
+
+@Immutable
+data class CloudUpdateResolutionResult(
+    val resolution: CloudConflictResolution,
+    val originalName: String,
+    val savedName: String,
+    val savedPresetId: Long?,
 )
 
 private data class CachedPresetDeps(
@@ -219,6 +241,8 @@ private data class CachedPresetDeps(
 private data class PendingPresetSave(
     val preset: Preset,
     val isUpdate: Boolean,
+    val sourcePath: String,
+    val sourceRevision: String,
 )
 
 private data class ParsedTreeResult(
@@ -700,13 +724,17 @@ class CloudPresetRepository
                 try {
                     when (item.kind) {
                         CloudResourceKind.PRESET -> {
-                            val existing = viperRepository.getPresetByName(item.displayName)
+                            val allPresets = viperRepository.getAllPresets().first()
+                            val allSources = viperRepository.getAllCloudPresetSourcesList()
+                            val (existing, _) = findBestLocalMatch(item, allPresets, allSources)
                             val prepared =
                                 preparePresetForSave(
                                     item = item,
                                     catalog = catalog,
                                     existingId = existing?.id,
                                     existingCreatedAt = existing?.createdAt,
+                                    existingIsFavorite = existing?.isFavorite == true,
+                                    targetPresetName = existing?.name ?: item.displayName,
                                     syncDisk = true,
                                     companionTracker = null,
                                 )
@@ -717,8 +745,17 @@ class CloudPresetRepository
                                 } else {
                                     viperRepository.savePreset(prepared.preset)
                                 }
+                            viperRepository.saveCloudPresetSource(
+                                CloudPresetSource(
+                                    presetId = savedPresetId,
+                                    sourcePath = item.path,
+                                    sourceRevision = item.sha,
+                                    lastImportedJson = prepared.preset.settingsJson,
+                                    updatedAt = prepared.preset.updatedAt,
+                                ),
+                            )
                             CloudSingleDownloadResult(
-                                itemName = item.displayName,
+                                itemName = prepared.preset.name,
                                 companionCount = prepared.downloadedCompanionNames.size,
                                 companionNames = prepared.downloadedCompanionNames,
                                 totalDownloadedBytes = prepared.totalDownloadedBytes,
@@ -771,12 +808,15 @@ class CloudPresetRepository
                 }
 
                 val existingMetaMap = viperRepository.getPresetMetaMap()
+                val existingPresets = viperRepository.getAllPresets().first()
+                val existingSources = viperRepository.getAllCloudPresetSourcesList()
                 val metaByName = ConcurrentHashMap<String, PresetMeta>(existingMetaMap)
                 val companionLocks = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
                 val completedCount = AtomicInteger(0)
                 val succeededCount = AtomicInteger(0)
                 val companionCount = AtomicInteger(0)
+                val skippedConflictCount = AtomicInteger(0)
                 val downloadedBytes = AtomicLong(0L)
                 val failedPaths = LinkedHashSet<String>()
                 val activePaths = LinkedHashSet<String>()
@@ -799,12 +839,45 @@ class CloudPresetRepository
                     // Keep the newest entry per preset name so a single SQLite batch never inserts duplicates.
                     val deduped = LinkedHashMap<String, PendingPresetSave>(batch.size)
                     batch.forEach { deduped[it.preset.name] = it }
-                    val toInsert = mutableListOf<Preset>()
-                    val toUpdate = mutableListOf<Preset>()
+                    val toInsert = mutableListOf<PendingPresetSave>()
+                    val toUpdate = mutableListOf<PendingPresetSave>()
                     deduped.values.forEach { entry ->
-                        if (entry.isUpdate) toUpdate.add(entry.preset) else toInsert.add(entry.preset)
+                        if (entry.isUpdate) toUpdate.add(entry) else toInsert.add(entry)
                     }
-                    viperRepository.upsertPresetBatch(toInsert, toUpdate)
+                    val insertedIds =
+                        viperRepository.upsertPresetBatch(
+                            toInsert = toInsert.map { it.preset },
+                            toUpdate = toUpdate.map { it.preset },
+                        )
+                    val sourcesToSave = mutableListOf<CloudPresetSource>()
+                    toUpdate.forEach { entry ->
+                        if (entry.preset.id > 0L) {
+                            sourcesToSave +=
+                                CloudPresetSource(
+                                    presetId = entry.preset.id,
+                                    sourcePath = entry.sourcePath,
+                                    sourceRevision = entry.sourceRevision,
+                                    lastImportedJson = entry.preset.settingsJson,
+                                    updatedAt = entry.preset.updatedAt,
+                                )
+                        }
+                    }
+                    val count = minOf(toInsert.size, insertedIds.size)
+                    for (index in 0 until count) {
+                        val entry = toInsert[index]
+                        val newId = insertedIds[index]
+                        if (newId > 0L) {
+                            sourcesToSave +=
+                                CloudPresetSource(
+                                    presetId = newId,
+                                    sourcePath = entry.sourcePath,
+                                    sourceRevision = entry.sourceRevision,
+                                    lastImportedJson = entry.preset.settingsJson,
+                                    updatedAt = entry.preset.updatedAt,
+                                )
+                        }
+                    }
+                    viperRepository.saveCloudPresetSources(sourcesToSave)
                 }
 
                 fun emitProgressIfNeeded(
@@ -846,13 +919,23 @@ class CloudPresetRepository
                                         try {
                                             when (item.kind) {
                                                 CloudResourceKind.PRESET -> {
-                                                    val meta = metaByName[item.displayName]
+                                                    val (matchedPreset, matchedSource) =
+                                                        findBestLocalMatch(item, existingPresets, existingSources)
+                                                    val syncStatus =
+                                                        classifyCloudPresetUpdate(item.sha, matchedPreset, matchedSource)
+                                                    if (syncStatus == CloudPresetSyncStatus.Conflict) {
+                                                        skippedConflictCount.incrementAndGet()
+                                                        return@withPermit
+                                                    }
+                                                    val meta = metaByName[matchedPreset?.name ?: item.displayName]
                                                     val prepared =
                                                         preparePresetForSave(
                                                             item = item,
                                                             catalog = catalog,
-                                                            existingId = meta?.id,
-                                                            existingCreatedAt = meta?.createdAt,
+                                                            existingId = matchedPreset?.id ?: meta?.id,
+                                                            existingCreatedAt = matchedPreset?.createdAt ?: meta?.createdAt,
+                                                            existingIsFavorite = matchedPreset?.isFavorite ?: meta?.isFavorite ?: false,
+                                                            targetPresetName = matchedPreset?.name ?: item.displayName,
                                                             syncDisk = false,
                                                             companionTracker = companionLocks,
                                                         )
@@ -860,7 +943,9 @@ class CloudPresetRepository
                                                         pendingDbSaves.add(
                                                             PendingPresetSave(
                                                                 preset = prepared.preset,
-                                                                isUpdate = meta != null,
+                                                                isUpdate = matchedPreset != null || meta != null,
+                                                                sourcePath = item.path,
+                                                                sourceRevision = item.sha,
                                                             ),
                                                         )
                                                     }
@@ -926,7 +1011,129 @@ class CloudPresetRepository
                     totalDownloadedBytes = downloadedBytes.get(),
                     failedCount = failedPaths.size,
                     failedPaths = failedPaths.toSet(),
+                    skippedConflictCount = skippedConflictCount.get(),
                 )
+            }
+
+        suspend fun prepareRemotePresetReview(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+        ): CloudPresetReviewData =
+            withContext(Dispatchers.IO) {
+                val allPresets = viperRepository.getAllPresets().first()
+                val allSources = viperRepository.getAllCloudPresetSourcesList()
+                val (localPreset, source) = findBestLocalMatch(item, allPresets, allSources)
+                requireNotNull(localPreset) { "No local preset found for ${item.displayName}" }
+                val rawJson = fetchPresetJsonCached(item)
+                val obj = JSONObject(rawJson)
+                val remoteParsed = deserializeEffectPrefs(obj, EffectState())
+                val resolvedDdc = stripVdcExtension(remoteParsed.ddc.device.trim())
+                val matchedDdc = if (remoteParsed.ddc.enable && resolvedDdc.isNotEmpty()) findMatchingDdc(catalog, resolvedDdc) else null
+                val resolvedKernel = remoteParsed.convolver.kernelFile.trim()
+                val matchedKernel =
+                    if (remoteParsed.convolver.enable && resolvedKernel.isNotEmpty()) {
+                        findMatchingKernel(catalog, resolvedKernel)
+                    } else {
+                        null
+                    }
+                val normalizedRemote =
+                    remoteParsed.copy(
+                        ddc = remoteParsed.ddc.copy(device = matchedDdc?.displayName ?: resolvedDdc),
+                        convolver =
+                            remoteParsed.convolver.copy(
+                                kernelFile = matchedKernel?.let { sanitizeFileName(it.fileName) } ?: resolvedKernel,
+                            ),
+                    )
+                val localState = deserializeEffectPrefs(JSONObject(localPreset.settingsJson), EffectState())
+                val status = classifyCloudPresetUpdate(item.sha, localPreset, source)
+                CloudPresetReviewData(
+                    item = item,
+                    localPreset = localPreset,
+                    source = source,
+                    status = status,
+                    diff = diffEffectStates(localState, normalizedRemote),
+                )
+            }
+
+        suspend fun resolveCloudPresetUpdate(
+            item: CloudRepoItem,
+            catalog: CloudIndexCatalog,
+            existingPreset: Preset,
+            resolution: CloudConflictResolution,
+        ): CloudUpdateResolutionResult =
+            withContext(Dispatchers.IO) {
+                when (resolution) {
+                    CloudConflictResolution.KeepLocal -> {
+                        CloudUpdateResolutionResult(
+                            resolution = resolution,
+                            originalName = existingPreset.name,
+                            savedName = existingPreset.name,
+                            savedPresetId = existingPreset.id,
+                        )
+                    }
+
+                    CloudConflictResolution.ReplaceLocal -> {
+                        val prepared =
+                            preparePresetForSave(
+                                item = item,
+                                catalog = catalog,
+                                existingId = existingPreset.id,
+                                existingCreatedAt = existingPreset.createdAt,
+                                existingIsFavorite = existingPreset.isFavorite,
+                                targetPresetName = existingPreset.name,
+                                syncDisk = true,
+                                companionTracker = null,
+                            )
+                        viperRepository.updatePreset(prepared.preset)
+                        viperRepository.saveCloudPresetSource(
+                            CloudPresetSource(
+                                presetId = existingPreset.id,
+                                sourcePath = item.path,
+                                sourceRevision = item.sha,
+                                lastImportedJson = prepared.preset.settingsJson,
+                                updatedAt = prepared.preset.updatedAt,
+                            ),
+                        )
+                        CloudUpdateResolutionResult(
+                            resolution = resolution,
+                            originalName = existingPreset.name,
+                            savedName = existingPreset.name,
+                            savedPresetId = existingPreset.id,
+                        )
+                    }
+
+                    CloudConflictResolution.SaveSeparate -> {
+                        val allNames = viperRepository.getAllPresets().first().map { it.name }
+                        val separateName = uniqueSeparatePresetName(existingPreset.name, allNames)
+                        val prepared =
+                            preparePresetForSave(
+                                item = item,
+                                catalog = catalog,
+                                existingId = null,
+                                existingCreatedAt = null,
+                                existingIsFavorite = false,
+                                targetPresetName = separateName,
+                                syncDisk = true,
+                                companionTracker = null,
+                            )
+                        val newId = viperRepository.savePreset(prepared.preset)
+                        viperRepository.saveCloudPresetSource(
+                            CloudPresetSource(
+                                presetId = newId,
+                                sourcePath = item.path,
+                                sourceRevision = item.sha,
+                                lastImportedJson = prepared.preset.settingsJson,
+                                updatedAt = prepared.preset.updatedAt,
+                            ),
+                        )
+                        CloudUpdateResolutionResult(
+                            resolution = resolution,
+                            originalName = existingPreset.name,
+                            savedName = separateName,
+                            savedPresetId = newId,
+                        )
+                    }
+                }
             }
 
         fun getInstalledDdcNames(): Set<String> =
@@ -964,6 +1171,8 @@ class CloudPresetRepository
             catalog: CloudIndexCatalog,
             existingId: Long?,
             existingCreatedAt: Long?,
+            existingIsFavorite: Boolean = false,
+            targetPresetName: String = item.displayName,
             syncDisk: Boolean,
             companionTracker: ConcurrentHashMap<String, CompletableDeferred<Boolean>>?,
         ): PreparedPresetSave {
@@ -1034,7 +1243,7 @@ class CloudPresetRepository
                     ddc = parsed.ddc.copy(device = resolvedDdcName),
                     convolver = parsed.convolver.copy(kernelFile = resolvedKernelName),
                 )
-            val presetName = item.displayName
+            val presetName = targetPresetName
             val createdAt = existingCreatedAt ?: obj.optLong("createdAt", System.currentTimeMillis())
             val now = System.currentTimeMillis()
 
@@ -1055,6 +1264,7 @@ class CloudPresetRepository
                     settingsJson = roomJson,
                     createdAt = createdAt,
                     updatedAt = now,
+                    isFavorite = existingIsFavorite,
                 )
 
             return PreparedPresetSave(

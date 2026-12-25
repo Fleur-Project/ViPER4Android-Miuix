@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,19 +19,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.llsl.viper4android.R
 import com.llsl.viper4android.data.remote.CloudBatchCompanionSummary
+import com.llsl.viper4android.data.remote.CloudConflictResolution
+import com.llsl.viper4android.data.remote.CloudPresetSyncStatus
 import com.llsl.viper4android.data.remote.CloudRepoItem
+import com.llsl.viper4android.data.remote.shortRevision
 import com.llsl.viper4android.ui.components.LocalViperBackdrop
+import com.llsl.viper4android.ui.components.ScrollableDialogBody
 import com.llsl.viper4android.ui.components.UiDimens
 import com.llsl.viper4android.ui.components.ViperGlassDialogButton
 import com.llsl.viper4android.ui.components.viperGlassDialogCardColors
 import com.llsl.viper4android.ui.screens.preset.CloudBatchConfirmDraft
 import com.llsl.viper4android.ui.screens.preset.CloudBatchPreviewUiState
 import com.llsl.viper4android.ui.screens.preset.CloudPresetPreviewUiState
+import com.llsl.viper4android.ui.screens.preset.CloudPresetReviewUiState
+import com.llsl.viper4android.ui.screens.preset.DiffKind
 import com.llsl.viper4android.ui.theme.ViperThemeTokens
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -58,6 +68,11 @@ internal sealed interface CloudActiveOverlay {
     data class BatchConfirm(
         override val sessionId: Long,
         val draft: CloudBatchConfirmDraft,
+    ) : CloudActiveOverlay
+
+    data class UpdateReview(
+        override val sessionId: Long,
+        val item: CloudRepoItem,
     ) : CloudActiveOverlay
 }
 
@@ -601,5 +616,204 @@ private fun BundledCompanionSummaryContent(
             style = MiuixTheme.textStyles.footnote1,
             color = errorColor,
         )
+    }
+}
+
+@Composable
+internal fun CloudUpdateReviewDialog(
+    item: CloudRepoItem,
+    reviewState: CloudPresetReviewUiState,
+    show: Boolean,
+    onResolve: (CloudConflictResolution) -> Unit,
+    onDismiss: () -> Unit,
+    onDismissFinished: () -> Unit,
+) {
+    val semanticColors = ViperThemeTokens.semanticColors
+    val windowHeightDp =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp()
+        }
+    val loadedData = (reviewState as? CloudPresetReviewUiState.Loaded)?.data
+    val isConflict = loadedData?.status == CloudPresetSyncStatus.Conflict
+
+    val title =
+        stringResource(
+            if (isConflict) R.string.cloud_update_conflict_title else R.string.cloud_update_review_title,
+        )
+
+    GlassDialog(
+        onDismissRequest = onDismiss,
+        show = show,
+        backdrop = LocalViperBackdrop.current,
+        title = title,
+        summary = item.displayName,
+        onDismissFinished = onDismissFinished,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            ScrollableDialogBody(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = windowHeightDp * 0.6f),
+            ) {
+                when (reviewState) {
+                    CloudPresetReviewUiState.Idle,
+                    CloudPresetReviewUiState.Loading,
+                    -> {
+                        GlassCard(
+                            colors = viperGlassDialogCardColors(),
+                            insideMargin = PaddingValues(UiDimens.Standard),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                InfiniteProgressIndicator(
+                                    color = MiuixTheme.colorScheme.primary,
+                                    size = UiDimens.IconSmall,
+                                )
+                                Spacer(modifier = Modifier.width(UiDimens.Medium))
+                                Text(
+                                    text = stringResource(R.string.cloud_update_loading_remote),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    }
+
+                    is CloudPresetReviewUiState.Failed -> {
+                        GlassCard(
+                            colors = viperGlassDialogCardColors(),
+                            insideMargin = PaddingValues(UiDimens.Standard),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.cloud_update_load_failed),
+                                style = MiuixTheme.textStyles.body2,
+                                color = semanticColors.logLevelError,
+                            )
+                        }
+                    }
+
+                    is CloudPresetReviewUiState.Loaded -> {
+                        val data = reviewState.data
+                        val diff = data.diff
+                        val fromRev = shortRevision(data.source?.sourceRevision.orEmpty())
+                        val toRev = shortRevision(data.item.sha)
+                        val bodyRes =
+                            if (data.status == CloudPresetSyncStatus.Conflict) {
+                                R.string.cloud_update_conflict_body
+                            } else {
+                                R.string.cloud_update_available_body
+                            }
+                        Text(
+                            text = stringResource(bodyRes),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(modifier = Modifier.height(UiDimens.Medium))
+                        GlassCard(
+                            colors = viperGlassDialogCardColors(),
+                            insideMargin = PaddingValues(UiDimens.Large),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Compact)) {
+                                Text(
+                                    text = stringResource(R.string.cloud_update_revisions, fromRev, toRev),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                if (diff.changedCount == 0 && !diff.eqChanged) {
+                                    Text(
+                                        text = stringResource(R.string.cloud_update_no_tuning_diff),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                } else {
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                R.string.cloud_update_diff_summary,
+                                                diff.addedCount,
+                                                diff.modifiedCount,
+                                                diff.removedCount,
+                                            ),
+                                        style = MiuixTheme.textStyles.body2,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    if (diff.eqChanged) {
+                                        Text(
+                                            text = stringResource(R.string.cloud_update_eq_changed),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    val changedEntries =
+                                        remember(diff) {
+                                            diff.entries.filter { it.kind != DiffKind.Unchanged }.take(6)
+                                        }
+                                    changedEntries.forEach { entry ->
+                                        val prefix =
+                                            when (entry.kind) {
+                                                DiffKind.Added -> "+"
+                                                DiffKind.Removed -> "−"
+                                                DiffKind.Modified -> "~"
+                                                DiffKind.Unchanged -> ""
+                                            }
+                                        val entryColor =
+                                            when (entry.kind) {
+                                                DiffKind.Added -> semanticColors.statusActiveGreen
+                                                DiffKind.Removed -> semanticColors.logLevelError
+                                                DiffKind.Modified -> semanticColors.mdAlertWarning
+                                                DiffKind.Unchanged -> MiuixTheme.colorScheme.onSurface
+                                            }
+                                        Text(
+                                            text = "$prefix ${stringResource(entry.titleRes)}",
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = entryColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(UiDimens.Standard))
+            if (loadedData != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(UiDimens.Medium)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(UiDimens.Large),
+                    ) {
+                        ViperGlassDialogButton(
+                            text = stringResource(R.string.cloud_update_keep_local),
+                            onClick = { onResolve(CloudConflictResolution.KeepLocal) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ViperGlassDialogButton(
+                            text = stringResource(R.string.cloud_update_save_separate),
+                            onClick = { onResolve(CloudConflictResolution.SaveSeparate) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    ViperGlassDialogButton(
+                        text = stringResource(R.string.cloud_update_replace_local),
+                        onClick = { onResolve(CloudConflictResolution.ReplaceLocal) },
+                        modifier = Modifier.fillMaxWidth(),
+                        role = GlassDialogButtonRole.Primary,
+                    )
+                }
+            } else {
+                ViperGlassDialogButton(
+                    text = stringResource(R.string.action_close),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }

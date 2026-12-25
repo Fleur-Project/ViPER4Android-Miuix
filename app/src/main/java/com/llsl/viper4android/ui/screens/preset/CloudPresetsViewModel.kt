@@ -6,11 +6,17 @@ import androidx.lifecycle.viewModelScope
 import com.llsl.viper4android.data.remote.CloudBatchCompanionSummary
 import com.llsl.viper4android.data.remote.CloudBatchDownloadSummary
 import com.llsl.viper4android.data.remote.CloudCatalogFetchResult
+import com.llsl.viper4android.data.remote.CloudConflictResolution
 import com.llsl.viper4android.data.remote.CloudIndexCatalog
 import com.llsl.viper4android.data.remote.CloudPresetPreview
 import com.llsl.viper4android.data.remote.CloudPresetRepository
+import com.llsl.viper4android.data.remote.CloudPresetReviewData
+import com.llsl.viper4android.data.remote.CloudPresetSyncStatus
 import com.llsl.viper4android.data.remote.CloudRepoItem
 import com.llsl.viper4android.data.remote.CloudResourceKind
+import com.llsl.viper4android.data.remote.CloudUpdateResolutionResult
+import com.llsl.viper4android.data.remote.classifyCloudPresetUpdate
+import com.llsl.viper4android.data.remote.findBestLocalMatch
 import com.llsl.viper4android.data.repository.ViperRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -21,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -106,6 +113,20 @@ sealed interface CloudBatchPreviewUiState {
 
 private const val MAX_SAMPLE_OVERWRITE_NAMES = 4
 
+sealed interface CloudPresetReviewUiState {
+    data object Idle : CloudPresetReviewUiState
+
+    data object Loading : CloudPresetReviewUiState
+
+    data class Loaded(
+        val data: CloudPresetReviewData,
+    ) : CloudPresetReviewUiState
+
+    data class Failed(
+        val message: String? = null,
+    ) : CloudPresetReviewUiState
+}
+
 sealed interface CloudUiEvent {
     data class SingleDownloaded(
         val name: String,
@@ -113,6 +134,10 @@ sealed interface CloudUiEvent {
         val totalDownloadedBytes: Long = 0L,
         val applied: Boolean = false,
         val applyFailed: Boolean = false,
+    ) : CloudUiEvent
+
+    data class UpdateResolved(
+        val result: CloudUpdateResolutionResult,
     ) : CloudUiEvent
 
     data class BatchFinished(
@@ -162,13 +187,40 @@ class CloudPresetsViewModel
         private val _presetPreviewState = MutableStateFlow<CloudPresetPreviewUiState>(CloudPresetPreviewUiState.Idle)
         val presetPreviewState: StateFlow<CloudPresetPreviewUiState> = _presetPreviewState.asStateFlow()
 
+        private val _presetReviewState = MutableStateFlow<CloudPresetReviewUiState>(CloudPresetReviewUiState.Idle)
+        val presetReviewState: StateFlow<CloudPresetReviewUiState> = _presetReviewState.asStateFlow()
+
         private val _batchPreviewState = MutableStateFlow<CloudBatchPreviewUiState>(CloudBatchPreviewUiState.Idle)
         val batchPreviewState: StateFlow<CloudBatchPreviewUiState> = _batchPreviewState.asStateFlow()
 
-        val installedPresetNames: StateFlow<Set<String>> =
+        private val allPresets =
             viperRepository
                 .getAllPresets()
                 .conflate()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+        private val allCloudSources =
+            viperRepository
+                .getAllCloudPresetSources()
+                .conflate()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+        val presetSyncStatuses: StateFlow<Map<String, CloudPresetSyncStatus>> =
+            combine(_catalogState, allPresets, allCloudSources) { catalogUi, presets, sources ->
+                val catalog = (catalogUi as? CloudCatalogUiState.Ready)?.catalog ?: return@combine emptyMap()
+                buildMap(catalog.presets.size) {
+                    catalog.presets.forEach { item ->
+                        val (match, source) = findBestLocalMatch(item, presets, sources)
+                        val status = classifyCloudPresetUpdate(item.sha, match, source)
+                        if (status != CloudPresetSyncStatus.NotInstalled) {
+                            put(item.path, status)
+                        }
+                    }
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+        val installedPresetNames: StateFlow<Set<String>> =
+            allPresets
                 .map { list -> list.mapTo(HashSet(list.size)) { it.name } }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
@@ -184,6 +236,7 @@ class CloudPresetsViewModel
         private var loadCatalogJob: Job? = null
         private var batchJob: Job? = null
         private var previewJob: Job? = null
+        private var reviewJob: Job? = null
         private var batchPreviewJob: Job? = null
 
         @Volatile
@@ -290,6 +343,61 @@ class CloudPresetsViewModel
             previewJob?.cancel()
             previewJob = null
             _presetPreviewState.value = CloudPresetPreviewUiState.Idle
+        }
+
+        fun openUpdateReview(item: CloudRepoItem) {
+            val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
+            reviewJob?.cancel()
+            _presetReviewState.value = CloudPresetReviewUiState.Loading
+            reviewJob =
+                viewModelScope.launch {
+                    try {
+                        val data = cloudRepository.prepareRemotePresetReview(item, catalog)
+                        _presetReviewState.value = CloudPresetReviewUiState.Loaded(data)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _presetReviewState.value = CloudPresetReviewUiState.Failed(e.message)
+                    }
+                }
+        }
+
+        fun clearUpdateReview() {
+            reviewJob?.cancel()
+            reviewJob = null
+            _presetReviewState.value = CloudPresetReviewUiState.Idle
+        }
+
+        fun resolveUpdate(
+            item: CloudRepoItem,
+            resolution: CloudConflictResolution,
+            onLocalFilesChanged: () -> Unit,
+        ) {
+            val catalog = (_catalogState.value as? CloudCatalogUiState.Ready)?.catalog ?: return
+            val loaded = (_presetReviewState.value as? CloudPresetReviewUiState.Loaded)?.data ?: return
+            viewModelScope.launch {
+                _downloadingPaths.update { it + item.path }
+                try {
+                    val result =
+                        cloudRepository.resolveCloudPresetUpdate(
+                            item = item,
+                            catalog = catalog,
+                            existingPreset = loaded.localPreset,
+                            resolution = resolution,
+                        )
+                    if (resolution != CloudConflictResolution.KeepLocal) {
+                        reloadLocalInventory()
+                        onLocalFilesChanged()
+                    }
+                    _events.trySend(CloudUiEvent.UpdateResolved(result))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _events.trySend(CloudUiEvent.Error(name = item.displayName, detail = e.message))
+                } finally {
+                    _downloadingPaths.update { it - item.path }
+                }
+            }
         }
 
         suspend fun buildBatchConfirmDraft(): CloudBatchConfirmDraft? {
