@@ -140,6 +140,7 @@ dependencies {
     implementation(libs.miuix.glass)
     implementation(libs.miuix.blur)
     implementation(libs.miuix.material)
+    implementation(libs.backdrop)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
