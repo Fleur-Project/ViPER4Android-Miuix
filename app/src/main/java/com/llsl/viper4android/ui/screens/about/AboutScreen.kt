@@ -98,6 +98,11 @@ private val UPSTREAM_CREDITS =
             url = "https://github.com/compose-miuix-ui/miuix",
         ),
         CreditLink(
+            title = "AndroidLiquidGlass",
+            subtitleRes = R.string.about_credit_liquid_glass_desc,
+            url = "https://github.com/Kyant0/AndroidLiquidGlass",
+        ),
+        CreditLink(
             title = "Zhuhang & ViPER520",
             subtitleRes = R.string.about_credit_original_desc,
         ),

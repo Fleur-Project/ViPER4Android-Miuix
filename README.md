@@ -23,7 +23,7 @@ Miuix UI for ViPER4Android FX. Full feature set of the ViPER4Android DSP engine 
 
 ### App Features
 
-- **Miuix Glass UI**: Dynamic Monet colors, System / Light / Dark themes, toggleable real-time backdrop blur, adaptive navigation bar/rail, and wide two-pane layout
+- **Miuix Glass UI & Appearance**: Dedicated Appearance page with Light / Dark preview cards, Dynamic Monet colors, custom key colors & palette styles, squircle shapes, toggleable real-time backdrop blur, global UI scale, optional Liquid Glass bottom bar (Android 13+), adaptive navigation bar/rail, and wide two-pane layout
 - **App setup wizard**: Multi-step setup for appearance, driver check & download, Global / Per-App routing verification, notification/battery/auto-start permissions, and Quick Settings tile (Android 13+)
 - **In-App Driver Downloader**: Checks HAL mode (AIDL vs. legacy) and downloads the matching [ViPERFX_RE](https://github.com/likelikeslike/ViPERFX_RE) module zip directly (`Open with` Magisk/KernelSU or `Save As`)
 - **Home & Quick Controls**: Master power hero card, A/B bypass toggle in the top bar, signal-path active counters, and **customizable Quick controls** (choose and drag-reorder any of the 23 toggleable effects)
@@ -208,5 +208,6 @@ To help with translations, follow the [template guide](app/res-template/values-t
 - [likelikeslike/ViPER4Android](https://github.com/likelikeslike/ViPER4Android): Upstream ViPER4Android app, DSP engine integration, and feature base
 - [likelikeslike/ViPERFX_RE](https://github.com/likelikeslike/ViPERFX_RE): ViPER4Android FX audio driver and AIDL/legacy HAL module
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix): Miuix UI, Glass, Blur, Squircle, Navigation, and Variable Symbol components
+- [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass): Optional Liquid Glass bottom navigation bar and `backdrop` library (Apache 2.0)
 - **Zhuhang & ViPER520**: Original ViPER4Android FX DSP creators
 - **Martmists, Iscle & llsl**: Modern DSP re-implementation and ViPERFX rewrite

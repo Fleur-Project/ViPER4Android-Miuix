@@ -644,6 +644,7 @@
     <string name="about_credit_viper4android_desc">Upstream app &amp; DSP engine integration</string>
     <string name="about_credit_viperfx_re_desc">ViPER4Android FX audio driver &amp; HAL module</string>
     <string name="about_credit_miuix_desc">Miuix UI, Glass, Blur &amp; Navigation components</string>
+    <string name="about_credit_liquid_glass_desc">Optional Liquid Glass bottom bar &amp; backdrop library (Apache 2.0)</string>
     <string name="about_credit_original_desc">Original ViPER4Android</string>
     <string name="about_credit_dsp_re_desc">Reverse-engineering of the ViPERFX DSP</string>
     <string name="about_translators_section">Translators</string>
