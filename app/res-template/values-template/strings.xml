@@ -56,6 +56,7 @@
     <string name="home_quick_controls_requires_master">Turn on Master Enable to toggle quick controls</string>
     <string name="home_quick_controls_drag_handle">Reorder %1$s</string>
     <string name="home_master_off">Master is off. Turn it on from Home.</string>
+    <string name="home_bypass">Bypass</string>
     <string name="home_driver_idle">Idle</string>
     <string name="home_sampling_rate">%1$d Hz</string>
 
@@ -848,6 +849,14 @@
     <string name="qs_tile_preset_cycle_label">ViPER Preset</string>
     <string name="qs_tile_preset_cycle_empty">No favorites</string>
     <string name="qs_tile_preset_cycle_ready">Tap to cycle</string>
+    <string name="widget_description">Shows active output, master and bypass state, and cycles favorite presets.</string>
+    <string name="widget_master_on">Master on</string>
+    <string name="widget_master_off">Master off</string>
+    <string name="widget_bypass_on">Bypassed</string>
+    <string name="widget_bypass_off">Bypass</string>
+    <string name="widget_next_preset">Next</string>
+    <string name="widget_next_preset_value">Next: %1$s</string>
+    <string name="widget_no_favorites">No favorites</string>
     <string name="sessions_monitor_title">Active sessions</string>
     <string name="sessions_refresh">Refresh sessions</string>
     <string name="sessions_global_mode_hint">Active session monitoring is only available in Per-app mode.</string>

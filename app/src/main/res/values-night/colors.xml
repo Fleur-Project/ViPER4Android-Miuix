@@ -3,4 +3,14 @@
     <color name="window_background">#FF000000</color>
     <color name="launcher_icon_background">#FF132540</color>
     <color name="launcher_icon_foreground">#FFDCE5F5</color>
+    <color name="widget_background">#FF1C1E22</color>
+    <color name="widget_surface">#FF262A30</color>
+    <color name="widget_border">#FF323740</color>
+    <color name="widget_accent">#FF4D94FF</color>
+    <color name="widget_on_accent">#FF081326</color>
+    <color name="widget_text_primary">#FFF2F4F7</color>
+    <color name="widget_text_secondary">#FFA0AAB5</color>
+    <color name="widget_bypass_active">#FFF0A83A</color>
+    <color name="widget_disabled_bg">#FF24282E</color>
+    <color name="widget_disabled_text">#FF5E6672</color>
 </resources>

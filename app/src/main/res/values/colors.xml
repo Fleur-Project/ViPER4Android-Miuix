@@ -5,4 +5,14 @@
     <color name="launcher_icon_background">#FFDCE5F5</color>
     <color name="launcher_icon_foreground">#FF277AF7</color>
     <color name="about_hero_icon_foreground">#FF277AF7</color>
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_surface">#FFF2F4F7</color>
+    <color name="widget_border">#FFE2E6EC</color>
+    <color name="widget_accent">#FF277AF7</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_text_primary">#FF14171A</color>
+    <color name="widget_text_secondary">#FF5B6470</color>
+    <color name="widget_bypass_active">#FFB85D00</color>
+    <color name="widget_disabled_bg">#FFEBEFF4</color>
+    <color name="widget_disabled_text">#FF9AA3AE</color>
 </resources>
