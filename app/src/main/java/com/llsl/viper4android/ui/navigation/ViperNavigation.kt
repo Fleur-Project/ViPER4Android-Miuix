@@ -531,6 +531,7 @@ fun ViperNavigation(
         entry<ViperRoute.Appearance>(swipeDismiss = swipeDismissDirection) {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
+            val pitchBlackEnabled by viewModel.pitchBlackEnabled.collectAsStateWithLifecycle()
             val keyColorKey by viewModel.keyColorKey.collectAsStateWithLifecycle()
             val paletteStyle by viewModel.paletteStyle.collectAsStateWithLifecycle()
             val colorSpec by viewModel.colorSpec.collectAsStateWithLifecycle()
@@ -541,6 +542,7 @@ fun ViperNavigation(
             AppearanceScreen(
                 themeMode = themeMode,
                 dynamicColorEnabled = dynamicColorEnabled,
+                pitchBlackEnabled = pitchBlackEnabled,
                 keyColorKey = keyColorKey,
                 paletteStyle = paletteStyle,
                 colorSpec = colorSpec,
@@ -550,6 +552,7 @@ fun ViperNavigation(
                 densityScale = densityScale,
                 onThemeModeChanged = viewModel::setThemeMode,
                 onDynamicColorChanged = viewModel::toggleDynamicColor,
+                onPitchBlackEnabledChanged = viewModel::togglePitchBlackEnabled,
                 onKeyColorChanged = viewModel::setKeyColor,
                 onPaletteStyleChanged = viewModel::setPaletteStyle,
                 onColorSpecChanged = viewModel::setColorSpec,

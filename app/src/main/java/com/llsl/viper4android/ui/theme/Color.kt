@@ -2,6 +2,7 @@ package com.llsl.viper4android.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.theme.Colors
 
 @Immutable
 data class ViperSemanticColors(
@@ -50,4 +51,16 @@ val DarkViperSemanticColors =
         mdAlertImportant = Color(0xFFBC8CFF),
         mdAlertWarning = Color(0xFFD29922),
         mdAlertCaution = Color(0xFFFF7B72),
+    )
+
+internal fun Colors.toPitchBlackColors(): Colors =
+    copy(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceVariant = Color.Black,
+        surfaceContainer = Color(0xFF0E0E0E),
+        surfaceContainerHigh = Color(0xFF141414),
+        surfaceContainerHighest = Color(0xFF1C1C1C),
+        outline = Color(0xFF262626),
+        dividerLine = Color(0xFF1C1C1C),
     )

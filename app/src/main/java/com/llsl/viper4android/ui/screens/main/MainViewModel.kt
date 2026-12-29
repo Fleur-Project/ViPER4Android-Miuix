@@ -69,6 +69,7 @@ import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_KEY
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_LIQUID_BOTTOM_BAR
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_MASTER_ENABLE
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_PALETTE_STYLE
+import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_PITCH_BLACK_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SETUP_COMPLETED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_SQUIRCLE_ENABLED
 import com.llsl.viper4android.data.repository.ViperRepository.Companion.PREF_THEME_MODE
@@ -383,6 +384,10 @@ class MainViewModel
         val squircleEnabled: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> =
             MutableStateFlow(StartupPrefsCache.readSquircleEnabled(application))
+
+        val pitchBlackEnabled: StateFlow<Boolean>
+            field: MutableStateFlow<Boolean> =
+            MutableStateFlow(StartupPrefsCache.readPitchBlackEnabled(application))
 
         val liquidBottomBarEnabled: StateFlow<Boolean>
             field: MutableStateFlow<Boolean> =
@@ -789,6 +794,10 @@ class MainViewModel
             val loadedSquircle = repository.getBooleanPreference(PREF_SQUIRCLE_ENABLED, true).first()
             squircleEnabled.value = loadedSquircle
             StartupPrefsCache.writeSquircleEnabled(getApplication(), loadedSquircle)
+
+            val loadedPitchBlack = repository.getBooleanPreference(PREF_PITCH_BLACK_ENABLED, false).first()
+            pitchBlackEnabled.value = loadedPitchBlack
+            StartupPrefsCache.writePitchBlackEnabled(getApplication(), loadedPitchBlack)
 
             val loadedLiquidBottomBar = repository.getBooleanPreference(PREF_LIQUID_BOTTOM_BAR, false).first()
             liquidBottomBarEnabled.value = loadedLiquidBottomBar
@@ -3305,6 +3314,7 @@ class MainViewModel
                                     quickControls = quickControlKeys.value,
                                     themeMode = themeMode.value.key,
                                     dynamicColor = dynamicColorEnabled.value,
+                                    pitchBlackEnabled = pitchBlackEnabled.value,
                                     blurEnabled = blurEnabled.value,
                                     keyColor = keyColorKey.value,
                                     paletteStyle = paletteStyle.value.name,
@@ -3524,6 +3534,7 @@ class MainViewModel
                                 setThemeMode(ViperThemeMode.fromKey(modeStr))
                             }
                             prefs.dynamicColor?.let { toggleDynamicColor(it) }
+                            prefs.pitchBlackEnabled?.let { togglePitchBlackEnabled(it) }
                             prefs.blurEnabled?.let { toggleBlurEnabled(it) }
                             prefs.keyColor?.let { setKeyColor(it) }
                             prefs.paletteStyle?.let { setPaletteStyle(parsePaletteStyle(it)) }
@@ -3724,6 +3735,12 @@ class MainViewModel
             squircleEnabled.value = enabled
             StartupPrefsCache.writeSquircleEnabled(getApplication(), enabled)
             viewModelScope.launch { repository.setBooleanPreference(PREF_SQUIRCLE_ENABLED, enabled) }
+        }
+
+        fun togglePitchBlackEnabled(enabled: Boolean) {
+            pitchBlackEnabled.value = enabled
+            StartupPrefsCache.writePitchBlackEnabled(getApplication(), enabled)
+            viewModelScope.launch { repository.setBooleanPreference(PREF_PITCH_BLACK_ENABLED, enabled) }
         }
 
         fun toggleLiquidBottomBar(enabled: Boolean) {

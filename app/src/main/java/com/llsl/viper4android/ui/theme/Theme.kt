@@ -68,6 +68,7 @@ object ViperThemeTokens {
 fun ViperTheme(
     themeMode: ViperThemeMode = ViperThemeMode.System,
     dynamicColorEnabled: Boolean = false,
+    pitchBlackEnabled: Boolean = false,
     blurEnabled: Boolean = true,
     keyColorKey: String = ViperKeyColors.KEY_DEFAULT,
     paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
@@ -104,19 +105,28 @@ fun ViperTheme(
         }
 
     MiuixTheme(controller = controller) {
-        val isDarkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+        val baseColors = MiuixTheme.colorScheme
+        val isDarkSurface = baseColors.surface.luminance() < 0.5f
         val semanticColors = if (isDarkSurface) DarkViperSemanticColors else LightViperSemanticColors
 
         LaunchedEffect(isDarkSurface, onResolvedDarkThemeChanged) {
             onResolvedDarkThemeChanged?.invoke(isDarkSurface)
         }
 
-        CompositionLocalProvider(
-            LocalViperSemanticColors provides semanticColors,
-            LocalViperBlurEnabled provides blurEnabled,
-            LocalSquircleEnabled provides squircleEnabled,
-            LocalDensity provides scaledDensity,
-            content = content,
-        )
+        val themedContent: @Composable () -> Unit = {
+            CompositionLocalProvider(
+                LocalViperSemanticColors provides semanticColors,
+                LocalViperBlurEnabled provides blurEnabled,
+                LocalSquircleEnabled provides squircleEnabled,
+                LocalDensity provides scaledDensity,
+                content = content,
+            )
+        }
+
+        if (isDarkSurface && pitchBlackEnabled) {
+            MiuixTheme(colors = baseColors.toPitchBlackColors(), content = themedContent)
+        } else {
+            themedContent()
+        }
     }
 }
