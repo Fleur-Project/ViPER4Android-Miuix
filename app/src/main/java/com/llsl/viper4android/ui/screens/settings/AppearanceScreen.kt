@@ -87,6 +87,7 @@ private val PreviewInnerRadius = 20.dp
 fun AppearanceScreen(
     themeMode: ViperThemeMode,
     dynamicColorEnabled: Boolean,
+    pitchBlackEnabled: Boolean,
     keyColorKey: String,
     paletteStyle: ThemePaletteStyle,
     colorSpec: ThemeColorSpec,
@@ -96,6 +97,7 @@ fun AppearanceScreen(
     densityScale: Float,
     onThemeModeChanged: (ViperThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
+    onPitchBlackEnabledChanged: (Boolean) -> Unit,
     onKeyColorChanged: (String) -> Unit,
     onPaletteStyleChanged: (ThemePaletteStyle) -> Unit,
     onColorSpecChanged: (ThemeColorSpec) -> Unit,
@@ -152,6 +154,7 @@ fun AppearanceScreen(
                         ThemeModePreviewCard(
                             title = stringResource(R.string.theme_mode_light),
                             dark = false,
+                            pitchBlack = false,
                             wide = isWide,
                             isSelected = !isDarkSurface,
                             onClick = { onThemeModeChanged(ViperThemeMode.Light) },
@@ -160,6 +163,7 @@ fun AppearanceScreen(
                         ThemeModePreviewCard(
                             title = stringResource(R.string.theme_mode_dark),
                             dark = true,
+                            pitchBlack = pitchBlackEnabled,
                             wide = isWide,
                             isSelected = isDarkSurface,
                             onClick = { onThemeModeChanged(ViperThemeMode.Dark) },
@@ -182,6 +186,13 @@ fun AppearanceScreen(
                                     },
                                 )
                             },
+                        )
+                        RowDivider()
+                        ToggleRow(
+                            label = stringResource(R.string.appearance_pitch_black),
+                            subtitle = stringResource(R.string.appearance_pitch_black_desc),
+                            checked = pitchBlackEnabled,
+                            onCheckedChange = onPitchBlackEnabledChanged,
                         )
                     }
                 }
@@ -333,6 +344,7 @@ fun AppearanceScreen(
 private fun ThemeModePreviewCard(
     title: String,
     dark: Boolean,
+    pitchBlack: Boolean,
     wide: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -366,8 +378,18 @@ private fun ThemeModePreviewCard(
                         .aspectRatio(if (wide) 2f else 1f)
                         .squircleClip(PreviewInnerRadius)
                         .drawWithCache {
-                            val bgBrush = Brush.verticalGradient(PreviewGradientColors)
-                            val panelColor = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.2f)
+                            val bgBrush =
+                                if (dark && pitchBlack) {
+                                    Brush.verticalGradient(listOf(Color.Black, Color(0xFF0A0A0A)))
+                                } else {
+                                    Brush.verticalGradient(PreviewGradientColors)
+                                }
+                            val panelColor =
+                                when {
+                                    dark && pitchBlack -> Color(0xFF141414)
+                                    dark -> Color.Black.copy(alpha = 0.2f)
+                                    else -> Color.White.copy(alpha = 0.2f)
+                                }
                             val lineColor = if (dark) Color.White.copy(alpha = 0.35f) else Color(0xFF285ABC).copy(alpha = 0.6f)
                             onDrawBehind {
                                 drawRect(brush = bgBrush)

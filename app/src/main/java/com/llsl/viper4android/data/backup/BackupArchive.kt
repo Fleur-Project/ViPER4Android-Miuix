@@ -69,6 +69,7 @@ data class BackupPreferencesSnapshot(
     val quickControls: List<String>? = null,
     val themeMode: String? = null,
     val dynamicColor: Boolean? = null,
+    val pitchBlackEnabled: Boolean? = null,
     val blurEnabled: Boolean? = null,
     val keyColor: String? = null,
     val paletteStyle: String? = null,

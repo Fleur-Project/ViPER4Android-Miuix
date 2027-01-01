@@ -19,6 +19,7 @@ object StartupPrefsCache {
     private const val PREFS_NAME = "viper_startup_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+    private const val KEY_PITCH_BLACK_ENABLED = "pitch_black_enabled"
     private const val KEY_BLUR_ENABLED = "blur_enabled"
     private const val KEY_KEY_COLOR = "theme_key_color"
     private const val KEY_PALETTE_STYLE = "theme_palette_style"
@@ -56,6 +57,15 @@ object StartupPrefsCache {
         enabled: Boolean,
     ) {
         prefs(context).edit { putBoolean(KEY_DYNAMIC_COLOR, enabled) }
+    }
+
+    fun readPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_PITCH_BLACK_ENABLED, false)
+
+    fun writePitchBlackEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        prefs(context).edit { putBoolean(KEY_PITCH_BLACK_ENABLED, enabled) }
     }
 
     fun readBlurEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_BLUR_ENABLED, true)

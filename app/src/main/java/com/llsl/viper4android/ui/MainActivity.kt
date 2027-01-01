@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: MainViewModel = hiltViewModel()
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val dynamicColorEnabled by viewModel.dynamicColorEnabled.collectAsStateWithLifecycle()
+            val pitchBlackEnabled by viewModel.pitchBlackEnabled.collectAsStateWithLifecycle()
             val blurEnabled by viewModel.blurEnabled.collectAsStateWithLifecycle()
             val keyColorKey by viewModel.keyColorKey.collectAsStateWithLifecycle()
             val paletteStyle by viewModel.paletteStyle.collectAsStateWithLifecycle()
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
             ViperTheme(
                 themeMode = themeMode,
                 dynamicColorEnabled = dynamicColorEnabled,
+                pitchBlackEnabled = pitchBlackEnabled,
                 blurEnabled = blurEnabled,
                 keyColorKey = keyColorKey,
                 paletteStyle = paletteStyle,

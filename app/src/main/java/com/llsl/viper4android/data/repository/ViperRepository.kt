@@ -407,6 +407,7 @@ class ViperRepository
             const val PREF_APP_FILTER_MODE = "app_filter_mode"
             const val PREF_THEME_MODE = "theme_mode"
             const val PREF_DYNAMIC_COLOR = "dynamic_color"
+            const val PREF_PITCH_BLACK_ENABLED = "pitch_black_enabled"
             const val PREF_BLUR_ENABLED = "blur_enabled"
             const val PREF_KEY_COLOR = "theme_key_color"
             const val PREF_PALETTE_STYLE = "theme_palette_style"
